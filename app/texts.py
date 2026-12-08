@@ -1,0 +1,143 @@
+"""Bot texts in Uzbek (Latin) and Russian, plus the built-in categories."""
+
+EXPENSE_CATEGORIES = [
+    # key, icon, color, uz, ru
+    ("food", "🛒", "#F59E0B", "Oziq-ovqat", "Продукты"),
+    ("cafe", "☕", "#EA580C", "Kafe va restoran", "Кафе и рестораны"),
+    ("transport", "🚕", "#3B82F6", "Transport", "Транспорт"),
+    ("utilities", "💡", "#EAB308", "Kommunal", "Коммуналка"),
+    ("home", "🏠", "#14B8A6", "Uy-ro'zg'or", "Дом и быт"),
+    ("clothing", "👕", "#EC4899", "Kiyim", "Одежда"),
+    ("health", "💊", "#EF4444", "Salomatlik", "Здоровье"),
+    ("education", "🎓", "#6366F1", "Ta'lim", "Образование"),
+    ("entertainment", "🎬", "#A855F7", "Ko'ngilochar", "Развлечения"),
+    ("mobile", "📱", "#0EA5E9", "Aloqa va internet", "Связь и интернет"),
+    ("gifts", "🎁", "#F43F5E", "Sovg'alar", "Подарки"),
+    ("other", "📦", "#64748B", "Boshqa", "Другое"),
+]
+
+INCOME_CATEGORIES = [
+    ("salary", "💼", "#22C55E", "Oylik", "Зарплата"),
+    ("business", "🏪", "#10B981", "Biznes", "Бизнес"),
+    ("freelance", "💻", "#06B6D4", "Qo'shimcha ish", "Подработка"),
+    ("gift_in", "🎁", "#F472B6", "Sovg'a", "Подарок"),
+    ("debt_back", "🤝", "#84CC16", "Qarz qaytdi", "Возврат долга"),
+    ("other_in", "💰", "#64748B", "Boshqa daromad", "Другой доход"),
+]
+
+BUILTIN = {k: {"uz": uz, "ru": ru} for k, _i, _c, uz, ru in EXPENSE_CATEGORIES + INCOME_CATEGORIES}
+
+
+def category_name(cat, lang: str) -> str:
+    if cat is None:
+        return BUILTIN["other"][lang]
+    if cat.key and cat.key in BUILTIN:
+        return BUILTIN[cat.key][lang]
+    return cat.name
+
+
+MONTHS = {
+    "uz": ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"],
+    "ru": ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"],
+}
+
+T = {
+    "welcome": {
+        "uz": (
+            "Assalomu alaykum, {name}! 👋\n\n"
+            "Men <b>Pull Hisobot</b> — shaxsiy moliya yordamchingizman.\n\n"
+            "Xarajat yoki daromadni bitta xabar bilan yozing:\n"
+            "✍️ <i>tushlik 45k</i>, <i>taksi 18 000</i>, <i>oylik 6 mln</i>\n"
+            "🎙 ovozli xabar yuboring\n"
+            "🧾 chek rasmini yuboring\n\n"
+            "Qolganini o'zim hisoblayman. Hisobot va statistika — «Ochish» tugmasida."
+        ),
+        "ru": (
+            "Здравствуйте, {name}! 👋\n\n"
+            "Я <b>Pull Hisobot</b> — ваш помощник по личным финансам.\n\n"
+            "Запишите расход или доход одним сообщением:\n"
+            "✍️ <i>обед 45к</i>, <i>такси 18 000</i>, <i>зарплата 6 млн</i>\n"
+            "🎙 отправьте голосовое\n"
+            "🧾 пришлите фото чека\n\n"
+            "Остальное посчитаю сам. Отчёты и статистика — по кнопке «Открыть»."
+        ),
+    },
+    "choose_lang": {"uz": "Tilni tanlang / Выберите язык", "ru": "Tilni tanlang / Выберите язык"},
+    "lang_set": {"uz": "✅ Til: O'zbekcha", "ru": "✅ Язык: русский"},
+    "open_app": {"uz": "📊 Ochish", "ru": "📊 Открыть"},
+    "btn_today": {"uz": "📅 Bugun", "ru": "📅 Сегодня"},
+    "btn_month": {"uz": "📊 Oy hisoboti", "ru": "📊 Отчёт за месяц"},
+    "btn_balance": {"uz": "💳 Balans", "ru": "💳 Баланс"},
+    "btn_help": {"uz": "❓ Yordam", "ru": "❓ Помощь"},
+    "help": {
+        "uz": (
+            "<b>Qanday ishlataman?</b>\n\n"
+            "• Matn: <i>non 6000, sut 14 000</i> — bir nechta xarajat birdaniga\n"
+            "• Daromad: <i>oylik 5 mln</i>, <i>+300k freelance</i>\n"
+            "• Sana: <i>kecha benzin 150k</i>\n"
+            "• Karta: <i>kartadan kommunal 210 000</i>\n"
+            "• 🎙 Ovozli xabar yoki 🧾 chek rasmi\n\n"
+            "Buyruqlar:\n/today — bugungi hisobot\n/week — hafta\n/month — oy\n"
+            "/balance — balans\n/undo — oxirgi yozuvni bekor qilish\n/lang — til"
+        ),
+        "ru": (
+            "<b>Как пользоваться?</b>\n\n"
+            "• Текст: <i>хлеб 6000, молоко 14 000</i> — несколько расходов сразу\n"
+            "• Доход: <i>зарплата 5 млн</i>, <i>+300к фриланс</i>\n"
+            "• Дата: <i>вчера бензин 150к</i>\n"
+            "• Карта: <i>с карты коммуналка 210 000</i>\n"
+            "• 🎙 Голосовое или 🧾 фото чека\n\n"
+            "Команды:\n/today — отчёт за сегодня\n/week — неделя\n/month — месяц\n"
+            "/balance — баланс\n/undo — отменить последнюю запись\n/lang — язык"
+        ),
+    },
+    "thinking": {"uz": "⏳ Hisoblayapman...", "ru": "⏳ Считаю..."},
+    "not_understood": {
+        "uz": "🤔 Summani topa olmadim. Masalan: <i>tushlik 45 000</i> yoki <i>taksi 18k</i>",
+        "ru": "🤔 Не нашёл сумму. Например: <i>обед 45 000</i> или <i>такси 18к</i>",
+    },
+    "ai_error": {
+        "uz": "⚠️ Hozir AI javob bermadi. Birozdan keyin qayta urinib ko'ring yoki summani matn bilan yozing.",
+        "ru": "⚠️ AI сейчас не ответил. Попробуйте чуть позже или напишите сумму текстом.",
+    },
+    "saved_one": {"uz": "✅ Yozildi", "ru": "✅ Записано"},
+    "saved_many": {"uz": "✅ Yozildi: {n} ta", "ru": "✅ Записано: {n}"},
+    "total": {"uz": "Jami", "ru": "Итого"},
+    "today_spent": {"uz": "Bugun sarflandi", "ru": "Сегодня потрачено"},
+    "btn_category": {"uz": "🗂 Kategoriya", "ru": "🗂 Категория"},
+    "btn_delete": {"uz": "🗑 O'chirish", "ru": "🗑 Удалить"},
+    "btn_account": {"uz": "💳 Hisob", "ru": "💳 Счёт"},
+    "deleted": {"uz": "🗑 O'chirildi", "ru": "🗑 Удалено"},
+    "nothing_to_undo": {"uz": "Bekor qilinadigan yozuv yo'q", "ru": "Нечего отменять"},
+    "choose_category": {"uz": "Kategoriyani tanlang:", "ru": "Выберите категорию:"},
+    "choose_account": {"uz": "Hisobni tanlang:", "ru": "Выберите счёт:"},
+    "category_changed": {"uz": "✅ Kategoriya o'zgartirildi", "ru": "✅ Категория изменена"},
+    "expense": {"uz": "Xarajat", "ru": "Расход"},
+    "income": {"uz": "Daromad", "ru": "Доход"},
+    "report_title_day": {"uz": "📅 <b>Bugun, {date}</b>", "ru": "📅 <b>Сегодня, {date}</b>"},
+    "report_title_week": {"uz": "🗓 <b>So'nggi 7 kun</b>", "ru": "🗓 <b>Последние 7 дней</b>"},
+    "report_title_month": {"uz": "📊 <b>{month} oyi</b>", "ru": "📊 <b>{month}</b>"},
+    "report_empty": {"uz": "Bu davrda yozuvlar yo'q.", "ru": "За этот период записей нет."},
+    "report_spent": {"uz": "Xarajat", "ru": "Расходы"},
+    "report_income": {"uz": "Daromad", "ru": "Доходы"},
+    "report_top": {"uz": "Kategoriyalar bo'yicha", "ru": "По категориям"},
+    "report_forecast": {"uz": "Shu sur'atda oy oxirigacha ~{amount} sarflanadi", "ru": "При таком темпе к концу месяца уйдёт ~{amount}"},
+    "balance": {"uz": "💳 <b>Hamyon va kartalarda: {amount}</b>", "ru": "💳 <b>В кошельке и на картах: {amount}</b>"},
+    "daily_reminder": {
+        "uz": "📝 Bugun hech narsa yozmadingiz. Xarajatlar bo'lgan bo'lsa, bitta xabar bilan yozib qo'ying!",
+        "ru": "📝 Сегодня вы ничего не записали. Если были расходы, запишите их одним сообщением!",
+    },
+    "currency": {"uz": "so'm", "ru": "сум"},
+    "cash": {"uz": "Naqd", "ru": "Наличные"},
+    "card": {"uz": "Karta", "ru": "Карта"},
+    "photo_too_big": {"uz": "Rasm juda katta", "ru": "Фото слишком большое"},
+}
+
+
+def t(key: str, lang: str, **kw) -> str:
+    s = T[key].get(lang) or T[key]["uz"]
+    return s.format(**kw) if kw else s
+
+
+def money(amount: int, lang: str = "uz") -> str:
+    return f"{amount:,}".replace(",", " ") + " " + t("currency", lang)

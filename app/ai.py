@@ -1,0 +1,222 @@
+"""Turning free text, voice and receipt photos into entries with Google Gemini.
+
+Without GEMINI_API_KEY the bot still works for plain text via a simple rule-based parser.
+"""
+import json
+import logging
+import re
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+from .config import settings
+from .texts import BUILTIN, EXPENSE_CATEGORIES, INCOME_CATEGORIES
+
+log = logging.getLogger(__name__)
+
+_client = None
+
+
+def _gemini():
+    global _client
+    if _client is None and settings.gemini_api_key:
+        from google import genai
+
+        _client = genai.Client(api_key=settings.gemini_api_key)
+    return _client
+
+
+@dataclass
+class ParsedEntry:
+    kind: str  # expense | income
+    amount: int
+    category: str  # built-in key or custom category name
+    description: str
+    when: date | None = None
+    account: str | None = None  # cash | card | None
+
+
+class AIError(Exception):
+    pass
+
+
+def _category_list(custom: list[tuple[str, str]]) -> str:
+    lines = ["Expense categories (key: meaning):"]
+    lines += [f"- {k}: {uz} / {ru}" for k, _i, _c, uz, ru in EXPENSE_CATEGORIES]
+    lines.append("Income categories:")
+    lines += [f"- {k}: {uz} / {ru}" for k, _i, _c, uz, ru in INCOME_CATEGORIES]
+    if custom:
+        lines.append("User's own categories (use the exact name as key):")
+        lines += [f"- {name} ({kind})" for kind, name in custom]
+    return "\n".join(lines)
+
+
+def _prompt(today: date, custom: list[tuple[str, str]], mode: str) -> str:
+    what = {
+        "text": "The user wrote a message describing money they spent or received.",
+        "voice": "The audio is a voice message (Uzbek, Russian or a mix) describing money spent or received. "
+                 "Listen carefully and extract every transaction.",
+        "photo": "The image is a purchase receipt (chek) or a screenshot of a payment. "
+                 "Return each purchased line item as its own entry with its final line price "
+                 "(after discounts, quantity already multiplied). Keep item names short, as printed. "
+                 "Do not return the total as a separate entry. If it is a payment/transfer screenshot "
+                 "rather than an itemized receipt, return one entry with the paid amount. "
+                 "Use the receipt date if it is printed.",
+    }[mode]
+    return f"""You are the parser of "Pull Hisobot", a personal finance bot for Uzbekistan. Currency is Uzbek so'm (UZS).
+{what}
+Today is {today.isoformat()} ({today.strftime('%A')}).
+
+Rules:
+- Amounts are integers in so'm. "k", "к", "ming", "тыс", "тысяч" = x1000; "mln", "млн", "million", "миллион" = x1 000 000.
+  "1.5 mln" = 1500000. "45k" = 45000. Spoken numbers ("qirq besh ming", "сорок пять тысяч") must be converted.
+- type is "income" for salary, received money, "+" prefix, "oldim"/"tushdi"/"получил"; otherwise "expense".
+- category: choose the best key from the lists below.
+- description: short item text in the user's language (e.g. "tushlik", "такси"), without the amount.
+- date: ISO date if the user said "kecha"/"вчера" (yesterday), "o'tgan kuni"/"позавчера", a weekday or explicit date; otherwise null.
+- account: "card" if paid by card (karta, kartadan, карта, картой, Uzcard, Humo, Visa, Click, Payme), "cash" if naqd/наличные, else null.
+- If there is no money amount at all, return an empty list.
+
+{_category_list(custom)}
+
+Respond with JSON only:
+{{"entries": [{{"type": "expense", "amount": 45000, "category": "cafe", "description": "tushlik", "date": null, "account": null}}]}}"""
+
+
+def _parse_json(raw: str) -> list[ParsedEntry]:
+    raw = raw.strip()
+    raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.M).strip()
+    data = json.loads(raw)
+    items = data.get("entries", data) if isinstance(data, dict) else data
+    out: list[ParsedEntry] = []
+    for it in items or []:
+        try:
+            amount = int(round(float(it.get("amount") or 0)))
+        except (TypeError, ValueError):
+            continue
+        if amount <= 0:
+            continue
+        kind = "income" if it.get("type") == "income" else "expense"
+        d = None
+        if it.get("date"):
+            try:
+                d = date.fromisoformat(str(it["date"])[:10])
+            except ValueError:
+                d = None
+        acc = it.get("account") if it.get("account") in ("cash", "card") else None
+        out.append(ParsedEntry(kind, amount, str(it.get("category") or ("other_in" if kind == "income" else "other")),
+                               str(it.get("description") or "").strip()[:200], d, acc))
+    return out
+
+
+async def _ask(parts: list, today: date, custom, mode: str) -> list[ParsedEntry]:
+    client = _gemini()
+    if client is None:
+        raise AIError("GEMINI_API_KEY is not set")
+    from google.genai import types
+
+    try:
+        resp = await client.aio.models.generate_content(
+            model=settings.gemini_model,
+            contents=parts + [_prompt(today, custom, mode)],
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.1),
+        )
+        return _parse_json(resp.text or "{}")
+    except Exception as e:  # network, quota, bad JSON
+        log.exception("Gemini parse failed")
+        raise AIError(str(e)) from e
+
+
+async def parse_text(text: str, today: date, custom=()) -> list[ParsedEntry]:
+    if _gemini() is None:
+        return rule_parse(text, today)
+    try:
+        return await _ask([f"User message: {text}"], today, list(custom), "text")
+    except AIError:
+        return rule_parse(text, today)
+
+
+async def parse_media(data: bytes, mime: str, today: date, custom=(), mode: str = "photo") -> list[ParsedEntry]:
+    from google.genai import types
+
+    if _gemini() is None:
+        raise AIError("GEMINI_API_KEY is not set")
+    return await _ask([types.Part.from_bytes(data=data, mime_type=mime)], today, list(custom), mode)
+
+
+async def monthly_tip(summary: str, lang: str) -> str | None:
+    client = _gemini()
+    if client is None:
+        return None
+    language = "Uzbek (Latin script)" if lang == "uz" else "Russian"
+    prompt = (
+        f"You are a friendly personal finance coach in the Pull Hisobot app. Write one short, concrete tip "
+        f"(2-3 sentences, no greetings, no markdown) in {language} based on this month's data. "
+        f"Mention real numbers in so'm with spaces as thousand separators.\n\n{summary}"
+    )
+    try:
+        resp = await client.aio.models.generate_content(model=settings.gemini_model, contents=[prompt])
+        return (resp.text or "").strip() or None
+    except Exception:
+        log.exception("Gemini tip failed")
+        return None
+
+
+# ---------- Rule-based fallback (no AI key or AI down) ----------
+
+_NUM = r"(\d+(?:[  ]\d{3})*(?:[.,]\d+)?)"
+_MULT = r"(k|к|ming|минг|тыс\w*|mln|млн|million\w*|миллион\w*)?"
+_AMOUNT_RE = re.compile(_NUM + r"\s*" + _MULT + r"(?![\w])", re.I)
+
+_KEYWORDS = {
+    "food": ["non", "sut", "go'sht", "gosht", "bozor", "market", "makro", "korzinka", "хлеб", "молоко", "продукт", "мясо", "базар", "magazin", "магазин"],
+    "cafe": ["tushlik", "nonushta", "kechki", "kafe", "cafe", "restoran", "osh", "lavash", "kofe", "обед", "ужин", "завтрак", "кафе", "ресторан", "кофе", "плов", "шаурм"],
+    "transport": ["taksi", "taxi", "такси", "yandex", "metro", "метро", "avtobus", "автобус", "benzin", "бензин", "propan", "метан", "metan", "zapravka"],
+    "utilities": ["kommunal", "коммунал", "svet", "свет", "gaz", "газ", "suv", "вода", "elektr"],
+    "mobile": ["internet", "интернет", "telefon", "телефон", "paynet", "beeline", "ucell", "uzmobile", "mobiuz"],
+    "health": ["dori", "apteka", "аптека", "лекар", "shifokor", "врач", "doktor"],
+    "clothing": ["kiyim", "одежд", "poyabzal", "обув", "ko'ylak", "shim"],
+    "education": ["kurs", "курс", "kitob", "книг", "kontrakt", "репетитор", "maktab"],
+    "entertainment": ["kino", "кино", "o'yin", "игр", "konsert", "концерт"],
+    "gifts": ["sovg'a", "sovga", "подар", "gul", "цвет"],
+    "salary": ["oylik", "maosh", "зарплат", "зп", "avans", "аванс"],
+}
+
+
+def _to_int(num: str, mult: str | None) -> int:
+    n = float(num.replace(" ", "").replace(" ", "").replace(",", "."))
+    m = (mult or "").lower()
+    if m in ("k", "к", "ming", "минг") or m.startswith("тыс"):
+        n *= 1000
+    elif m in ("mln", "млн") or m.startswith(("million", "миллион")):
+        n *= 1_000_000
+    return int(round(n))
+
+
+def rule_parse(text: str, today: date) -> list[ParsedEntry]:
+    low = text.lower()
+    when = None
+    if any(w in low for w in ("kecha", "вчера")):
+        when = today - timedelta(days=1)
+    account = "card" if any(w in low for w in ("karta", "карт", "humo", "uzcard", "click", "payme")) else None
+    out = []
+    for chunk in re.split(r"[,;\n]+", text):
+        m = _AMOUNT_RE.search(chunk)
+        if not m:
+            continue
+        amount = _to_int(m.group(1), m.group(2))
+        if amount <= 0:
+            continue
+        desc = (chunk[: m.start()] + chunk[m.end():]).strip(" -+:.")
+        desc = re.sub(r"\b(so'm|сум|sum|kecha|вчера|kartadan|karta bilan|naqd|картой|с карты|наличными)\b", "", desc, flags=re.I).strip()
+        desc = re.sub(r"\s+", " ", desc)
+        dlow = chunk.lower()
+        income = chunk.strip().startswith("+") or any(k in dlow for k in _KEYWORDS["salary"])
+        cat = "other_in" if income else "other"
+        for key, words in _KEYWORDS.items():
+            if any(w in dlow for w in words):
+                cat = key
+                break
+        if income and cat not in ("salary",) and BUILTIN.get(cat) and cat not in [c[0] for c in INCOME_CATEGORIES]:
+            cat = "other_in"
+        out.append(ParsedEntry("income" if income else "expense", amount, cat, desc[:200], when, account))
+    return out

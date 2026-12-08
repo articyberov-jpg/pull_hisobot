@@ -1,0 +1,350 @@
+"""Database operations shared by the bot and the Mini App API."""
+import calendar
+import secrets
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta, timezone
+
+from sqlalchemy import delete, func, select
+
+from .ai import ParsedEntry
+from .config import settings
+from .db import Account, Budget, Category, Entry, Session, User, utcnow
+from .texts import EXPENSE_CATEGORIES, INCOME_CATEGORIES, category_name
+
+TZ = settings.tz
+
+
+def as_utc(dt: datetime) -> datetime:
+    """SQLite drops tzinfo; everything is stored in UTC."""
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+
+
+def local_now() -> datetime:
+    return datetime.now(TZ)
+
+
+def local_today() -> date:
+    return local_now().date()
+
+
+def local_range(start: date, end_exclusive: date) -> tuple[datetime, datetime]:
+    a = datetime.combine(start, time.min, TZ).astimezone(timezone.utc)
+    b = datetime.combine(end_exclusive, time.min, TZ).astimezone(timezone.utc)
+    return a, b
+
+
+def month_bounds(d: date) -> tuple[date, date]:
+    first = d.replace(day=1)
+    nxt = (first + timedelta(days=32)).replace(day=1)
+    return first, nxt
+
+
+# ---------- users ----------
+
+async def get_or_create_user(uid: int, first_name: str = "", username: str | None = None,
+                             lang_code: str | None = None) -> tuple[User, bool]:
+    async with Session() as s:
+        user = await s.get(User, uid)
+        if user:
+            changed = False
+            if first_name and user.first_name != first_name:
+                user.first_name, changed = first_name, True
+            if username != user.username and username is not None:
+                user.username, changed = username, True
+            if changed:
+                await s.commit()
+            return user, False
+        lang = "ru" if (lang_code or "").startswith(("ru", "kk", "be", "uk")) else "uz"
+        user = User(id=uid, first_name=first_name or "", username=username, lang=lang)
+        s.add(user)
+        await s.flush()
+        for i, (key, icon, color, uz, _ru) in enumerate(EXPENSE_CATEGORIES):
+            s.add(Category(user_id=uid, kind="expense", key=key, name=uz, icon=icon, color=color, sort=i))
+        for i, (key, icon, color, uz, _ru) in enumerate(INCOME_CATEGORIES):
+            s.add(Category(user_id=uid, kind="income", key=key, name=uz, icon=icon, color=color, sort=i))
+        s.add(Account(user_id=uid, name="", kind="cash", is_default=True))
+        s.add(Account(user_id=uid, name="", kind="card"))
+        await s.commit()
+        return user, True
+
+
+async def set_user(uid: int, **fields) -> User:
+    async with Session() as s:
+        user = await s.get(User, uid)
+        for k, v in fields.items():
+            setattr(user, k, v)
+        await s.commit()
+        return user
+
+
+async def categories(uid: int, kind: str | None = None, include_archived=False) -> list[Category]:
+    async with Session() as s:
+        q = select(Category).where(Category.user_id == uid)
+        if kind:
+            q = q.where(Category.kind == kind)
+        if not include_archived:
+            q = q.where(Category.archived.is_(False))
+        return list((await s.scalars(q.order_by(Category.kind, Category.sort, Category.id))).all())
+
+
+async def accounts(uid: int) -> list[Account]:
+    async with Session() as s:
+        return list((await s.scalars(select(Account).where(Account.user_id == uid).order_by(Account.id))).all())
+
+
+def account_label(acc: Account | None, lang: str) -> str:
+    from .texts import t
+    if acc is None:
+        return ""
+    return acc.name or t(acc.kind, lang)
+
+
+# ---------- entries ----------
+
+async def save_parsed(uid: int, items: list[ParsedEntry], source: str) -> list[Entry]:
+    cats = await categories(uid, include_archived=True)
+    by_key = {c.key: c for c in cats if c.key}
+    by_name = {c.name.lower(): c for c in cats}
+    accs = await accounts(uid)
+    default_acc = next((a for a in accs if a.is_default), accs[0] if accs else None)
+    by_kind = {a.kind: a for a in accs}
+    batch = secrets.token_hex(6)
+    now = local_now()
+    out = []
+    async with Session() as s:
+        for it in items:
+            cat = by_key.get(it.category) or by_name.get(it.category.lower())
+            if cat is None or cat.kind != it.kind:
+                cat = by_key.get("other_in" if it.kind == "income" else "other")
+            acc = by_kind.get(it.account) if it.account else default_acc
+            when = now
+            if it.when and it.when != now.date():
+                when = datetime.combine(it.when, time(12, 0), TZ)
+            e = Entry(user_id=uid, kind=it.kind, amount=it.amount, category_id=cat.id if cat else None,
+                      account_id=acc.id if acc else None, description=it.description,
+                      occurred_at=when.astimezone(timezone.utc), source=source, batch=batch)
+            s.add(e)
+            out.append(e)
+        await s.commit()
+    return out
+
+
+async def create_entry(uid: int, kind: str, amount: int, category_id: int | None, account_id: int | None,
+                       description: str, day: date | None, source: str = "app") -> Entry:
+    if account_id is None:
+        accs = await accounts(uid)
+        default = next((a for a in accs if a.is_default), accs[0] if accs else None)
+        account_id = default.id if default else None
+    now = local_now()
+    when = now if (day is None or day == now.date()) else datetime.combine(day, time(12, 0), TZ)
+    async with Session() as s:
+        e = Entry(user_id=uid, kind=kind, amount=amount, category_id=category_id, account_id=account_id,
+                  description=description, occurred_at=when.astimezone(timezone.utc), source=source,
+                  batch=secrets.token_hex(6))
+        s.add(e)
+        await s.commit()
+        return e
+
+
+async def get_entry(uid: int, entry_id: int) -> Entry | None:
+    async with Session() as s:
+        e = await s.get(Entry, entry_id)
+        return e if e and e.user_id == uid else None
+
+
+async def update_entry(uid: int, entry_id: int, **fields) -> Entry | None:
+    async with Session() as s:
+        e = await s.get(Entry, entry_id)
+        if not e or e.user_id != uid:
+            return None
+        for k, v in fields.items():
+            setattr(e, k, v)
+        await s.commit()
+        return e
+
+
+async def delete_entries(uid: int, ids: list[int], restore=False) -> int:
+    async with Session() as s:
+        rows = (await s.scalars(select(Entry).where(Entry.user_id == uid, Entry.id.in_(ids)))).all()
+        for e in rows:
+            e.deleted_at = None if restore else utcnow()
+        await s.commit()
+        return len(rows)
+
+
+async def last_batch(uid: int) -> list[Entry]:
+    async with Session() as s:
+        last = await s.scalar(select(Entry).where(Entry.user_id == uid, Entry.deleted_at.is_(None))
+                              .order_by(Entry.created_at.desc(), Entry.id.desc()).limit(1))
+        if not last:
+            return []
+        return list((await s.scalars(select(Entry).where(Entry.user_id == uid, Entry.batch == last.batch,
+                                                         Entry.deleted_at.is_(None)))).all())
+
+
+async def list_entries(uid: int, start: datetime | None = None, end: datetime | None = None, q: str | None = None,
+                       kind: str | None = None, category_id: int | None = None, deleted=False,
+                       limit: int = 500, offset: int = 0) -> list[Entry]:
+    async with Session() as s:
+        stmt = select(Entry).where(Entry.user_id == uid)
+        stmt = stmt.where(Entry.deleted_at.is_not(None) if deleted else Entry.deleted_at.is_(None))
+        if start:
+            stmt = stmt.where(Entry.occurred_at >= start)
+        if end:
+            stmt = stmt.where(Entry.occurred_at < end)
+        if kind:
+            stmt = stmt.where(Entry.kind == kind)
+        if category_id:
+            stmt = stmt.where(Entry.category_id == category_id)
+        if q:
+            stmt = stmt.where(func.lower(Entry.description).contains(q.lower()))
+        stmt = stmt.order_by(Entry.occurred_at.desc(), Entry.id.desc()).limit(limit).offset(offset)
+        return list((await s.scalars(stmt)).all())
+
+
+async def balance(uid: int) -> dict[int, int]:
+    """Current balance per account id."""
+    accs = await accounts(uid)
+    res = {a.id: a.start_balance for a in accs}
+    async with Session() as s:
+        rows = await s.execute(
+            select(Entry.account_id, Entry.kind, func.sum(Entry.amount))
+            .where(Entry.user_id == uid, Entry.deleted_at.is_(None)).group_by(Entry.account_id, Entry.kind))
+        for acc_id, kind, total in rows:
+            if acc_id in res:
+                res[acc_id] += int(total or 0) * (1 if kind == "income" else -1)
+    return res
+
+
+async def totals(uid: int, start: datetime, end: datetime) -> dict:
+    entries = await list_entries(uid, start, end, limit=100000)
+    cats = {c.id: c for c in await categories(uid, include_archived=True)}
+    exp = sum(e.amount for e in entries if e.kind == "expense")
+    inc = sum(e.amount for e in entries if e.kind == "income")
+    by_cat: dict[int | None, dict] = {}
+    for e in entries:
+        d = by_cat.setdefault((e.kind, e.category_id), {"amount": 0, "count": 0})
+        d["amount"] += e.amount
+        d["count"] += 1
+    return {"entries": entries, "expense": exp, "income": inc, "by_cat": by_cat, "cats": cats}
+
+
+async def report_text(uid: int, lang: str, period: str) -> str:
+    from .texts import MONTHS, money, t
+    today = local_today()
+    if period == "day":
+        start, end = local_range(today, today + timedelta(days=1))
+        title = t("report_title_day", lang, date=today.strftime("%d.%m.%Y"))
+    elif period == "week":
+        start, end = local_range(today - timedelta(days=6), today + timedelta(days=1))
+        title = t("report_title_week", lang)
+    else:
+        a, b = month_bounds(today)
+        start, end = local_range(a, b)
+        title = t("report_title_month", lang, month=MONTHS[lang][today.month - 1].capitalize())
+    data = await totals(uid, start, end)
+    if not data["entries"]:
+        return f"{title}\n\n{t('report_empty', lang)}"
+    lines = [title, "", f"🔻 {t('report_spent', lang)}: <b>{money(data['expense'], lang)}</b>",
+             f"🔺 {t('report_income', lang)}: <b>{money(data['income'], lang)}</b>"]
+    exp_cats = sorted(((v["amount"], v["count"], cid) for (k, cid), v in data["by_cat"].items() if k == "expense"),
+                      reverse=True)
+    if exp_cats:
+        lines += ["", f"<b>{t('report_top', lang)}:</b>"]
+        for amount, count, cid in exp_cats[:8]:
+            c = data["cats"].get(cid)
+            pct = round(amount * 100 / data["expense"]) if data["expense"] else 0
+            lines.append(f"{c.icon if c else '📦'} {category_name(c, lang)} — {money(amount, lang)} ({pct}%)")
+    if period == "month" and data["expense"]:
+        days = calendar.monthrange(today.year, today.month)[1]
+        forecast = int(data["expense"] / today.day * days)
+        lines += ["", "📈 " + t("report_forecast", lang, amount=money(forecast, lang))]
+    return "\n".join(lines)
+
+
+async def today_spent(uid: int) -> int:
+    today = local_today()
+    start, end = local_range(today, today + timedelta(days=1))
+    async with Session() as s:
+        v = await s.scalar(select(func.sum(Entry.amount)).where(
+            Entry.user_id == uid, Entry.kind == "expense", Entry.deleted_at.is_(None),
+            Entry.occurred_at >= start, Entry.occurred_at < end))
+        return int(v or 0)
+
+
+async def month_report(uid: int, year: int, month: int) -> dict:
+    first = date(year, month, 1)
+    a, b = month_bounds(first)
+    start, end = local_range(a, b)
+    data = await totals(uid, start, end)
+    days = calendar.monthrange(year, month)[1]
+    by_day_exp = defaultdict(int)
+    by_day_inc = defaultdict(int)
+    for e in data["entries"]:
+        d = as_utc(e.occurred_at).astimezone(TZ).day
+        (by_day_exp if e.kind == "expense" else by_day_inc)[d] += e.amount
+    today = local_today()
+    elapsed = days if (year, month) < (today.year, today.month) else (today.day if (year, month) == (today.year, today.month) else 0)
+    forecast = int(data["expense"] / elapsed * days) if elapsed else 0
+    cats = data["cats"]
+
+    def cat_rows(kind):
+        rows = []
+        total = data["expense"] if kind == "expense" else data["income"]
+        for (k, cid), v in data["by_cat"].items():
+            if k != kind:
+                continue
+            c = cats.get(cid)
+            rows.append({"category_id": cid, "amount": v["amount"], "count": v["count"],
+                         "pct": round(v["amount"] * 100 / total, 1) if total else 0})
+        return sorted(rows, key=lambda r: -r["amount"])
+
+    biggest = max((e for e in data["entries"] if e.kind == "expense"), key=lambda e: e.amount, default=None)
+    budgets = await get_budgets(uid)
+    exp_by_cat = {cid: v["amount"] for (k, cid), v in data["by_cat"].items() if k == "expense"}
+    budget_rows = [{"id": bg.id, "category_id": bg.category_id, "limit": bg.monthly_limit,
+                    "spent": data["expense"] if bg.category_id is None else exp_by_cat.get(bg.category_id, 0)}
+                   for bg in budgets]
+    return {
+        "year": year, "month": month, "days": days, "elapsed": elapsed,
+        "expense": data["expense"], "income": data["income"], "forecast": forecast,
+        "by_category": {"expense": cat_rows("expense"), "income": cat_rows("income")},
+        "by_day": [{"day": d, "expense": by_day_exp.get(d, 0), "income": by_day_inc.get(d, 0)} for d in range(1, days + 1)],
+        "biggest": {"amount": biggest.amount, "description": biggest.description, "category_id": biggest.category_id} if biggest else None,
+        "count": len(data["entries"]),
+        "budgets": budget_rows,
+    }
+
+
+# ---------- budgets ----------
+
+async def get_budgets(uid: int) -> list[Budget]:
+    async with Session() as s:
+        return list((await s.scalars(select(Budget).where(Budget.user_id == uid))).all())
+
+
+async def set_budget(uid: int, category_id: int | None, limit: int) -> None:
+    async with Session() as s:
+        bg = await s.scalar(select(Budget).where(Budget.user_id == uid, Budget.category_id.is_(category_id)
+                                                 if category_id is None else Budget.category_id == category_id))
+        if limit <= 0:
+            if bg:
+                await s.delete(bg)
+        elif bg:
+            bg.monthly_limit = limit
+        else:
+            s.add(Budget(user_id=uid, category_id=category_id, monthly_limit=limit))
+        await s.commit()
+
+
+async def delete_all_data(uid: int) -> None:
+    async with Session() as s:
+        for model in (Entry, Budget, Category, Account):
+            await s.execute(delete(model).where(model.user_id == uid))
+        await s.execute(delete(User).where(User.id == uid))
+        await s.commit()
+
+
+async def all_users() -> list[User]:
+    async with Session() as s:
+        return list((await s.scalars(select(User))).all())

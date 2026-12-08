@@ -1,0 +1,501 @@
+/* Pull Hisobot Mini App — vanilla JS, no build step. */
+const tg = window.Telegram?.WebApp;
+tg?.ready(); tg?.expand();
+try { tg?.setHeaderColor?.("secondary_bg_color"); } catch (e) {}
+
+const I18N = {
+  uz: {
+    tab_home: "Asosiy", tab_history: "Tarix", tab_report: "Hisobot", tab_profile: "Profil",
+    morning: "Xayrli tong", day: "Xayrli kun", evening: "Xayrli kech", night: "Xayrli tun",
+    spent_today: "Bugun sarflandi", wallet: "Hamyon va kartalarda", this_month: "Shu oy",
+    quick_ph: "masalan: tushlik 45k", expense: "Xarajat", income: "Daromad", budget: "Budjet", report: "Hisobot",
+    recent: "So'nggi yozuvlar", see_all: "Hammasi", no_entries: "Hali yozuvlar yo'q. Birinchisini qo'shing!",
+    history: "Tarix", search: "Qidirish", entries_n: "ta yozuv", deleted: "O'chirilganlar", back: "Orqaga",
+    today: "Bugun", yesterday: "Kecha", description: "Izoh (ixtiyoriy)", save: "Saqlash", delete: "O'chirish",
+    restore: "Tiklash", saved: "Saqlandi", removed: "O'chirildi", restored: "Tiklandi",
+    spent_in: "Sarflandi", income_label: "Daromad", highlights: "Asosiy", biggest: "Eng katta xarajat",
+    forecast: "Shu sur'atda oy oxirigacha ~{x} sarflanadi", tip: "Maslahat", running: "Oy davomida jami",
+    this_month_l: "Shu oy", forecast_l: "Prognoz", by_day: "Kunlar bo'yicha", avg: "o'rtacha",
+    categories: "Kategoriyalar", exp_cats: "Xarajat kategoriyalari", inc_cats: "Daromad kategoriyalari",
+    settings: "Sozlamalar", daily_report: "Kunlik hisobot", weekly_report: "Haftalik hisobot",
+    reminders: "Eslatmalar", language: "Til", money: "Pul", budgets: "Budjetlar", accounts: "Hisoblar va balans",
+    export: "Excel/CSV ga yuklash", delete_data: "Barcha ma'lumotlarni o'chirish",
+    delete_confirm: "Barcha yozuvlar butunlay o'chiriladi. Davom etasizmi?", version: "Versiya",
+    add_category: "Kategoriya qo'shish", cat_name: "Nomi", emoji: "Emoji", limit_total: "Umumiy oylik limit",
+    limit: "Oylik limit", left: "qoldi", over: "oshib ketdi", start_balance: "Boshlang'ich balans",
+    nothing_found: "Hech narsa topilmadi", ai_fail: "AI javob bermadi, qayta urinib ko'ring", not_found_amount: "Summa topilmadi",
+    voice_hint: "Ovozli xabarni bot chatiga yuboring — men hisoblab yozib qo'yaman", reading: "Chek o'qilmoqda…",
+    added_n: "{n} ta yozuv qo'shildi", cash: "Naqd", card: "Karta", no_tip: "Maslahat uchun yetarli ma'lumot yo'q",
+    all: "Hammasi", currency: "so'm", no_budgets: "Budjet qo'yilmagan", set_limit: "Limit qo'yish",
+  },
+  ru: {
+    tab_home: "Главная", tab_history: "История", tab_report: "Отчёт", tab_profile: "Профиль",
+    morning: "Доброе утро", day: "Добрый день", evening: "Добрый вечер", night: "Доброй ночи",
+    spent_today: "Потрачено сегодня", wallet: "В кошельке и на картах", this_month: "Этот месяц",
+    quick_ph: "например: обед 45к", expense: "Расход", income: "Доход", budget: "Бюджет", report: "Отчёт",
+    recent: "Последние записи", see_all: "Все", no_entries: "Записей пока нет. Добавьте первую!",
+    history: "История", search: "Поиск", entries_n: "записей", deleted: "Удалённые", back: "Назад",
+    today: "Сегодня", yesterday: "Вчера", description: "Описание (необязательно)", save: "Сохранить", delete: "Удалить",
+    restore: "Восстановить", saved: "Сохранено", removed: "Удалено", restored: "Восстановлено",
+    spent_in: "Потрачено", income_label: "Доход", highlights: "Главное", biggest: "Самый крупный расход",
+    forecast: "При таком темпе к концу месяца уйдёт ~{x}", tip: "Совет", running: "Нарастающий итог за месяц",
+    this_month_l: "Этот месяц", forecast_l: "Прогноз", by_day: "По дням", avg: "в среднем",
+    categories: "Категории", exp_cats: "Категории расходов", inc_cats: "Категории доходов",
+    settings: "Настройки", daily_report: "Ежедневный отчёт", weekly_report: "Еженедельный отчёт",
+    reminders: "Напоминания", language: "Язык", money: "Деньги", budgets: "Бюджеты", accounts: "Счета и баланс",
+    export: "Выгрузить в Excel/CSV", delete_data: "Удалить все данные",
+    delete_confirm: "Все записи будут удалены навсегда. Продолжить?", version: "Версия",
+    add_category: "Добавить категорию", cat_name: "Название", emoji: "Эмодзи", limit_total: "Общий лимит на месяц",
+    limit: "Лимит на месяц", left: "осталось", over: "перерасход", start_balance: "Начальный баланс",
+    nothing_found: "Ничего не найдено", ai_fail: "AI не ответил, попробуйте ещё раз", not_found_amount: "Сумма не найдена",
+    voice_hint: "Отправьте голосовое в чат бота — я посчитаю и запишу", reading: "Читаю чек…",
+    added_n: "Добавлено записей: {n}", cash: "Наличные", card: "Карта", no_tip: "Пока мало данных для совета",
+    all: "Все", currency: "сум", no_budgets: "Бюджеты не заданы", set_limit: "Задать лимит",
+  },
+};
+const MONTHS = {
+  uz: ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr"],
+  ru: ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"],
+};
+const MONTHS_GEN = {
+  uz: ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"],
+  ru: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
+};
+
+const S = { lang: "uz", me: null, tab: "home", cats: {}, accs: {}, reportMonth: null, reportKind: "expense", historyDeleted: false };
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const L = (k, vars) => { let s = I18N[S.lang][k] ?? I18N.uz[k] ?? k; for (const [a, b] of Object.entries(vars || {})) s = s.replace(`{${a}}`, b); return s; };
+const fmt = (n) => Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ");
+const short = (n) => { const a = Math.abs(n); return a >= 1e6 ? +(n / 1e6).toFixed(1) + (S.lang === "ru" ? " млн" : " mln") : a >= 1e3 ? Math.round(n / 1e3) + (S.lang === "ru" ? "к" : "k") : String(n); };
+const haptic = (t = "light") => tg?.HapticFeedback?.impactOccurred?.(t);
+
+function toast(msg) {
+  const el = $("#toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+async function api(path, opts = {}) {
+  const headers = { "X-Telegram-Init-Data": tg?.initData || "", ...(opts.headers || {}) };
+  if (opts.json !== undefined) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(opts.json); }
+  const r = await fetch(path, { ...opts, headers });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+function confirmDialog(text) {
+  return new Promise((res) => tg?.showConfirm ? tg.showConfirm(text, res) : res(window.confirm(text)));
+}
+
+const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function dayLabel(iso) {
+  const today = new Date(); const y = new Date(); y.setDate(y.getDate() - 1);
+  if (iso === localISO(today)) return L("today");
+  if (iso === localISO(y)) return L("yesterday");
+  const [yy, mm, dd] = iso.split("-").map(Number);
+  return `${dd}-${MONTHS_GEN[S.lang][mm - 1]}` + (yy !== today.getFullYear() ? ` ${yy}` : "");
+}
+
+function catOf(id) { return S.cats[id] || { name: "—", icon: "📦", color: "#64748B" }; }
+function entryRow(e) {
+  const c = catOf(e.category_id); const acc = S.accs[e.account_id];
+  const src = e.source === "photo" ? " 🧾" : e.source === "voice" ? " 🎙" : "";
+  const sub = [e.description, acc?.name, e.time].filter(Boolean).join(" · ");
+  return `<div class="row link" data-entry="${e.id}">
+    <div class="ico" style="background:${c.color}22">${c.icon}</div>
+    <div class="grow"><div class="title">${esc(c.name)}<span class="badge">${src}</span></div><div class="sub">${esc(sub)}</div></div>
+    <div class="amt ${e.kind === "income" ? "pos" : ""}">${e.kind === "income" ? "+" : "−"}${fmt(e.amount)}</div></div>`;
+}
+function bindEntryRows(root, list) {
+  root.querySelectorAll("[data-entry]").forEach((el) => el.onclick = () => openEntrySheet(list.find((x) => x.id == el.dataset.entry)));
+}
+
+/* ---------------- Home ---------------- */
+async function renderHome() {
+  const v = $("#view");
+  const sum = await api("/api/summary");
+  const u = S.me.user; const h = new Date().getHours();
+  const greet = L(h < 5 ? "night" : h < 12 ? "morning" : h < 18 ? "day" : h < 23 ? "evening" : "night");
+  const initials = (u.first_name || "?").trim().slice(0, 2).toUpperCase();
+  v.innerHTML = `
+    <div class="hello"><div class="avatar">${esc(initials)}</div><div><small>${greet}</small><b>${esc(u.first_name || "")}</b></div></div>
+    <div class="hero">
+      <div class="label">${L("spent_today")}</div>
+      <div class="big">${fmt(sum.today_spent)}<small>${L("currency")}</small></div>
+      <div class="line"><span>${L("wallet")}</span><b>${fmt(sum.balance)}</b></div>
+      <div class="line" style="margin-top:4px;opacity:.85"><span>${L("this_month")}</span><span>+${short(sum.month_income)} · −${short(sum.month_expense)}</span></div>
+    </div>
+    <form class="quick" id="quick">
+      <button type="button" id="q-photo" aria-label="photo"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <input id="q-text" placeholder="${L("quick_ph")}" autocomplete="off" enterkeyhint="send">
+      <button type="button" id="q-mic" aria-label="voice"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    </form>
+    <div class="actions">
+      <button class="action" data-act="expense"><div class="ico" style="color:var(--red)">−</div>${L("expense")}</button>
+      <button class="action" data-act="income"><div class="ico" style="color:var(--green)">+</div>${L("income")}</button>
+      <button class="action" data-act="budget"><div class="ico">🎯</div>${L("budget")}</button>
+      <button class="action" data-act="report"><div class="ico">📊</div>${L("report")}</button>
+    </div>
+    <div class="section-title">${L("recent")} <button id="see-all">${L("see_all")}</button></div>
+    <div class="card" id="recent">${sum.recent.length ? sum.recent.map(entryRow).join("") : `<div class="empty">${L("no_entries")}</div>`}</div>`;
+  bindEntryRows($("#recent"), sum.recent);
+  $("#see-all").onclick = () => go("history");
+  v.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => {
+    const a = b.dataset.act;
+    if (a === "expense" || a === "income") openEntrySheet(null, a);
+    else if (a === "budget") openBudgets();
+    else go("report");
+  });
+  $("#q-mic").onclick = () => { toast(L("voice_hint")); haptic(); setTimeout(() => tg?.close?.(), 1800); };
+  $("#q-photo").onclick = () => $("#photo-input").click();
+  const input = $("#q-text"); const micBtn = $("#q-mic");
+  input.oninput = () => {
+    micBtn.classList.toggle("send", !!input.value.trim());
+    micBtn.innerHTML = input.value.trim() ? '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>' : '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+    micBtn.onclick = input.value.trim() ? () => $("#quick").requestSubmit() : () => { toast(L("voice_hint")); setTimeout(() => tg?.close?.(), 1800); };
+  };
+  $("#quick").onsubmit = async (ev) => {
+    ev.preventDefault(); const text = input.value.trim(); if (!text) return;
+    micBtn.innerHTML = '<div class="spinner"></div>'; input.disabled = true;
+    try {
+      const r = await api("/api/parse", { method: "POST", json: { text } });
+      if (!r.entries.length) { toast(L("not_found_amount")); input.disabled = false; input.oninput(); return; }
+      haptic("medium"); toast(L("added_n", { n: r.entries.length })); renderHome();
+    } catch (e) { toast(L("ai_fail")); input.disabled = false; input.oninput(); }
+  };
+}
+
+$("#photo-input").onchange = async (ev) => {
+  const file = ev.target.files[0]; ev.target.value = ""; if (!file) return;
+  toast(L("reading"));
+  const fd = new FormData(); fd.append("file", file); fd.append("mode", "photo");
+  try {
+    const r = await api("/api/parse-media", { method: "POST", body: fd });
+    toast(r.entries.length ? L("added_n", { n: r.entries.length }) : L("not_found_amount"));
+    haptic("medium"); render();
+  } catch (e) { toast(L("ai_fail")); }
+};
+
+/* ---------------- History ---------------- */
+async function renderHistory() {
+  const v = $("#view");
+  v.innerHTML = `
+    <div class="head-actions"><h1>${S.historyDeleted ? L("deleted") : L("history")}</h1>
+      <div class="icons">
+        ${S.historyDeleted ? `<button class="icon-btn" id="h-back"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>` :
+        `<button class="icon-btn" id="h-export" aria-label="export"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+         <button class="icon-btn" id="h-deleted" aria-label="deleted"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}
+      </div></div>
+    <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="h-q" placeholder="${L("search")}"></div>
+    <div class="chips" id="h-kind">
+      <button class="chip on" data-k="">${L("all")}</button><button class="chip" data-k="expense">${L("expense")}</button><button class="chip" data-k="income">${L("income")}</button>
+    </div>
+    <div class="muted" id="h-count" style="margin:4px 4px 0;font-size:14px"></div>
+    <div id="h-list"></div>`;
+  let kind = "", q = "";
+  const load = async () => {
+    const params = new URLSearchParams({ limit: 500 }); if (q) params.set("q", q); if (kind) params.set("kind", kind);
+    if (S.historyDeleted) params.set("deleted", "true");
+    const { entries } = await api("/api/entries?" + params);
+    const total = entries.reduce((s, e) => s + (e.kind === "income" ? e.amount : -e.amount), 0);
+    $("#h-count").textContent = `${entries.length} ${L("entries_n")} · ${total >= 0 ? "+" : "−"}${fmt(Math.abs(total))}`;
+    if (!entries.length) { $("#h-list").innerHTML = `<div class="empty">${q ? L("nothing_found") : L("no_entries")}</div>`; return; }
+    const groups = {};
+    entries.forEach((e) => (groups[e.date] ||= []).push(e));
+    $("#h-list").innerHTML = Object.entries(groups).map(([d, list]) => {
+      const t = list.reduce((s, e) => s + (e.kind === "income" ? e.amount : -e.amount), 0);
+      return `<div class="day-head"><span>${dayLabel(d)}</span><span>${t >= 0 ? "+" : "−"}${fmt(Math.abs(t))}</span></div><div class="card">${list.map(entryRow).join("")}</div>`;
+    }).join("");
+    bindEntryRows($("#h-list"), entries);
+  };
+  let timer; $("#h-q").oninput = (e) => { clearTimeout(timer); timer = setTimeout(() => { q = e.target.value.trim(); load(); }, 250); };
+  $("#h-kind").onclick = (e) => { const b = e.target.closest("[data-k]"); if (!b) return; kind = b.dataset.k; $("#h-kind").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b)); load(); };
+  if (S.historyDeleted) $("#h-back").onclick = () => { S.historyDeleted = false; renderHistory(); };
+  else {
+    $("#h-deleted").onclick = () => { S.historyDeleted = true; renderHistory(); };
+    $("#h-export").onclick = exportCsv;
+  }
+  await load();
+}
+
+function exportCsv() {
+  const url = `${location.origin}/api/export.csv?init=${encodeURIComponent(tg?.initData || "")}`;
+  if (tg?.downloadFile) tg.downloadFile({ url, file_name: "pull_hisobot.csv" });
+  else if (tg?.openLink) tg.openLink(url); else window.open(url);
+}
+
+/* ---------------- Entry sheet (add / edit) ---------------- */
+function openSheet(html, onReady) {
+  $("#sheet-body").innerHTML = html; document.body.classList.add("sheet-open");
+  tg?.BackButton?.show(); onReady?.($("#sheet-body"));
+}
+function closeSheet() { document.body.classList.remove("sheet-open"); if (S.tab === "home") tg?.BackButton?.hide(); }
+$("#sheet-backdrop").onclick = closeSheet;
+tg?.BackButton?.onClick(() => document.body.classList.contains("sheet-open") ? closeSheet() : go("home"));
+
+function openEntrySheet(entry, kind = "expense") {
+  const st = entry ? { ...entry } : { kind, amount: 0, category_id: null, account_id: S.me.accounts.find((a) => a.is_default)?.id, description: "", date: localISO(new Date()) };
+  let amountStr = st.amount ? String(st.amount) : "";
+  const draw = (root) => {
+    const cats = S.me.categories.filter((c) => c.kind === st.kind);
+    if (!cats.some((c) => c.id === st.category_id)) st.category_id = null;
+    root.innerHTML = `
+      <div class="seg" id="e-kind"><button data-k="expense" class="${st.kind === "expense" ? "on" : ""}">${L("expense")}</button><button data-k="income" class="${st.kind === "income" ? "on" : ""}">${L("income")}</button></div>
+      <div class="amount-display ${st.kind}">${amountStr ? fmt(+amountStr) : "0"}<small>${L("currency")}</small></div>
+      <div style="text-align:center"><label class="chip" style="position:relative">📅 <span>${dayLabel(st.date)}</span>
+        <input type="date" id="e-date" value="${st.date}" max="${localISO(new Date())}" style="position:absolute;inset:0;opacity:0"></label></div>
+      <input class="field" id="e-desc" placeholder="${L("description")}" value="${esc(st.description)}" maxlength="200">
+      <div class="chips" id="e-acc">${S.me.accounts.map((a) => `<button class="chip ${a.id === st.account_id ? "on" : ""}" data-a="${a.id}">${a.kind === "cash" ? "💵" : "💳"} ${esc(a.name)}</button>`).join("")}</div>
+      <div class="cat-grid" id="e-cats">${cats.map((c) => `<button class="cat ${c.id === st.category_id ? "on" : ""}" data-c="${c.id}"><div class="ico" style="background:${c.color}22">${c.icon}</div>${esc(c.name)}</button>`).join("")}</div>
+      <div class="keypad" id="e-pad">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "⌫"].map((k) => `<button data-p="${k}">${k}</button>`).join("")}</div>
+      <button class="btn" id="e-save">${L("save")}</button>
+      ${entry ? `<div style="height:8px"></div><button class="btn danger" id="e-del">${entry.deleted ? L("restore") : L("delete")}</button>` : ""}`;
+    $("#e-kind", root).onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) { st.kind = b.dataset.k; draw(root); } };
+    $("#e-date", root).onchange = (e) => { if (e.target.value) { st.date = e.target.value; draw(root); } };
+    $("#e-desc", root).oninput = (e) => st.description = e.target.value;
+    $("#e-acc", root).onclick = (e) => { const b = e.target.closest("[data-a]"); if (b) { st.account_id = +b.dataset.a; draw(root); } };
+    $("#e-cats", root).onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { st.category_id = +b.dataset.c; haptic(); draw(root); } };
+    $("#e-pad", root).onclick = (e) => {
+      const b = e.target.closest("[data-p]"); if (!b) return; haptic();
+      const p = b.dataset.p;
+      amountStr = p === "⌫" ? amountStr.slice(0, -1) : (amountStr + p).replace(/^0+/, "").slice(0, 13);
+      $(".amount-display", root).firstChild.textContent = amountStr ? fmt(+amountStr) : "0";
+    };
+    $("#e-save", root).onclick = async () => {
+      const amount = +amountStr; if (!amount) { toast(L("not_found_amount")); return; }
+      const cat = st.category_id || S.me.categories.find((c) => c.kind === st.kind && (c.key === "other" || c.key === "other_in"))?.id;
+      const body = { kind: st.kind, amount, category_id: cat, account_id: st.account_id, description: st.description, date: st.date };
+      try {
+        await api(entry ? `/api/entries/${entry.id}` : "/api/entries", { method: entry ? "PUT" : "POST", json: body });
+        tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); closeSheet(); render();
+      } catch (e) { toast("Error " + e.message); }
+    };
+    if (entry) $("#e-del", root).onclick = async () => {
+      if (S.historyDeleted) { await api(`/api/entries/${entry.id}/restore`, { method: "POST" }); toast(L("restored")); }
+      else { await api(`/api/entries/${entry.id}`, { method: "DELETE" }); toast(L("removed")); }
+      closeSheet(); render();
+    };
+  };
+  if (entry) entry.deleted = S.historyDeleted;
+  openSheet("", draw);
+}
+
+/* ---------------- Report ---------------- */
+async function renderReport() {
+  const v = $("#view");
+  const now = new Date();
+  S.reportMonth ||= { y: now.getFullYear(), m: now.getMonth() + 1 };
+  const { y, m } = S.reportMonth;
+  const key = `${y}-${String(m).padStart(2, "0")}`;
+  const r = await api(`/api/report?month=${key}`);
+  const isCurrent = y === now.getFullYear() && m === now.getMonth() + 1;
+  const rows = r.by_category[S.reportKind];
+  const kindTotal = S.reportKind === "expense" ? r.expense : r.income;
+  const big = r.biggest ? catOf(r.biggest.category_id) : null;
+  v.innerHTML = `
+    <div class="month-switch">
+      <button id="m-prev"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <b>${MONTHS[S.lang][m - 1]} ${y}</b>
+      <button id="m-next" ${isCurrent ? 'style="visibility:hidden"' : ""}><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="total-big"><div class="muted">${L("spent_in")}</div><div class="big">${fmt(r.expense)} <small class="muted" style="font-size:18px">${L("currency")}</small></div>
+      <div class="pos">${L("income_label")}: +${fmt(r.income)}</div></div>
+    ${r.count ? `
+    <div class="section-title">${L("highlights")}</div>
+    <div class="card">
+      ${r.biggest ? `<div class="row"><div class="ico" style="background:${big.color}22">${big.icon}</div><div class="grow">${L("biggest")} — <b>${esc(r.biggest.description || big.name)}</b>: ${short(r.biggest.amount)} (${r.expense ? Math.round(r.biggest.amount * 100 / r.expense) : 0}%)</div></div>` : ""}
+      ${isCurrent && r.expense ? `<div class="row"><div class="ico" style="background:var(--primary-soft)">📈</div><div class="grow">${L("forecast", { x: short(r.forecast) })}</div></div>` : ""}
+    </div>
+    ${isCurrent ? `<div class="card pad tip" id="tip"><div class="ico">✨</div><div class="grow"><div class="muted" style="font-size:13px">${L("tip")}</div><div id="tip-text"><div class="spinner" style="border-color:var(--primary-soft);border-top-color:var(--primary);margin-top:6px"></div></div></div></div>` : ""}
+    <div class="seg" id="r-kind"><button data-k="expense" class="${S.reportKind === "expense" ? "on" : ""}">${L("expense")}</button><button data-k="income" class="${S.reportKind === "income" ? "on" : ""}">${L("income")}</button></div>
+    <div class="card">${rows.length ? rows.map((row) => { const c = catOf(row.category_id); return `
+      <div class="row"><div class="ico" style="background:${c.color}22">${c.icon}</div><div class="grow">
+        <div style="display:flex;justify-content:space-between"><span class="title">${esc(c.name)}</span><b>${fmt(row.amount)}</b></div>
+        <div class="bar"><i style="width:${kindTotal ? row.amount * 100 / kindTotal : 0}%;background:${c.color}"></i></div>
+        <div class="sub">${row.count} · ${row.pct}%</div></div></div>`; }).join("") : `<div class="empty">—</div>`}</div>
+    ${r.budgets.length ? `<div class="section-title">${L("budgets")}</div><div class="card">${budgetRows(r.budgets)}</div>` : ""}
+    <div class="section-title">${L("running")}</div>
+    <div class="card pad"><div class="legend"><span><i></i>${L("this_month_l")}</span>${isCurrent ? `<span><i class="dash"></i>${L("forecast_l")}</span>` : ""}</div>${runningChart(r, isCurrent)}</div>
+    <div class="section-title">${L("by_day")} <span style="text-transform:none">${L("avg")} ${short(r.elapsed ? r.expense / r.elapsed : 0)}</span></div>
+    <div class="card pad">${dayBars(r)}</div>` : `<div class="empty">${L("no_entries")}</div>`}`;
+  $("#m-prev").onclick = () => { S.reportMonth = m === 1 ? { y: y - 1, m: 12 } : { y, m: m - 1 }; renderReport(); };
+  $("#m-next").onclick = () => { S.reportMonth = m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 }; renderReport(); };
+  $("#r-kind")?.addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) { S.reportKind = b.dataset.k; renderReport(); } });
+  if ($("#tip")) api(`/api/tip?month=${key}`).then((t) => { const el = $("#tip-text"); if (el) el.textContent = t.tip || L("no_tip"); }).catch(() => { const el = $("#tip-text"); if (el) el.textContent = L("no_tip"); });
+}
+
+function budgetRows(list) {
+  return list.map((b) => {
+    const c = b.category_id ? catOf(b.category_id) : { icon: "🎯", name: L("limit_total"), color: "#6C47FF" };
+    const pct = Math.min(100, b.spent * 100 / b.limit); const over = b.spent > b.limit;
+    return `<div class="row"><div class="ico" style="background:${c.color}22">${c.icon}</div><div class="grow">
+      <div style="display:flex;justify-content:space-between"><span class="title">${esc(c.name)}</span><span>${short(b.spent)} / ${short(b.limit)}</span></div>
+      <div class="bar"><i style="width:${pct}%;background:${over ? "var(--red)" : pct > 80 ? "var(--accent)" : "var(--green)"}"></i></div>
+      <div class="sub ${over ? "neg" : ""}">${over ? L("over") + " " + fmt(b.spent - b.limit) : L("left") + " " + fmt(b.limit - b.spent)}</div></div></div>`;
+  }).join("");
+}
+
+function runningChart(r, isCurrent) {
+  const W = 320, H = 160, P = { l: 34, r: 8, t: 8, b: 20 };
+  let acc = 0; const pts = r.by_day.slice(0, r.elapsed || r.days).map((d) => (acc += d.expense));
+  const maxV = Math.max(acc, isCurrent ? r.forecast : 0, 1) * 1.08;
+  const x = (d) => P.l + (d - 1) / (r.days - 1) * (W - P.l - P.r);
+  const yv = (val) => H - P.b - val / maxV * (H - P.t - P.b);
+  const line = pts.map((val, i) => `${i ? "L" : "M"}${x(i + 1).toFixed(1)},${yv(val).toFixed(1)}`).join("");
+  const area = pts.length ? `${line}L${x(pts.length).toFixed(1)},${yv(0)}L${x(1)},${yv(0)}Z` : "";
+  const ticks = [0, maxV / 2, maxV].map((t) => `<text x="${P.l - 4}" y="${yv(t) + 3}" text-anchor="end">${short(Math.round(t))}</text><line x1="${P.l}" x2="${W - P.r}" y1="${yv(t)}" y2="${yv(t)}" stroke="var(--line)"/>`).join("");
+  const days = [1, 8, 15, 22, r.days].map((d) => `<text x="${x(d)}" y="${H - 4}" text-anchor="middle">${d}</text>`).join("");
+  const fc = isCurrent && pts.length ? `<line x1="${x(pts.length)}" y1="${yv(acc)}" x2="${x(r.days)}" y2="${yv(r.forecast)}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4"/>` : "";
+  const dot = pts.length ? `<circle cx="${x(pts.length)}" cy="${yv(acc)}" r="4.5" fill="var(--primary)" stroke="#fff" stroke-width="2"/>` : "";
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:170px">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6C47FF" stop-opacity=".28"/><stop offset="1" stop-color="#6C47FF" stop-opacity="0"/></linearGradient></defs>
+    ${ticks}${days}<path d="${area}" fill="url(#g)"/><path d="${line}" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linejoin="round"/>${fc}${dot}</svg>`;
+}
+
+function dayBars(r) {
+  const W = 320, H = 130, P = { l: 4, r: 4, t: 6, b: 18 };
+  const maxV = Math.max(...r.by_day.map((d) => d.expense), 1);
+  const bw = (W - P.l - P.r) / r.days;
+  const bars = r.by_day.map((d, i) => { const h = d.expense / maxV * (H - P.t - P.b);
+    return `<rect x="${(P.l + i * bw + bw * .18).toFixed(1)}" y="${(H - P.b - h).toFixed(1)}" width="${(bw * .64).toFixed(1)}" height="${Math.max(h, d.expense ? 2 : 0).toFixed(1)}" rx="2" fill="${d.expense === maxV ? "var(--accent)" : "var(--primary)"}"><title>${d.day}: ${fmt(d.expense)}</title></rect>`; }).join("");
+  const labels = [1, 8, 15, 22, r.days].map((d) => `<text x="${P.l + (d - .5) * bw}" y="${H - 4}" text-anchor="middle">${d}</text>`).join("");
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:130px">${bars}${labels}</svg>`;
+}
+
+/* ---------------- Profile ---------------- */
+async function renderProfile() {
+  const v = $("#view"); const u = S.me.user;
+  const nExp = S.me.categories.filter((c) => c.kind === "expense").length, nInc = S.me.categories.filter((c) => c.kind === "income").length;
+  const sw = (k) => `<div class="switch ${u[k] ? "on" : ""}" data-sw="${k}"></div>`;
+  const chev = `<svg class="chev" viewBox="0 0 24 24" style="width:18px"><path d="M9 6l6 6-6 6"/></svg>`;
+  v.innerHTML = `
+    <div class="profile-head"><div class="avatar big">${esc((u.first_name || "?").slice(0, 2).toUpperCase())}</div><b>${esc(u.first_name)}</b>${u.username ? `<span class="muted">@${esc(u.username)}</span>` : ""}</div>
+    <div class="section-title">${L("categories")}</div>
+    <div class="card">
+      <div class="row link" data-go="cats-expense"><div class="ico" style="background:#E5484D22">📉</div><div class="grow">${L("exp_cats")}</div><span class="muted">${nExp}</span>${chev}</div>
+      <div class="row link" data-go="cats-income"><div class="ico" style="background:#16A34A22">📈</div><div class="grow">${L("inc_cats")}</div><span class="muted">${nInc}</span>${chev}</div>
+    </div>
+    <div class="section-title">${L("settings")}</div>
+    <div class="card">
+      <div class="row"><div class="ico" style="background:#F59E0B22">🔔</div><div class="grow">${L("daily_report")}</div>${sw("daily_report")}</div>
+      <div class="row"><div class="ico" style="background:#3B82F622">🗓</div><div class="grow">${L("weekly_report")}</div>${sw("weekly_report")}</div>
+      <div class="row"><div class="ico" style="background:#22C55E22">💬</div><div class="grow">${L("reminders")}</div>${sw("reminders")}</div>
+      <div class="row link" data-go="lang"><div class="ico" style="background:#A855F722">🌐</div><div class="grow">${L("language")}</div><span class="muted">${S.lang === "ru" ? "Русский" : "O'zbekcha"}</span>${chev}</div>
+    </div>
+    <div class="section-title">${L("money")}</div>
+    <div class="card">
+      <div class="row link" data-go="budgets"><div class="ico" style="background:#6C47FF22">🎯</div><div class="grow">${L("budgets")}</div>${chev}</div>
+      <div class="row link" data-go="accounts"><div class="ico" style="background:#14B8A622">💳</div><div class="grow">${L("accounts")}</div>${chev}</div>
+      <div class="row link" data-go="export"><div class="ico" style="background:#0EA5E922">📤</div><div class="grow">${L("export")}</div>${chev}</div>
+    </div>
+    <div class="card"><div class="row link" data-go="delete"><div class="ico" style="background:#E5484D22">🗑</div><div class="grow neg">${L("delete_data")}</div>${chev}</div></div>
+    <div class="foot">Pull Hisobot · ${L("version")} 1.0.0</div>`;
+  v.querySelectorAll("[data-sw]").forEach((el) => el.onclick = async () => {
+    const k = el.dataset.sw; u[k] = !u[k]; el.classList.toggle("on", u[k]); haptic();
+    await api("/api/settings", { method: "PATCH", json: { [k]: u[k] } });
+  });
+  v.querySelectorAll("[data-go]").forEach((el) => el.onclick = async () => {
+    const g = el.dataset.go;
+    if (g === "lang") { const lang = S.lang === "uz" ? "ru" : "uz"; await api("/api/settings", { method: "PATCH", json: { lang } }); await boot(); }
+    else if (g === "budgets") openBudgets();
+    else if (g === "accounts") openAccounts();
+    else if (g === "export") exportCsv();
+    else if (g === "delete") { if (await confirmDialog(L("delete_confirm"))) { await api("/api/data", { method: "DELETE" }); await boot(); } }
+    else openCategories(g.split("-")[1]);
+  });
+}
+
+function openCategories(kind) {
+  const render = (root) => {
+    const cats = S.me.categories.filter((c) => c.kind === kind);
+    root.innerHTML = `<div class="sheet-title">${L(kind === "expense" ? "exp_cats" : "inc_cats")}</div>
+      <div class="card">${cats.map((c) => `<div class="row"><div class="ico" style="background:${c.color}22">${c.icon}</div><div class="grow">${esc(c.name)}</div>
+        ${c.key === "other" || c.key === "other_in" ? "" : `<button data-del="${c.id}" class="neg" aria-label="delete">✕</button>`}</div>`).join("")}</div>
+      <div class="section-title">${L("add_category")}</div>
+      <div style="display:flex;gap:8px"><input class="field" id="c-emoji" placeholder="${L("emoji")}" maxlength="4" style="width:72px;text-align:center" value="📦">
+        <input class="field" id="c-name" placeholder="${L("cat_name")}" maxlength="40"></div>
+      <button class="btn" id="c-add">${L("save")}</button>`;
+    root.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
+      await api(`/api/categories/${b.dataset.del}`, { method: "DELETE" }); await reloadMe(); render(root);
+    });
+    $("#c-add", root).onclick = async () => {
+      const name = $("#c-name", root).value.trim(); if (!name) return;
+      const palette = ["#6C47FF", "#F59E0B", "#14B8A6", "#EC4899", "#3B82F6", "#84CC16", "#EF4444"];
+      try {
+        await api("/api/categories", { method: "POST", json: { kind, name, icon: $("#c-emoji", root).value.trim() || "📦", color: palette[Math.floor(Math.random() * palette.length)] } });
+        await reloadMe(); render(root); toast(L("saved"));
+      } catch (e) { toast("Error"); }
+    };
+  };
+  openSheet("", render);
+}
+
+async function openBudgets() {
+  const now = new Date();
+  const render = async (root) => {
+    const r = await api(`/api/report?month=${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`);
+    const byCat = Object.fromEntries(r.budgets.map((b) => [b.category_id ?? "total", b]));
+    const cats = S.me.categories.filter((c) => c.kind === "expense");
+    root.innerHTML = `<div class="sheet-title">${L("budgets")}</div>
+      ${r.budgets.length ? `<div class="card">${budgetRows(r.budgets)}</div>` : `<div class="empty">${L("no_budgets")}</div>`}
+      <div class="section-title">${L("set_limit")}</div>
+      <select class="field" id="b-cat"><option value="">🎯 ${L("limit_total")}</option>${cats.map((c) => `<option value="${c.id}">${c.icon} ${esc(c.name)}</option>`).join("")}</select>
+      <input class="field" id="b-limit" type="number" inputmode="numeric" placeholder="${L("limit")}, ${L("currency")}" min="0">
+      <button class="btn" id="b-save">${L("save")}</button>`;
+    const sel = $("#b-cat", root), lim = $("#b-limit", root);
+    const fill = () => { const b = byCat[sel.value || "total"]; lim.value = b ? b.limit : ""; };
+    sel.onchange = fill; fill();
+    $("#b-save", root).onclick = async () => {
+      await api("/api/budgets", { method: "PUT", json: { category_id: sel.value ? +sel.value : null, limit: +lim.value || 0 } });
+      toast(L("saved")); render(root); if (S.tab === "report") renderReport();
+    };
+  };
+  openSheet("", render);
+}
+
+async function openAccounts() {
+  const sum = await api("/api/summary");
+  openSheet("", (root) => {
+    root.innerHTML = `<div class="sheet-title">${L("accounts")}</div>
+      ${S.me.accounts.map((a) => `<div class="card pad">
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>${a.kind === "cash" ? "💵" : "💳"} ${esc(a.name)}</b><b>${fmt(sum.balances[a.id] ?? 0)}</b></div>
+        <input class="field" data-name="${a.id}" value="${esc(a.name)}" maxlength="40">
+        <label class="muted" style="font-size:13px">${L("start_balance")}</label>
+        <input class="field" data-bal="${a.id}" type="number" inputmode="numeric" value="${a.start_balance}"></div>`).join("")}
+      <button class="btn" id="a-save">${L("save")}</button>`;
+    $("#a-save", root).onclick = async () => {
+      for (const a of S.me.accounts) {
+        await api(`/api/accounts/${a.id}`, { method: "PATCH", json: { name: root.querySelector(`[data-name="${a.id}"]`).value, start_balance: +root.querySelector(`[data-bal="${a.id}"]`).value || 0 } });
+      }
+      await reloadMe(); toast(L("saved")); closeSheet(); render();
+    };
+  });
+}
+
+/* ---------------- Navigation ---------------- */
+const VIEWS = { home: renderHome, history: renderHistory, report: renderReport, profile: renderProfile };
+function go(tab) {
+  S.tab = tab; S.historyDeleted = false; window.scrollTo(0, 0);
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  tab === "home" ? tg?.BackButton?.hide() : tg?.BackButton?.show();
+  render();
+}
+async function render() {
+  try { await VIEWS[S.tab](); }
+  catch (e) { $("#view").innerHTML = `<div class="empty">⚠️ ${e.message === "401" ? "Telegram orqali oching / Откройте через Telegram" : "Error " + esc(e.message)}</div>`; }
+}
+async function reloadMe() {
+  S.me = await api("/api/me"); S.lang = S.me.user.lang;
+  S.cats = Object.fromEntries(S.me.categories.map((c) => [c.id, c]));
+  S.accs = Object.fromEntries(S.me.accounts.map((a) => [a.id, a]));
+}
+async function boot() {
+  try { await reloadMe(); }
+  catch (e) { $("#view").innerHTML = `<div class="empty">⚠️ Telegram orqali oching / Откройте через Telegram</div>`; return; }
+  document.documentElement.lang = S.lang;
+  document.querySelectorAll("[data-i18n]").forEach((el) => el.textContent = L(el.dataset.i18n));
+  go(S.tab);
+}
+document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { haptic(); go(b.dataset.tab); });
+$("#fab").onclick = () => { haptic("medium"); openEntrySheet(null, "expense"); };
+boot();

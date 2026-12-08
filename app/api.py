@@ -1,0 +1,311 @@
+"""REST API for the Mini App. Every request is authenticated with Telegram WebApp initData."""
+import csv
+import hashlib
+import hmac
+import io
+import json
+import time
+import datetime as dt
+from datetime import date, timedelta
+from urllib.parse import parse_qsl
+
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+
+from . import services as svc
+from .ai import AIError, monthly_tip, parse_media, parse_text
+from .config import settings
+from .db import Category, Session
+from .texts import BUILTIN, category_name
+
+router = APIRouter(prefix="/api")
+INIT_DATA_TTL = 7 * 24 * 3600
+
+
+def validate_init_data(init_data: str) -> dict:
+    pairs = dict(parse_qsl(init_data, keep_blank_values=True))
+    received = pairs.pop("hash", None)
+    if not received:
+        raise HTTPException(401, "no hash")
+    check = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
+    secret = hmac.new(b"WebAppData", settings.bot_token.encode(), hashlib.sha256).digest()
+    calc = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(calc, received):
+        raise HTTPException(401, "bad hash")
+    if time.time() - int(pairs.get("auth_date", "0")) > INIT_DATA_TTL:
+        raise HTTPException(401, "expired")
+    return json.loads(pairs.get("user", "{}"))
+
+
+async def current_user(x_telegram_init_data: str = Header(default=""), init: str = Query(default="")):
+    # `init` query param is only for file downloads (Telegram.WebApp.downloadFile cannot send headers).
+    x_telegram_init_data = x_telegram_init_data or init
+    if x_telegram_init_data:
+        tg = validate_init_data(x_telegram_init_data)
+    elif settings.dev_user_id:
+        tg = {"id": settings.dev_user_id, "first_name": "Dev"}
+    else:
+        raise HTTPException(401, "open from Telegram")
+    user, _ = await svc.get_or_create_user(int(tg["id"]), tg.get("first_name", ""), tg.get("username"),
+                                           tg.get("language_code"))
+    return user
+
+
+def cat_json(c: Category, lang: str) -> dict:
+    return {"id": c.id, "kind": c.kind, "key": c.key, "name": category_name(c, lang), "icon": c.icon,
+            "color": c.color, "custom": c.key is None}
+
+
+def entry_json(e) -> dict:
+    local = svc.as_utc(e.occurred_at).astimezone(svc.TZ)
+    return {"id": e.id, "kind": e.kind, "amount": e.amount, "category_id": e.category_id, "account_id": e.account_id,
+            "description": e.description, "date": local.date().isoformat(), "time": local.strftime("%H:%M"),
+            "source": e.source, "batch": e.batch}
+
+
+@router.get("/me")
+async def me(user=Depends(current_user)):
+    cats = await svc.categories(user.id)
+    accs = await svc.accounts(user.id)
+    return {
+        "user": {"id": user.id, "first_name": user.first_name, "username": user.username, "lang": user.lang,
+                 "daily_report": user.daily_report, "weekly_report": user.weekly_report, "reminders": user.reminders},
+        "categories": [cat_json(c, user.lang) for c in cats],
+        "accounts": [{"id": a.id, "kind": a.kind, "name": svc.account_label(a, user.lang),
+                      "start_balance": a.start_balance, "is_default": a.is_default} for a in accs],
+        "ai": bool(settings.gemini_api_key),
+    }
+
+
+@router.get("/summary")
+async def summary(user=Depends(current_user)):
+    today = svc.local_today()
+    a, b = svc.month_bounds(today)
+    ms, me_ = svc.local_range(a, b)
+    month = await svc.totals(user.id, ms, me_)
+    bal = await svc.balance(user.id)
+    recent = await svc.list_entries(user.id, limit=8)
+    return {"today_spent": await svc.today_spent(user.id), "balance": sum(bal.values()),
+            "balances": {str(k): v for k, v in bal.items()},
+            "month_income": month["income"], "month_expense": month["expense"],
+            "recent": [entry_json(e) for e in recent]}
+
+
+@router.get("/entries")
+async def entries(start: date | None = None, end: date | None = None, q: str | None = None, kind: str | None = None,
+                  category_id: int | None = None, deleted: bool = False, limit: int = 300, offset: int = 0,
+                  user=Depends(current_user)):
+    s = svc.local_range(start, start)[0] if start else None
+    e = svc.local_range(end + timedelta(days=1), end)[0] if end else None
+    rows = await svc.list_entries(user.id, s, e, q, kind, category_id, deleted, min(limit, 1000), offset)
+    return {"entries": [entry_json(x) for x in rows]}
+
+
+class EntryIn(BaseModel):
+    kind: str = Field(pattern="^(expense|income)$")
+    amount: int = Field(gt=0, lt=10**13)
+    category_id: int | None = None
+    account_id: int | None = None
+    description: str = ""
+    date: dt.date | None = None
+
+
+async def _check_refs(uid: int, category_id, account_id):
+    if category_id and category_id not in {c.id for c in await svc.categories(uid, include_archived=True)}:
+        raise HTTPException(400, "category")
+    if account_id and account_id not in {a.id for a in await svc.accounts(uid)}:
+        raise HTTPException(400, "account")
+
+
+@router.post("/entries")
+async def add_entry(body: EntryIn, user=Depends(current_user)):
+    await _check_refs(user.id, body.category_id, body.account_id)
+    e = await svc.create_entry(user.id, body.kind, body.amount, body.category_id, body.account_id,
+                               body.description.strip()[:200], body.date)
+    return entry_json(e)
+
+
+@router.put("/entries/{entry_id}")
+async def edit_entry(entry_id: int, body: EntryIn, user=Depends(current_user)):
+    await _check_refs(user.id, body.category_id, body.account_id)
+    fields = dict(kind=body.kind, amount=body.amount, category_id=body.category_id, account_id=body.account_id,
+                  description=body.description.strip()[:200])
+    old = await svc.get_entry(user.id, entry_id)
+    if not old:
+        raise HTTPException(404)
+    if body.date and body.date != svc.as_utc(old.occurred_at).astimezone(svc.TZ).date():
+        fields["occurred_at"] = svc.local_range(body.date, body.date)[0] + timedelta(hours=12)
+    e = await svc.update_entry(user.id, entry_id, **fields)
+    return entry_json(e)
+
+
+@router.delete("/entries/{entry_id}")
+async def remove_entry(entry_id: int, user=Depends(current_user)):
+    return {"deleted": await svc.delete_entries(user.id, [entry_id])}
+
+
+@router.post("/entries/{entry_id}/restore")
+async def restore_entry(entry_id: int, user=Depends(current_user)):
+    return {"restored": await svc.delete_entries(user.id, [entry_id], restore=True)}
+
+
+async def _custom(uid):
+    return [(c.kind, c.name) for c in await svc.categories(uid) if not c.key]
+
+
+class ParseIn(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/parse")
+async def parse(body: ParseIn, user=Depends(current_user)):
+    items = await parse_text(body.text, svc.local_today(), await _custom(user.id))
+    saved = await svc.save_parsed(user.id, items, "app") if items else []
+    return {"entries": [entry_json(e) for e in saved]}
+
+
+@router.post("/parse-media")
+async def parse_file(file: UploadFile = File(...), mode: str = Form("photo"), user=Depends(current_user)):
+    data = await file.read()
+    if len(data) > 20 * 1024 * 1024:
+        raise HTTPException(413, "too big")
+    try:
+        items = await parse_media(data, file.content_type or "image/jpeg", svc.local_today(), await _custom(user.id),
+                                  "voice" if mode == "voice" else "photo")
+    except AIError:
+        raise HTTPException(503, "ai")
+    saved = await svc.save_parsed(user.id, items, "voice" if mode == "voice" else "photo") if items else []
+    return {"entries": [entry_json(e) for e in saved]}
+
+
+@router.get("/report")
+async def report(month: str | None = None, user=Depends(current_user)):
+    today = svc.local_today()
+    y, m = (map(int, month.split("-")) if month else (today.year, today.month))
+    return await svc.month_report(user.id, y, m)
+
+
+_tip_cache: dict[tuple, str] = {}
+
+
+@router.get("/tip")
+async def tip(month: str | None = None, user=Depends(current_user)):
+    today = svc.local_today()
+    y, m = (map(int, month.split("-")) if month else (today.year, today.month))
+    key = (user.id, y, m, today.isoformat(), user.lang)
+    if key in _tip_cache:
+        return {"tip": _tip_cache[key]}
+    r = await svc.month_report(user.id, y, m)
+    if not r["count"]:
+        return {"tip": None}
+    cats = {c.id: c for c in await svc.categories(user.id, include_archived=True)}
+    lines = [f"Month {y}-{m:02d}, day {r['elapsed']} of {r['days']}. Spent {r['expense']}, income {r['income']}, "
+             f"forecast by month end {r['forecast']}. Entries: {r['count']}."]
+    for row in r["by_category"]["expense"][:6]:
+        lines.append(f"- {category_name(cats.get(row['category_id']), 'ru')}: {row['amount']} ({row['count']} entries)")
+    for bg in r["budgets"]:
+        name = "total" if bg["category_id"] is None else category_name(cats.get(bg["category_id"]), "ru")
+        lines.append(f"Budget {name}: limit {bg['limit']}, spent {bg['spent']}")
+    text = await monthly_tip("\n".join(lines), user.lang)
+    if text:
+        _tip_cache[key] = text
+    return {"tip": text}
+
+
+class SettingsIn(BaseModel):
+    lang: str | None = Field(default=None, pattern="^(uz|ru)$")
+    daily_report: bool | None = None
+    weekly_report: bool | None = None
+    reminders: bool | None = None
+
+
+@router.patch("/settings")
+async def update_settings(body: SettingsIn, user=Depends(current_user)):
+    fields = {k: v for k, v in body.model_dump().items() if v is not None}
+    if fields:
+        await svc.set_user(user.id, **fields)
+    return {"ok": True}
+
+
+class CategoryIn(BaseModel):
+    kind: str = Field(pattern="^(expense|income)$")
+    name: str = Field(min_length=1, max_length=40)
+    icon: str = Field(default="📦", max_length=8)
+    color: str = Field(default="#64748B", pattern="^#[0-9A-Fa-f]{6}$")
+
+
+@router.post("/categories")
+async def add_category(body: CategoryIn, user=Depends(current_user)):
+    if body.name.strip().lower() in {v[user.lang].lower() for v in BUILTIN.values()}:
+        raise HTTPException(400, "exists")
+    async with Session() as s:
+        c = Category(user_id=user.id, kind=body.kind, name=body.name.strip(), icon=body.icon, color=body.color, sort=500)
+        s.add(c)
+        await s.commit()
+        return cat_json(c, user.lang)
+
+
+@router.delete("/categories/{cat_id}")
+async def archive_category(cat_id: int, user=Depends(current_user)):
+    async with Session() as s:
+        c = await s.get(Category, cat_id)
+        if not c or c.user_id != user.id or c.key in ("other", "other_in"):
+            raise HTTPException(400)
+        c.archived = True
+        await s.commit()
+    return {"ok": True}
+
+
+class BudgetIn(BaseModel):
+    category_id: int | None = None
+    limit: int = Field(ge=0, lt=10**13)
+
+
+@router.put("/budgets")
+async def put_budget(body: BudgetIn, user=Depends(current_user)):
+    await _check_refs(user.id, body.category_id, None)
+    await svc.set_budget(user.id, body.category_id, body.limit)
+    return {"ok": True}
+
+
+class AccountIn(BaseModel):
+    name: str | None = Field(default=None, max_length=40)
+    start_balance: int | None = Field(default=None, gt=-10**13, lt=10**13)
+
+
+@router.patch("/accounts/{acc_id}")
+async def edit_account(acc_id: int, body: AccountIn, user=Depends(current_user)):
+    from .db import Account
+    async with Session() as s:
+        a = await s.get(Account, acc_id)
+        if not a or a.user_id != user.id:
+            raise HTTPException(404)
+        if body.name is not None:
+            a.name = body.name.strip()
+        if body.start_balance is not None:
+            a.start_balance = body.start_balance
+        await s.commit()
+    return {"ok": True}
+
+
+@router.get("/export.csv")
+async def export_csv(user=Depends(current_user)):
+    rows = await svc.list_entries(user.id, limit=10**6)
+    cats = {c.id: c for c in await svc.categories(user.id, include_archived=True)}
+    accs = {a.id: a for a in await svc.accounts(user.id)}
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["date", "time", "type", "amount", "category", "account", "description", "source"])
+    for e in rows:
+        j = entry_json(e)
+        w.writerow([j["date"], j["time"], e.kind, e.amount, category_name(cats.get(e.category_id), user.lang),
+                    svc.account_label(accs.get(e.account_id), user.lang), e.description, e.source])
+    return StreamingResponse(iter(["﻿" + buf.getvalue()]), media_type="text/csv",
+                             headers={"Content-Disposition": "attachment; filename=pull_hisobot.csv"})
+
+
+@router.delete("/data")
+async def delete_data(user=Depends(current_user)):
+    await svc.delete_all_data(user.id)
+    return {"ok": True}
