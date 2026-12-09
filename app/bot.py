@@ -45,12 +45,13 @@ def lang_keyboard() -> dict:
 
 
 def entry_keyboard(entries: list[Entry], lang: str) -> dict:
+    batch = entries[0].batch
+    pay = [(f"💵 {t('cash', lang)}", f"pay:{batch}:cash"), (f"💳 {t('card', lang)}", f"pay:{batch}:card")]
     if len(entries) == 1:
         eid = entries[0].id
-        rows = [[(t("btn_category", lang), f"cat:{eid}"), (t("btn_account", lang), f"acc:{eid}")],
-                [(t("btn_delete", lang), f"del:{eid}")]]
+        rows = [pay, [(t("btn_category", lang), f"cat:{eid}"), (t("btn_delete", lang), f"del:{eid}")]]
     else:
-        rows = [[(t("btn_delete", lang), f"delb:{entries[0].batch}")]]
+        rows = [pay, [(t("btn_delete", lang), f"delb:{batch}")]]
     if settings.webapp_url:
         rows.append([(t("open_app", lang), open_app_action(entries[0].user_id))])
     return inline(rows)
@@ -99,7 +100,7 @@ async def custom_categories(uid: int):
 
 
 async def _save_and_reply(m: Message, status: Message, user, items, source: str):
-    transcript = getattr(items, "transcript", "")
+    transcript = getattr(items, "transcript", "") if source == "voice" else ""
     if not items:
         heard = f"🎤 <i>{html.escape(transcript)}</i>\n\n" if transcript else ""
         await status.edit_text(heard + t("not_understood", user.lang))
@@ -243,6 +244,33 @@ async def cb_set_account(c: CallbackQuery):
     await c.answer("✅")
 
 
+async def _batch_entries(uid: int, batch: str) -> list[Entry]:
+    from sqlalchemy import select
+    from .db import Session
+    async with Session() as s:
+        return list((await s.scalars(select(Entry).where(Entry.user_id == uid, Entry.batch == batch,
+                                                         Entry.deleted_at.is_(None)).order_by(Entry.id))).all())
+
+
+async def cb_pay(c: CallbackQuery):
+    """💵 / 💳 buttons: set the payment method for every entry of the message."""
+    user = await _user(c)
+    _, batch, kind = c.data.split(":")
+    acc = next((a for a in await svc.accounts(user.id) if a.kind == kind), None)
+    entries = await _batch_entries(user.id, batch)
+    if not acc or not entries:
+        await c.answer()
+        return
+    for e in entries:
+        await svc.update_entry(user.id, e.id, account_id=acc.id)
+    entries = await _batch_entries(user.id, batch)
+    first = (c.message.text or "").split("\n", 1)[0]
+    transcript = first[1:].strip() if first.startswith("🎤") else ""
+    await c.message.edit_text(await entries_text(user.id, entries, user.lang, transcript),
+                              reply_markup=entry_keyboard(entries, user.lang))
+    await c.answer("✅ " + t(kind, user.lang))
+
+
 # ---------- free-form input ----------
 
 async def on_text(m: Message):
@@ -346,7 +374,7 @@ COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd
 BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}
-CALLBACKS = [("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
+CALLBACKS = [("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
              ("cat:", cb_category_menu), ("setacc:", cb_set_account), ("acc:", cb_account_menu)]
 
 

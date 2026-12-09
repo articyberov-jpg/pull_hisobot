@@ -77,6 +77,7 @@ class ParsedEntry:
 class ParseResult(list):
     """List of ParsedEntry plus what the AI heard in a voice message."""
     transcript: str = ""
+    total: int | None = None  # printed receipt total, for photos
 
 
 class AIError(Exception):
@@ -99,17 +100,26 @@ def _prompt(today: date, custom: list[tuple[str, str]], mode: str, lang: str = "
 
     now = datetime.now(settings.tz)
     language = "Russian" if lang == "ru" else "Uzbek (Latin script)"
+    entry = '{"type": "expense", "amount": 30000, "category": "cafe", "description": "Обед", "date": null, "account": null}'
+    example = {"voice": f'{{"transcript": "...", "entries": [{entry}]}}',
+               "photo": '{"total": 45500, "entries": [{"type": "expense", "amount": 14000, "category": "food", '
+                        '"description": "Молоко 1 л", "date": "2026-12-09", "account": null}, ...]}',
+               "text": f'{{"entries": [{entry}]}}'}[mode]
     what = {
         "text": "The user wrote a message describing money they spent or received.",
         "voice": "The audio is a voice message (Uzbek, Russian or a mix) describing money spent or received. "
                  "Listen carefully and extract every transaction. Also return \"transcript\": exactly what was said, "
                  "in the spoken language.",
         "photo": "The image is a purchase receipt (chek) or a screenshot of a payment. "
-                 "Return each purchased line item as its own entry with its final line price "
-                 "(after discounts, quantity already multiplied). Keep item names short, as printed. "
-                 "Do not return the total as a separate entry. If it is a payment/transfer screenshot "
-                 "rather than an itemized receipt, return one entry with the paid amount. "
-                 "Use the receipt date if it is printed.",
+                 "Return each purchased product exactly once, with its final line price as printed "
+                 "(after discounts). Lines like \"1,00 x 1,00 = 65,90\" or \"2 x 5 000 = 10 000\" are the "
+                 "quantity/price details of the product printed next to them, NOT separate products: never turn them "
+                 "into an extra entry. Keep product names as printed. Also return \"total\": the printed grand total "
+                 "(ИТОГ, JAMI, ВСЕГО, TOTAL) as a number, or null. The sum of all entry amounts must equal that total; "
+                 "re-read the receipt if it does not. Do not return the total as an entry. For receipts use amounts "
+                 "exactly as printed: the rule about multiplying small amounts by 1000 does not apply. "
+                 "If it is a payment/transfer screenshot rather than an itemized receipt, return one entry with the "
+                 "paid amount. Use the receipt date if it is printed.",
     }[mode]
     return f"""You are the parser of "Pull Hisobot", a personal finance bot for Uzbekistan. Currency is Uzbek so'm (UZS).
 {what}
@@ -137,7 +147,7 @@ Rules:
 {_category_list(custom)}
 
 Respond with JSON only:
-{{"transcript": "...", "entries": [{{"type": "expense", "amount": 30000, "category": "cafe", "description": "Обед", "date": null, "account": null}}]}}"""
+{example}"""
 
 
 def _parse_json(raw: str) -> ParseResult:
@@ -148,6 +158,10 @@ def _parse_json(raw: str) -> ParseResult:
     out = ParseResult()
     if isinstance(data, dict):
         out.transcript = str(data.get("transcript") or "").strip()[:500]
+        try:
+            out.total = int(round(float(data["total"]))) if data.get("total") else None
+        except (TypeError, ValueError):
+            out.total = None
     for it in items or []:
         try:
             amount = int(round(float(it.get("amount") or 0)))
@@ -245,7 +259,43 @@ async def parse_text(text: str, today: date, custom=(), lang: str = "ru") -> lis
 async def parse_media(data: bytes, mime: str, today: date, custom=(), mode: str = "photo", lang: str = "ru") -> ParseResult:
     if _gemini() is None:
         raise AIError("GEMINI_API_KEY is not set")
-    return await _ask([(data, mime)], today, list(custom), mode, lang)
+    res = await _ask([(data, mime)], today, list(custom), mode, lang)
+    if mode == "photo":
+        res = _check_receipt(res, today, lang)
+    else:
+        res.total = None
+    return res
+
+
+def _check_receipt(res: ParseResult, today: date, lang: str) -> ParseResult:
+    """Make receipt items add up to the printed total and drop implausible dates."""
+    for it in res:
+        # A stock photo or an old receipt: book it today rather than months ago.
+        if it.when and not (today - timedelta(days=30) <= it.when <= today):
+            it.when = None
+    total = res.total
+    if not total or not res:
+        return res
+    tolerance = max(2, total // 100)
+    if abs(sum(i.amount for i in res) - total) <= tolerance:
+        return res
+    # Typical mistake: a "qty x price = sum" line read as one more product with the same price.
+    deduped = ParseResult()
+    seen = set()
+    for it in res:
+        if it.amount in seen:
+            continue
+        seen.add(it.amount)
+        deduped.append(it)
+    deduped.total = total
+    if abs(sum(i.amount for i in deduped) - total) <= tolerance:
+        return deduped
+    # Still off: book one entry for the whole receipt instead of wrong line items.
+    main = max(res, key=lambda i: i.amount)
+    one = ParseResult([ParsedEntry("expense", total, main.category, "Чек" if lang == "ru" else "Chek", main.when,
+                                   main.account)])
+    one.total = total
+    return one
 
 
 async def monthly_tip(summary: str, lang: str) -> str | None:

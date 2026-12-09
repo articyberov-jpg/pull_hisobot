@@ -96,7 +96,10 @@ def account_label(acc: Account | None, lang: str) -> str:
     from .texts import t
     if acc is None:
         return ""
-    return acc.name or t(acc.kind, lang)
+    # Default names saved from the Mini App in another language are shown in the current one.
+    if not acc.name or acc.name in (t(acc.kind, "uz"), t(acc.kind, "ru")):
+        return t(acc.kind, lang)
+    return acc.name
 
 
 # ---------- entries ----------
