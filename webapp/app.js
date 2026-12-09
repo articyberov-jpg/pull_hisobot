@@ -44,6 +44,11 @@ const I18N = {
     voice_hint: "Ovozli xabarni bot chatiga yuboring — men hisoblab yozib qo'yaman", reading: "Chek o'qilmoqda…",
     added_n: "{n} ta yozuv qo'shildi", cash: "Naqd", card: "Karta", no_tip: "Maslahat uchun yetarli ma'lumot yo'q",
     all: "Hammasi", currency: "so'm", no_budgets: "Budjet qo'yilmagan", set_limit: "Limit qo'yish",
+    cards: "Kartalar", my_cards: "Mening kartalarim", total_balance: "Umumiy balans", all_time: "Butun davr",
+    main: "Asosiy", new_card: "Yangi karta", add_card: "Karta qo'shish", card_name: "Karta nomi",
+    card_name_ph: "masalan: Uzum Bank", initial_balance: "Boshlang'ich balans", currency_l: "Valyuta",
+    make_main: "Asosiy qilish", add: "Qo'shish", delete_card: "Kartani o'chirish",
+    delete_card_confirm: "Karta o'chiriladi, uning yozuvlari asosiy hisobga o'tadi. Davom etasizmi?", edit_card: "Karta",
   },
   ru: {
     tab_home: "Главная", tab_history: "История", tab_report: "Отчёт", tab_profile: "Профиль",
@@ -68,6 +73,11 @@ const I18N = {
     voice_hint: "Отправьте голосовое в чат бота — я посчитаю и запишу", reading: "Читаю чек…",
     added_n: "Добавлено записей: {n}", cash: "Наличные", card: "Карта", no_tip: "Пока мало данных для совета",
     all: "Все", currency: "сум", no_budgets: "Бюджеты не заданы", set_limit: "Задать лимит",
+    cards: "Карты", my_cards: "Мои карты", total_balance: "Общий баланс", all_time: "За всё время",
+    main: "Основная", new_card: "Новая карта", add_card: "Новая карта", card_name: "Название",
+    card_name_ph: "например: Uzum Bank", initial_balance: "Начальный баланс", currency_l: "Валюта",
+    make_main: "Сделать основной", add: "Добавить", delete_card: "Удалить карту",
+    delete_card_confirm: "Карта будет удалена, её записи перейдут на основной счёт. Продолжить?", edit_card: "Карта",
   },
 };
 const MONTHS = {
@@ -155,7 +165,7 @@ async function renderHome() {
       <button class="action" data-act="expense"><div class="ico" style="color:var(--red)">−</div>${L("expense")}</button>
       <button class="action" data-act="income"><div class="ico" style="color:var(--green)">+</div>${L("income")}</button>
       <button class="action" data-act="budget"><div class="ico">🎯</div>${L("budget")}</button>
-      <button class="action" data-act="report"><div class="ico">📊</div>${L("report")}</button>
+      <button class="action" data-act="cards"><div class="ico">💳</div>${L("cards")}</button>
     </div>
     <div class="section-title">${L("recent")} <button id="see-all">${L("see_all")}</button></div>
     <div class="card" id="recent">${sum.recent.length ? sum.recent.map(entryRow).join("") : `<div class="empty">${L("no_entries")}</div>`}</div>`;
@@ -165,7 +175,7 @@ async function renderHome() {
     const a = b.dataset.act;
     if (a === "expense" || a === "income") openEntrySheet(null, a);
     else if (a === "budget") openBudgets();
-    else go("report");
+    else go("cards");
   });
   $("#q-mic").onclick = () => { toast(L("voice_hint")); haptic(); setTimeout(() => tg?.close?.(), 1800); };
   $("#q-photo").onclick = () => $("#photo-input").click();
@@ -419,7 +429,7 @@ async function renderProfile() {
     const g = el.dataset.go;
     if (g === "lang") { const lang = S.lang === "uz" ? "ru" : "uz"; await api("/api/settings", { method: "PATCH", json: { lang } }); await boot(); }
     else if (g === "budgets") openBudgets();
-    else if (g === "accounts") openAccounts();
+    else if (g === "accounts") go("cards");
     else if (g === "export") exportCsv();
     else if (g === "delete") { if (await confirmDialog(L("delete_confirm"))) { await api("/api/data", { method: "DELETE" }); await boot(); } }
     else openCategories(g.split("-")[1]);
@@ -474,27 +484,87 @@ async function openBudgets() {
   openSheet("", render);
 }
 
-async function openAccounts() {
+/* ---------------- Cards ---------------- */
+const CARD_PRESETS = [
+  { name: "Humo", color: "#0EA5A4" }, { name: "Uzcard", color: "#2563EB" }, { name: "Uzum Bank", color: "#7C3AED" },
+  { name: "SQB Kapital", color: "#15803D" }, { name: "Dollar", color: "#16A34A", currency: "USD" },
+];
+function cardColor(a) {
+  if (a.kind === "cash") return "#F59E0B";
+  const p = CARD_PRESETS.find((x) => a.name && a.name.toLowerCase().startsWith(x.name.toLowerCase().split(" ")[0]));
+  if (p) return p.color;
+  let h = 0; for (const ch of a.name || "") h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return ["#6C47FF", "#EC4899", "#0EA5E9", "#F97316", "#14B8A6", "#8B5CF6"][h % 6];
+}
+function cardIcon(a) {
+  const c = cardColor(a);
+  const sym = a.kind === "cash" ? "💵" : (a.currency && a.currency !== "UZS" ? "💲" : "");
+  return `<div class="ico cardchip" style="background:linear-gradient(135deg, ${c}, ${c}AA)">${sym || `<span></span>`}</div>`;
+}
+function nativeLabel(a, sum) {
+  const n = sum.balances_native?.[a.id];
+  return a.currency && a.currency !== "UZS" && n !== undefined ? `<div class="sub">≈ ${fmt(n)} ${a.currency}</div>` : "";
+}
+
+async function renderCards() {
+  const v = $("#view");
   const sum = await api("/api/summary");
-  openSheet("", (root) => {
-    root.innerHTML = `<div class="sheet-title">${L("accounts")}</div>
-      ${S.me.accounts.map((a) => `<div class="card pad">
-        <div style="display:flex;justify-content:space-between;align-items:center"><b>${a.kind === "cash" ? "💵" : "💳"} ${esc(a.name)}</b><b>${fmt(sum.balances[a.id] ?? 0)}</b></div>
-        <input class="field" data-name="${a.id}" value="${esc(a.name)}" maxlength="40">
-        <label class="muted" style="font-size:13px">${L("start_balance")}</label>
-        <input class="field" data-bal="${a.id}" type="number" inputmode="numeric" value="${a.start_balance}"></div>`).join("")}
-      <button class="btn" id="a-save">${L("save")}</button>`;
-    $("#a-save", root).onclick = async () => {
-      for (const a of S.me.accounts) {
-        await api(`/api/accounts/${a.id}`, { method: "PATCH", json: { name: root.querySelector(`[data-name="${a.id}"]`).value, start_balance: +root.querySelector(`[data-bal="${a.id}"]`).value || 0 } });
-      }
-      await reloadMe(); toast(L("saved")); closeSheet(); render();
+  const chev = `<svg class="chev" viewBox="0 0 24 24" style="width:18px"><path d="M9 6l6 6-6 6"/></svg>`;
+  v.innerHTML = `
+    <div class="head-actions"><h1>${L("my_cards")}</h1>
+      <div class="icons"><button class="icon-btn" id="c-add" aria-label="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
+    <div class="total-big"><div class="muted">${L("total_balance")}</div>
+      <div class="big">${fmt(sum.balance)} <small class="muted" style="font-size:18px">${L("currency")}</small></div>
+      <div class="muted">${L("all_time")}: <span class="pos">+${fmt(sum.all_income)}</span> · −${fmt(sum.all_expense)}</div></div>
+    <div class="card">
+      ${S.me.accounts.map((a) => `<div class="row link" data-acc="${a.id}">${cardIcon(a)}
+        <div class="grow"><div class="title">${esc(a.name)}</div>${a.is_default ? `<div class="sub" style="color:var(--primary);font-weight:600">${L("main")}</div>` : ""}</div>
+        <div style="text-align:right"><div class="amt">${fmt(sum.balances[a.id] ?? 0)}</div>${nativeLabel(a, sum)}</div>${chev}</div>`).join("")}
+      <div class="row link" id="c-new"><div class="ico" style="background:var(--line);color:var(--primary);font-size:22px">+</div><div class="grow" style="color:var(--primary);font-weight:600">${L("new_card")}</div></div>
+    </div>`;
+  $("#c-add").onclick = $("#c-new").onclick = () => openCardSheet(null);
+  v.querySelectorAll("[data-acc]").forEach((el) => el.onclick = () => openCardSheet(S.me.accounts.find((a) => a.id == el.dataset.acc)));
+}
+
+function openCardSheet(acc) {
+  const st = acc ? { name: acc.name, start_balance: acc.start_balance, currency: acc.currency || "UZS", is_default: acc.is_default }
+    : { name: "", start_balance: 0, currency: "UZS", is_default: false };
+  const draw = (root) => {
+    root.innerHTML = `<div class="sheet-title" style="text-align:center">${acc ? L("edit_card") : L("add_card")}</div>
+      <div class="card">
+        <div class="row"><div class="grow">${L("card_name")}</div><input id="k-name" class="inline-input" placeholder="${L("card_name_ph")}" value="${esc(st.name)}" maxlength="40"></div>
+        <div class="row"><div class="grow">${L("initial_balance")}</div><input id="k-bal" class="inline-input" type="number" inputmode="numeric" value="${st.start_balance || ""}" placeholder="0"><span class="muted">${st.currency === "UZS" ? L("currency") : st.currency}</span></div>
+        <div class="row"><div class="grow">${L("currency_l")}</div>
+          <select id="k-cur" class="inline-input" style="width:auto">${["UZS", "USD", "EUR", "RUB"].map((c) => `<option ${c === st.currency ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+        <div class="row"><div class="grow">${L("make_main")}</div><div class="switch ${st.is_default ? "on" : ""}" id="k-main"></div></div>
+      </div>
+      ${acc ? "" : `<div class="chips">${CARD_PRESETS.map((p, i) => `<button class="chip" data-p="${i}">${esc(p.name)}</button>`).join("")}</div>`}
+      <button class="btn" id="k-save">${acc ? L("save") : L("add")}</button>
+      ${acc && S.me.accounts.length > 1 ? `<div style="height:8px"></div><button class="btn danger" id="k-del">${L("delete_card")}</button>` : ""}`;
+    const sync = () => { st.name = $("#k-name", root).value; st.start_balance = +$("#k-bal", root).value || 0; };
+    $("#k-cur", root).onchange = (e) => { sync(); st.currency = e.target.value; draw(root); };
+    $("#k-main", root).onclick = () => { sync(); st.is_default = !st.is_default; haptic(); draw(root); };
+    root.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => {
+      sync(); const p = CARD_PRESETS[+b.dataset.p]; st.name = p.name; st.currency = p.currency || "UZS"; haptic(); draw(root);
+    });
+    $("#k-save", root).onclick = async () => {
+      sync(); if (!st.name.trim()) { toast(L("card_name")); return; }
+      try {
+        if (acc) await api(`/api/accounts/${acc.id}`, { method: "PATCH", json: { name: st.name, start_balance: st.start_balance, currency: st.currency, is_default: st.is_default || undefined } });
+        else await api("/api/accounts", { method: "POST", json: { name: st.name, kind: "card", start_balance: st.start_balance, currency: st.currency, is_default: st.is_default } });
+        await reloadMe(); toast(L("saved")); closeSheet(); render();
+      } catch (e) { toast("Error " + e.message); }
     };
-  });
+    if ($("#k-del", root)) $("#k-del", root).onclick = async () => {
+      if (!(await confirmDialog(L("delete_card_confirm")))) return;
+      await api(`/api/accounts/${acc.id}`, { method: "DELETE" }); await reloadMe(); toast(L("removed")); closeSheet(); render();
+    };
+  };
+  openSheet("", draw);
 }
 
 /* ---------------- Navigation ---------------- */
-const VIEWS = { home: renderHome, history: renderHistory, report: renderReport, profile: renderProfile };
+const VIEWS = { home: renderHome, history: renderHistory, report: renderReport, profile: renderProfile, cards: renderCards };
 function go(tab) {
   S.tab = tab; S.historyDeleted = false; window.scrollTo(0, 0);
   document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));

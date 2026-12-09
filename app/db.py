@@ -36,6 +36,7 @@ class Account(Base):
     kind: Mapped[str] = mapped_column(String(16), default="cash")  # cash | card
     start_balance: Mapped[int] = mapped_column(BigInteger, default=0)
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
+    currency: Mapped[str | None] = mapped_column(String(3), nullable=True, default="UZS")  # start_balance currency
 
 
 class Category(Base):
@@ -89,7 +90,9 @@ async def init_db() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         # Light migration: add columns introduced after the first release.
-        existing = await conn.run_sync(lambda c: {col["name"] for col in inspect(c).get_columns("entries")})
-        for name, ddl in (("orig_currency", "VARCHAR(3)"), ("orig_amount", "FLOAT"), ("fx_rate", "FLOAT")):
-            if name not in existing:
-                await conn.execute(text(f"ALTER TABLE entries ADD COLUMN {name} {ddl}"))
+        for table, cols in (("entries", (("orig_currency", "VARCHAR(3)"), ("orig_amount", "FLOAT"), ("fx_rate", "FLOAT"))),
+                            ("accounts", (("currency", "VARCHAR(3)"),))):
+            existing = await conn.run_sync(lambda c, t=table: {col["name"] for col in inspect(c).get_columns(t)})
+            for name, ddl in cols:
+                if name not in existing:
+                    await conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))

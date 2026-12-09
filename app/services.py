@@ -1,5 +1,6 @@
 """Database operations shared by the bot and the Mini App API."""
 import calendar
+import re
 import secrets
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
@@ -102,15 +103,62 @@ def account_label(acc: Account | None, lang: str) -> str:
     return acc.name
 
 
+def match_account(accs: list[Account], hint: str | None) -> Account | None:
+    """Pick an account from what the user said: a card name ("uzum", "humo"), "card", "cash" or nothing."""
+    if not accs:
+        return None
+    main = next((a for a in accs if a.is_default), accs[0])
+    h = (hint or "").strip().lower()
+    if not h:
+        return main
+    named = [a for a in accs if a.name]
+    for a in named:
+        n = a.name.lower()
+        if h == n or h in n or n in h or (len(h) >= 3 and any(w.startswith(h[:4]) for w in n.split())):
+            return a
+    if h == "cash":
+        return next((a for a in accs if a.kind == "cash"), main)
+    if h == "card":
+        cards = [a for a in accs if a.kind == "card"]
+        return next((a for a in cards if a.is_default), cards[0] if cards else main)
+    return main
+
+
+def account_hint(accs: list[Account], text: str | None) -> str | None:
+    """Name of a user's card mentioned in free text ("uzum 50k" -> "Uzum Bank")."""
+    low = (text or "").lower()
+    for a in accs:
+        if not a.name:
+            continue
+        words = [w for w in re.split(r"\W+", a.name.lower()) if len(w) >= 3 and w not in ("bank", "card", "karta", "карта")]
+        if a.name.lower() in low or any(re.search(r"\b" + re.escape(w[:4]), low) for w in words):
+            return a.name
+    return None
+
+
+async def set_main_account(uid: int, acc_id: int) -> None:
+    async with Session() as s:
+        for a in (await s.scalars(select(Account).where(Account.user_id == uid))).all():
+            a.is_default = a.id == acc_id
+        await s.commit()
+
+
 # ---------- entries ----------
 
-async def save_parsed(uid: int, items: list[ParsedEntry], source: str) -> list[Entry]:
+async def save_parsed(uid: int, items: list[ParsedEntry], source: str, text: str | None = None) -> list[Entry]:
     cats = await categories(uid, include_archived=True)
     by_key = {c.key: c for c in cats if c.key}
     by_name = {c.name.lower(): c for c in cats}
     accs = await accounts(uid)
-    default_acc = next((a for a in accs if a.is_default), accs[0] if accs else None)
-    by_kind = {a.kind: a for a in accs}
+    hint = account_hint(accs, text)
+    if hint:
+        for it in items:
+            if not it.account or it.account in ("card", "cash"):
+                it.account = hint
+            # "uzum 50k" -> the card name is not a description
+            words = {w for w in re.split(r"\W+", hint.lower()) if w}
+            if it.description and set(re.split(r"\W+", it.description.lower())) - {""} <= words | {"kartadan", "karta", "bilan"}:
+                it.description = ""
     from .rates import rate as cbu_rate
 
     fx: dict[str, float] = {}
@@ -127,7 +175,7 @@ async def save_parsed(uid: int, items: list[ParsedEntry], source: str) -> list[E
             cat = by_key.get(it.category) or by_name.get(it.category.lower())
             if cat is None or cat.kind != it.kind:
                 cat = by_key.get("other_in" if it.kind == "income" else "other")
-            acc = by_kind.get(it.account) if it.account else default_acc
+            acc = match_account(accs, it.account)
             when = now
             if it.when and it.when != now.date():
                 when = datetime.combine(it.when, time(12, 0), TZ)
@@ -216,9 +264,20 @@ async def list_entries(uid: int, start: datetime | None = None, end: datetime | 
 
 
 async def balance(uid: int) -> dict[int, int]:
-    """Current balance per account id."""
+    """Current balance per account id, in so'm (a dollar card's start balance is converted at the CBU rate)."""
+    from .rates import rate as cbu_rate
+
     accs = await accounts(uid)
-    res = {a.id: a.start_balance for a in accs}
+    res = {}
+    for a in accs:
+        cur = a.currency or "UZS"
+        if cur != "UZS" and a.start_balance:
+            try:
+                res[a.id] = int(round(a.start_balance * (await cbu_rate(cur))[0]))
+            except Exception:
+                res[a.id] = 0
+        else:
+            res[a.id] = a.start_balance
     async with Session() as s:
         rows = await s.execute(
             select(Entry.account_id, Entry.kind, func.sum(Entry.amount))
@@ -273,6 +332,14 @@ async def report_text(uid: int, lang: str, period: str) -> str:
         forecast = int(data["expense"] / today.day * days)
         lines += ["", "📈 " + t("report_forecast", lang, amount=money(forecast, lang))]
     return "\n".join(lines)
+
+
+async def all_time(uid: int) -> tuple[int, int]:
+    async with Session() as s:
+        rows = await s.execute(select(Entry.kind, func.sum(Entry.amount))
+                               .where(Entry.user_id == uid, Entry.deleted_at.is_(None)).group_by(Entry.kind))
+        d = {k: int(v or 0) for k, v in rows}
+    return d.get("income", 0), d.get("expense", 0)
 
 
 async def today_spent(uid: int) -> int:

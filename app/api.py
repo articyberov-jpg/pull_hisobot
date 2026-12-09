@@ -97,7 +97,8 @@ async def me(user=Depends(current_user)):
                  "daily_report": user.daily_report, "weekly_report": user.weekly_report, "reminders": user.reminders},
         "categories": [cat_json(c, user.lang) for c in cats],
         "accounts": [{"id": a.id, "kind": a.kind, "name": svc.account_label(a, user.lang),
-                      "start_balance": a.start_balance, "is_default": a.is_default} for a in accs],
+                      "start_balance": a.start_balance, "is_default": a.is_default,
+                      "currency": a.currency or "UZS"} for a in accs],
         "ai": bool(settings.gemini_api_key),
     }
 
@@ -110,9 +111,19 @@ async def summary(user=Depends(current_user)):
     month = await svc.totals(user.id, ms, me_)
     bal = await svc.balance(user.id)
     recent = await svc.list_entries(user.id, limit=8)
+    all_in, all_out = await svc.all_time(user.id)
+    native = {}
+    for a in await svc.accounts(user.id):
+        if (a.currency or "UZS") != "UZS":
+            try:
+                from .rates import rate as cbu_rate
+                native[str(a.id)] = round(bal.get(a.id, 0) / (await cbu_rate(a.currency))[0], 2)
+            except Exception:
+                pass
     return {"today_spent": await svc.today_spent(user.id), "balance": sum(bal.values()),
             "balances": {str(k): v for k, v in bal.items()},
             "month_income": month["income"], "month_expense": month["expense"],
+            "all_income": all_in, "all_expense": all_out, "balances_native": native,
             "recent": [entry_json(e) for e in recent]}
 
 
@@ -186,7 +197,7 @@ class ParseIn(BaseModel):
 async def parse(body: ParseIn, user=Depends(current_user)):
     items = await parse_text(body.text, svc.local_today(), await _custom(user.id), user.lang)
     try:
-        saved = await svc.save_parsed(user.id, items, "app") if items else []
+        saved = await svc.save_parsed(user.id, items, "app", body.text) if items else []
     except RateError:
         raise HTTPException(503, "rate")
     return {"entries": [entry_json(e) for e in saved]}
@@ -302,6 +313,52 @@ async def put_budget(body: BudgetIn, user=Depends(current_user)):
 class AccountIn(BaseModel):
     name: str | None = Field(default=None, max_length=40)
     start_balance: int | None = Field(default=None, gt=-10**13, lt=10**13)
+    currency: str | None = Field(default=None, pattern="^[A-Z]{3}$")
+    is_default: bool | None = None
+
+
+class NewAccountIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    kind: str = Field(default="card", pattern="^(cash|card)$")
+    start_balance: int = Field(default=0, gt=-10**13, lt=10**13)
+    currency: str = Field(default="UZS", pattern="^[A-Z]{3}$")
+    is_default: bool = False
+
+
+@router.post("/accounts")
+async def add_account(body: NewAccountIn, user=Depends(current_user)):
+    from .db import Account
+    if len(await svc.accounts(user.id)) >= 30:
+        raise HTTPException(400, "too many")
+    async with Session() as s:
+        a = Account(user_id=user.id, name=body.name.strip(), kind=body.kind, start_balance=body.start_balance,
+                    currency=body.currency, is_default=False)
+        s.add(a)
+        await s.commit()
+        acc_id = a.id
+    if body.is_default:
+        await svc.set_main_account(user.id, acc_id)
+    return {"id": acc_id}
+
+
+@router.delete("/accounts/{acc_id}")
+async def delete_account(acc_id: int, user=Depends(current_user)):
+    """Delete a card. Its records stay and move to the main account."""
+    from sqlalchemy import update
+    from .db import Account, Entry
+    accs = await svc.accounts(user.id)
+    acc = next((a for a in accs if a.id == acc_id), None)
+    if not acc or len(accs) <= 1:
+        raise HTTPException(400, "last account")
+    rest = [a for a in accs if a.id != acc_id]
+    main = next((a for a in rest if a.is_default), rest[0])
+    async with Session() as s:
+        await s.execute(update(Entry).where(Entry.user_id == user.id, Entry.account_id == acc_id)
+                        .values(account_id=main.id))
+        await s.delete(await s.get(Account, acc_id))
+        await s.commit()
+    await svc.set_main_account(user.id, main.id)
+    return {"ok": True}
 
 
 @router.patch("/accounts/{acc_id}")
@@ -315,7 +372,11 @@ async def edit_account(acc_id: int, body: AccountIn, user=Depends(current_user))
             a.name = body.name.strip()
         if body.start_balance is not None:
             a.start_balance = body.start_balance
+        if body.currency:
+            a.currency = body.currency
         await s.commit()
+    if body.is_default:
+        await svc.set_main_account(user.id, acc_id)
     return {"ok": True}
 
 

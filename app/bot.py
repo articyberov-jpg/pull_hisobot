@@ -103,14 +103,14 @@ async def custom_categories(uid: int):
     return [(c.kind, c.name) for c in await svc.categories(uid) if not c.key]
 
 
-async def _save_and_reply(m: Message, status: Message, user, items, source: str):
+async def _save_and_reply(m: Message, status: Message, user, items, source: str, text: str | None = None):
     transcript = getattr(items, "transcript", "") if source == "voice" else ""
     if not items:
         heard = f"🎤 <i>{html.escape(transcript)}</i>\n\n" if transcript else ""
         await status.edit_text(heard + t("not_understood", user.lang))
         return
     try:
-        entries = await svc.save_parsed(user.id, items, source)
+        entries = await svc.save_parsed(user.id, items, source, text or transcript or None)
     except RateError:
         await status.edit_text(t("rate_error", user.lang))
         return
@@ -261,10 +261,25 @@ async def _batch_entries(uid: int, batch: str) -> list[Entry]:
 
 
 async def cb_pay(c: CallbackQuery):
-    """💵 / 💳 buttons: set the payment method for every entry of the message."""
+    """💵 / 💳 buttons: set the payment method for every entry of the message.
+
+    pay:<batch>:cash|card, or pay:<batch>:<account id>. With several cards, 💳 first shows the list of cards."""
     user = await _user(c)
-    _, batch, kind = c.data.split(":")
-    acc = next((a for a in await svc.accounts(user.id) if a.kind == kind), None)
+    _, batch, target = c.data.split(":")
+    accs = await svc.accounts(user.id)
+    if target == "card":
+        cards = [a for a in accs if a.kind == "card"]
+        if len(cards) > 1:
+            rows = [[(f"💳 {svc.account_label(a, user.lang)}" + (" ⭐" if a.is_default else ""), f"pay:{batch}:{a.id}")]
+                    for a in cards]
+            await c.message.edit_reply_markup(reply_markup=inline(rows))
+            await c.answer(t("choose_account", user.lang))
+            return
+        acc = cards[0] if cards else None
+    elif target == "cash":
+        acc = next((a for a in accs if a.kind == "cash"), None)
+    else:
+        acc = next((a for a in accs if str(a.id) == target), None)
     entries = await _batch_entries(user.id, batch)
     if not acc or not entries:
         await c.answer()
@@ -276,7 +291,7 @@ async def cb_pay(c: CallbackQuery):
     transcript = first[1:].strip() if first.startswith("🎤") else ""
     await c.message.edit_text(await entries_text(user.id, entries, user.lang, transcript),
                               reply_markup=entry_keyboard(entries, user.lang))
-    await c.answer("✅ " + t(kind, user.lang))
+    await c.answer("✅ " + svc.account_label(acc, user.lang))
 
 
 # ---------- free-form input ----------
@@ -285,7 +300,7 @@ async def on_text(m: Message):
     user = await _user(m)
     status = await m.answer(t("thinking", user.lang))
     items = await parse_text(m.text, svc.local_today(), await custom_categories(user.id), user.lang)
-    await _save_and_reply(m, status, user, items, "text")
+    await _save_and_reply(m, status, user, items, "text", m.text)
 
 
 async def on_voice(m: Message):
@@ -328,7 +343,7 @@ async def on_photo(m: Message):
             for it in items:
                 it.account = it.account or extra[0].account
                 it.when = it.when or extra[0].when
-    await _save_and_reply(m, status, user, items, "photo")
+    await _save_and_reply(m, status, user, items, "photo", m.caption)
 
 
 # ---------- scheduled reports ----------

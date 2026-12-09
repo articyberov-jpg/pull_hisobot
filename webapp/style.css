@@ -149,3 +149,9 @@ body.sheet-open #sheet-backdrop { opacity: 1; pointer-events: auto; }
 .spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255, 255, 255, .4); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
 .quick .spinner { border-color: var(--primary-soft); border-top-color: var(--primary); }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Cards */
+.cardchip { width: 44px; height: 30px; border-radius: 7px; font-size: 15px; color: #fff; position: relative; overflow: hidden; }
+.cardchip span { position: absolute; left: 6px; top: 8px; width: 9px; height: 7px; border-radius: 2px; background: rgba(255, 255, 255, .75); }
+.cardchip::after { content: ""; position: absolute; right: -10px; bottom: -12px; width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, .18); }
+.inline-input { border: 0; outline: 0; background: transparent; text-align: right; width: 55%; padding: 4px 0; color: var(--text); }

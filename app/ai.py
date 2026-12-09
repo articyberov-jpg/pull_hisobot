@@ -149,7 +149,9 @@ Rules:
   (before 11:00 breakfast, 11:00-16:00 lunch, after 16:00 dinner). Otherwise name the thing: Такси, Бензин, Хлеб,
   Интернет, Зарплата. For receipt items keep the printed name.
 - date: ISO date if the user said "kecha"/"вчера" (yesterday), "o'tgan kuni"/"позавчера", a weekday or explicit date; otherwise null.
-- account: "card" if paid by card (karta, kartadan, карта, картой, Uzcard, Humo, Visa, Click, Payme), "cash" if naqd/наличные, else null.
+- account: if a specific card or bank is named (Humo, Uzcard, Uzum, SQB, Kapitalbank, TBC, Anor, Visa...), return that
+  name as said, e.g. "Uzum"; "card" if paid by card without a name (karta, kartadan, карта, картой, Click, Payme);
+  "cash" if naqd/наличные; else null.
 - If there is no money amount at all, return an empty list.
 
 {_category_list(custom)}
@@ -189,7 +191,7 @@ def _parse_json(raw: str) -> ParseResult:
                 d = date.fromisoformat(str(it["date"])[:10])
             except ValueError:
                 d = None
-        acc = it.get("account") if it.get("account") in ("cash", "card") else None
+        acc = str(it["account"]).strip()[:40] if it.get("account") else None
         out.append(ParsedEntry(kind, amount, str(it.get("category") or ("other_in" if kind == "income" else "other")),
                                str(it.get("description") or "").strip()[:200], d, acc, cur,
                                raw_amount if cur != "UZS" else None))
