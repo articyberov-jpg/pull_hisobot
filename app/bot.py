@@ -106,6 +106,8 @@ async def cmd_start(m: Message):
     u = m.from_user
     user, created = await svc.get_or_create_user(u.id, u.first_name or "", u.username, u.language_code)
     await m.answer(t("welcome", user.lang, name=u.first_name or ""), reply_markup=main_keyboard(user.lang))
+    if settings.webapp_url:
+        await m.answer("👇", reply_markup=inline([[(t("open_app", user.lang), web_app(settings.webapp_url))]]))
     if created:
         await m.answer(t("choose_lang", user.lang), reply_markup=lang_keyboard())
 

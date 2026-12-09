@@ -32,7 +32,9 @@ def validate_init_data(init_data: str) -> dict:
     secret = hmac.new(b"WebAppData", settings.bot_token.encode(), hashlib.sha256).digest()
     calc = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(calc, received):
-        raise HTTPException(401, "bad hash")
+        # Newer clients may add a third-party "signature" field; it is part of the data-check string, so a mismatch
+        # here almost always means the Mini App was opened from a different bot than BOT_TOKEN.
+        raise HTTPException(401, "bad hash (BOT_TOKEN?)")
     if time.time() - int(pairs.get("auth_date", "0")) > INIT_DATA_TTL:
         raise HTTPException(401, "expired")
     return json.loads(pairs.get("user", "{}"))
@@ -46,7 +48,7 @@ async def current_user(x_telegram_init_data: str = Header(default=""), init: str
     elif settings.dev_user_id:
         tg = {"id": settings.dev_user_id, "first_name": "Dev"}
     else:
-        raise HTTPException(401, "open from Telegram")
+        raise HTTPException(401, "no initData")
     user, _ = await svc.get_or_create_user(int(tg["id"]), tg.get("first_name", ""), tg.get("username"),
                                            tg.get("language_code"))
     return user

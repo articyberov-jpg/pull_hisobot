@@ -37,11 +37,17 @@ async def lifespan(app: FastAPI):
         except Exception:
             log.exception("setup_bot failed (bad BOT_TOKEN or no network?)")
         if settings.bot_mode == "webhook" and settings.webapp_url:
-            await bot.call("setWebhook", url=f"{settings.webapp_url}/tg/{WEBHOOK_SECRET}", secret_token=WEBHOOK_SECRET,
-                           allowed_updates=["message", "callback_query"])
-            log.info("Bot webhook set to %s/tg/…", settings.webapp_url)
+            try:
+                await bot.call("setWebhook", url=f"{settings.webapp_url}/tg/{WEBHOOK_SECRET}",
+                               secret_token=WEBHOOK_SECRET, allowed_updates=["message", "callback_query"])
+                log.info("Bot webhook set to %s/tg/…", settings.webapp_url)
+            except Exception:
+                log.exception("setWebhook failed")
         else:
-            await bot.call("deleteWebhook", drop_pending_updates=False)
+            try:
+                await bot.call("deleteWebhook", drop_pending_updates=False)
+            except Exception:
+                log.exception("deleteWebhook failed")
             tasks.append(asyncio.create_task(poll(bot, lambda u: handle_update(bot, u))))
             log.info("Bot polling started")
         tasks.append(asyncio.create_task(report_loop(bot)))

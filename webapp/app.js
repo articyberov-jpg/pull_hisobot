@@ -1,5 +1,16 @@
 /* Pull Hisobot Mini App — vanilla JS, no build step. */
 const tg = window.Telegram?.WebApp;
+// initData normally comes from telegram-web-app.js. As a fallback (script blocked or slow, some Desktop builds)
+// read it from the launch URL hash ourselves and keep it for reloads within the session.
+const INIT = (() => {
+  let v = tg?.initData || "";
+  if (!v) {
+    try { v = new URLSearchParams(location.hash.slice(1)).get("tgWebAppData") || ""; } catch (e) {}
+  }
+  if (!v) v = sessionStorage.getItem("ph_init") || "";
+  if (v) sessionStorage.setItem("ph_init", v);
+  return v;
+})();
 tg?.ready(); tg?.expand();
 try { tg?.setHeaderColor?.("secondary_bg_color"); } catch (e) {}
 
@@ -76,10 +87,13 @@ function toast(msg) {
 }
 
 async function api(path, opts = {}) {
-  const headers = { "X-Telegram-Init-Data": tg?.initData || "", ...(opts.headers || {}) };
+  const headers = { "X-Telegram-Init-Data": INIT, ...(opts.headers || {}) };
   if (opts.json !== undefined) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(opts.json); }
   const r = await fetch(path, { ...opts, headers });
-  if (!r.ok) throw new Error(r.status);
+  if (!r.ok) {
+    let detail = ""; try { detail = (await r.json()).detail || ""; } catch (e) {}
+    throw new Error(r.status + (detail ? " " + detail : ""));
+  }
   return r.json();
 }
 
@@ -219,7 +233,7 @@ async function renderHistory() {
 }
 
 function exportCsv() {
-  const url = `${location.origin}/api/export.csv?init=${encodeURIComponent(tg?.initData || "")}`;
+  const url = `${location.origin}/api/export.csv?init=${encodeURIComponent(INIT)}`;
   if (tg?.downloadFile) tg.downloadFile({ url, file_name: "pull_hisobot.csv" });
   else if (tg?.openLink) tg.openLink(url); else window.open(url);
 }
@@ -492,9 +506,10 @@ async function reloadMe() {
 async function boot() {
   try { await reloadMe(); }
   catch (e) {
-    const hint = tg?.initData ? "Telegram orqali oching / Откройте через Telegram"
+    const hint = INIT ? "Telegram orqali oching / Откройте через Telegram"
       : "Botdagi «Hisobot» tugmasi orqali oching / Откройте через кнопку «Hisobot» в боте";
-    $("#view").innerHTML = `<div class="empty">⚠️ ${hint}</div>`; return;
+    const diag = `${esc(e.message)} · sdk:${window.Telegram?.WebApp ? "ok" : "no"} · init:${INIT ? INIT.length : 0} · ${esc(tg?.platform || "?")} ${esc(tg?.version || "")}`;
+    $("#view").innerHTML = `<div class="empty">⚠️ ${hint}<br><small style="opacity:.6">${diag}</small></div>`; return;
   }
   document.documentElement.lang = S.lang;
   document.querySelectorAll("[data-i18n]").forEach((el) => el.textContent = L(el.dataset.i18n));
