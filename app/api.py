@@ -160,7 +160,7 @@ class ParseIn(BaseModel):
 
 @router.post("/parse")
 async def parse(body: ParseIn, user=Depends(current_user)):
-    items = await parse_text(body.text, svc.local_today(), await _custom(user.id))
+    items = await parse_text(body.text, svc.local_today(), await _custom(user.id), user.lang)
     saved = await svc.save_parsed(user.id, items, "app") if items else []
     return {"entries": [entry_json(e) for e in saved]}
 
@@ -172,7 +172,7 @@ async def parse_file(file: UploadFile = File(...), mode: str = Form("photo"), us
         raise HTTPException(413, "too big")
     try:
         items = await parse_media(data, file.content_type or "image/jpeg", svc.local_today(), await _custom(user.id),
-                                  "voice" if mode == "voice" else "photo")
+                                  "voice" if mode == "voice" else "photo", user.lang)
     except AIError:
         raise HTTPException(503, "ai")
     saved = await svc.save_parsed(user.id, items, "voice" if mode == "voice" else "photo") if items else []

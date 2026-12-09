@@ -57,36 +57,41 @@ def entry_keyboard(entries: list[Entry], lang: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-async def entries_text(uid: int, entries: list[Entry], lang: str) -> str:
+def entry_line(e: Entry, cats: dict, accs: dict, lang: str) -> str:
+    """✅ −30 000 so'm · Питание (Обед) · Наличные · 09.12"""
+    c = cats.get(e.category_id)
+    sign = "+" if e.kind == "income" else "−"
+    name = category_name(c, lang)
+    desc = (e.description or "").strip()
+    label = f"{name} ({html.escape(desc)})" if desc and desc.lower() != name.lower() else name
+    parts = [f"<b>{sign}{money(e.amount, lang)}</b>", label]
+    acc = accs.get(e.account_id)
+    if acc:
+        parts.append(svc.account_label(acc, lang))
+    parts.append(svc.as_utc(e.occurred_at).astimezone(svc.TZ).strftime("%d.%m"))
+    return " · ".join(parts)
+
+
+async def entries_text(uid: int, entries: list[Entry], lang: str, transcript: str = "") -> str:
     cats = {c.id: c for c in await svc.categories(uid, include_archived=True)}
     accs = {a.id: a for a in await svc.accounts(uid)}
-    today = svc.local_today()
-    lines = [t("saved_one", lang) if len(entries) == 1 else t("saved_many", lang, n=len(entries)), ""]
+    lines = [f"🎤 <i>{html.escape(transcript)}</i>", ""] if transcript else []
+    if len(entries) == 1:
+        lines.append("✅ " + entry_line(entries[0], cats, accs, lang))
+        return "\n".join(lines)
+    lines.append(t("saved_many", lang, n=len(entries)))
     for e in entries[:40]:
         c = cats.get(e.category_id)
-        sign = "+" if e.kind == "income" else "−"
-        extra = []
-        if e.description:
-            extra.append(e.description)
-        local_day = svc.as_utc(e.occurred_at).astimezone(svc.TZ).date()
-        if local_day != today:
-            extra.append(local_day.strftime("%d.%m"))
-        acc = accs.get(e.account_id)
-        if acc:
-            extra.append(svc.account_label(acc, lang))
-        lines.append(f"{c.icon if c else '📦'} <b>{category_name(c, lang)}</b> {sign}{money(e.amount, lang)}"
-                     + (f"\n    <i>{' · '.join(extra)}</i>" if extra else ""))
+        lines.append(f"{c.icon if c else '📦'} " + entry_line(e, cats, accs, lang))
     if len(entries) > 40:
         lines.append(f"… +{len(entries) - 40}")
-    if len(entries) > 1:
-        exp = sum(e.amount for e in entries if e.kind == "expense")
-        inc = sum(e.amount for e in entries if e.kind == "income")
-        lines.append("")
-        if exp:
-            lines.append(f"{t('total', lang)}: <b>−{money(exp, lang)}</b>")
-        if inc:
-            lines.append(f"{t('total', lang)}: <b>+{money(inc, lang)}</b>")
-    lines += ["", f"📅 {t('today_spent', lang)}: {money(await svc.today_spent(uid), lang)}"]
+    exp = sum(e.amount for e in entries if e.kind == "expense")
+    inc = sum(e.amount for e in entries if e.kind == "income")
+    lines.append("")
+    if exp:
+        lines.append(f"{t('total', lang)}: <b>−{money(exp, lang)}</b>")
+    if inc:
+        lines.append(f"{t('total', lang)}: <b>+{money(inc, lang)}</b>")
     return "\n".join(lines)
 
 
@@ -95,11 +100,13 @@ async def custom_categories(uid: int):
 
 
 async def _save_and_reply(m: Message, status: Message, user, items, source: str):
+    transcript = getattr(items, "transcript", "")
     if not items:
-        await status.edit_text(t("not_understood", user.lang))
+        heard = f"🎤 <i>{html.escape(transcript)}</i>\n\n" if transcript else ""
+        await status.edit_text(heard + t("not_understood", user.lang))
         return
     entries = await svc.save_parsed(user.id, items, source)
-    await status.edit_text(await entries_text(user.id, entries, user.lang),
+    await status.edit_text(await entries_text(user.id, entries, user.lang, transcript),
                            reply_markup=entry_keyboard(entries, user.lang))
 
 
@@ -272,7 +279,7 @@ async def cb_set_account(c: CallbackQuery):
 async def on_text(m: Message):
     user = await _user(m)
     status = await m.answer(t("thinking", user.lang))
-    items = await parse_text(m.text, svc.local_today(), await custom_categories(user.id))
+    items = await parse_text(m.text, svc.local_today(), await custom_categories(user.id), user.lang)
     await _save_and_reply(m, status, user, items, "text")
 
 
@@ -293,7 +300,7 @@ async def on_voice(m: Message, bot: Bot):
     mime = "video/mp4" if m.video_note else (getattr(media, "mime_type", None) or "audio/ogg")
     try:
         items = await parse_media(await _download(bot, media.file_id), mime, svc.local_today(),
-                                  await custom_categories(user.id), "voice")
+                                  await custom_categories(user.id), "voice", user.lang)
     except AIError as e:
         await status.edit_text(t("ai_error", user.lang, reason=html.escape(str(e))))
         return
@@ -313,7 +320,7 @@ async def on_photo(m: Message, bot: Bot):
     status = await m.answer(t("thinking", user.lang))
     try:
         items = await parse_media(await _download(bot, file_id), mime, svc.local_today(),
-                                  await custom_categories(user.id), "photo")
+                                  await custom_categories(user.id), "photo", user.lang)
     except AIError as e:
         await status.edit_text(t("ai_error", user.lang, reason=html.escape(str(e))))
         return

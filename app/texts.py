@@ -3,7 +3,7 @@
 EXPENSE_CATEGORIES = [
     # key, icon, color, uz, ru
     ("food", "🛒", "#F59E0B", "Oziq-ovqat", "Продукты"),
-    ("cafe", "☕", "#EA580C", "Kafe va restoran", "Кафе и рестораны"),
+    ("cafe", "🍽", "#EA580C", "Ovqatlanish", "Питание"),
     ("transport", "🚕", "#3B82F6", "Transport", "Транспорт"),
     ("utilities", "💡", "#EAB308", "Kommunal", "Коммуналка"),
     ("home", "🏠", "#14B8A6", "Uy-ro'zg'or", "Дом и быт"),

@@ -35,6 +35,11 @@ class ParsedEntry:
     account: str | None = None  # cash | card | None
 
 
+class ParseResult(list):
+    """List of ParsedEntry plus what the AI heard in a voice message."""
+    transcript: str = ""
+
+
 class AIError(Exception):
     pass
 
@@ -50,11 +55,16 @@ def _category_list(custom: list[tuple[str, str]]) -> str:
     return "\n".join(lines)
 
 
-def _prompt(today: date, custom: list[tuple[str, str]], mode: str) -> str:
+def _prompt(today: date, custom: list[tuple[str, str]], mode: str, lang: str = "ru") -> str:
+    from datetime import datetime
+
+    now = datetime.now(settings.tz)
+    language = "Russian" if lang == "ru" else "Uzbek (Latin script)"
     what = {
         "text": "The user wrote a message describing money they spent or received.",
         "voice": "The audio is a voice message (Uzbek, Russian or a mix) describing money spent or received. "
-                 "Listen carefully and extract every transaction.",
+                 "Listen carefully and extract every transaction. Also return \"transcript\": exactly what was said, "
+                 "in the spoken language.",
         "photo": "The image is a purchase receipt (chek) or a screenshot of a payment. "
                  "Return each purchased line item as its own entry with its final line price "
                  "(after discounts, quantity already multiplied). Keep item names short, as printed. "
@@ -64,15 +74,23 @@ def _prompt(today: date, custom: list[tuple[str, str]], mode: str) -> str:
     }[mode]
     return f"""You are the parser of "Pull Hisobot", a personal finance bot for Uzbekistan. Currency is Uzbek so'm (UZS).
 {what}
-Today is {today.isoformat()} ({today.strftime('%A')}).
+Now is {today.isoformat()} ({today.strftime('%A')}), local time {now.strftime('%H:%M')}.
 
 Rules:
 - Amounts are integers in so'm. "k", "к", "ming", "тыс", "тысяч" = x1000; "mln", "млн", "million", "миллион" = x1 000 000.
   "1.5 mln" = 1500000. "45k" = 45000. A dot, comma or space before exactly three digits is a thousands
-  separator: "10.000" = 10000, "1.500.000" = 1500000, "10,000" = 10000. Spoken numbers ("qirq besh ming", "сорок пять тысяч") must be converted.
+  separator: "10.000" = 10000, "1.500.000" = 1500000, "10,000" = 10000.
+  Spoken numbers ("qirq besh ming", "сорок пять тысяч") must be converted.
+- Prices in Uzbekistan are large: 1 so'm is almost nothing. A bare amount below 1000 for an everyday purchase
+  (food, taxi, lunch...) means thousands: "обед 30" = 30000, "taksi 15" = 15000. Speech recognition often mishears
+  "тысяч"/"ming" as similar words ("часов", "тысячи", "минг", "мин"): "обед 30 часов" = 30000.
 - type is "income" for salary, received money, "+" prefix, "oldim"/"tushdi"/"получил"; otherwise "expense".
-- category: choose the best key from the lists below.
-- description: short item text in the user's language (e.g. "tushlik", "такси"), without the amount.
+- category: choose the best key from the lists below. Meals (breakfast, lunch, dinner, cafe, restaurant, fast food,
+  coffee) go to "cafe"; groceries and market purchases go to "food".
+- description: a short specific label in {language}, capitalized, without the amount. For meals use exactly
+  Завтрак/Обед/Ужин (Uzbek: Nonushta/Tushlik/Kechki ovqat); if the meal is not named, pick it by local time
+  (before 11:00 breakfast, 11:00-16:00 lunch, after 16:00 dinner). Otherwise name the thing: Такси, Бензин, Хлеб,
+  Интернет, Зарплата. For receipt items keep the printed name.
 - date: ISO date if the user said "kecha"/"вчера" (yesterday), "o'tgan kuni"/"позавчера", a weekday or explicit date; otherwise null.
 - account: "card" if paid by card (karta, kartadan, карта, картой, Uzcard, Humo, Visa, Click, Payme), "cash" if naqd/наличные, else null.
 - If there is no money amount at all, return an empty list.
@@ -80,15 +98,17 @@ Rules:
 {_category_list(custom)}
 
 Respond with JSON only:
-{{"entries": [{{"type": "expense", "amount": 45000, "category": "cafe", "description": "tushlik", "date": null, "account": null}}]}}"""
+{{"transcript": "...", "entries": [{{"type": "expense", "amount": 30000, "category": "cafe", "description": "Обед", "date": null, "account": null}}]}}"""
 
 
-def _parse_json(raw: str) -> list[ParsedEntry]:
+def _parse_json(raw: str) -> ParseResult:
     raw = raw.strip()
     raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.M).strip()
     data = json.loads(raw)
     items = data.get("entries", data) if isinstance(data, dict) else data
-    out: list[ParsedEntry] = []
+    out = ParseResult()
+    if isinstance(data, dict):
+        out.transcript = str(data.get("transcript") or "").strip()[:500]
     for it in items or []:
         try:
             amount = int(round(float(it.get("amount") or 0)))
@@ -155,10 +175,10 @@ async def generate(contents: list, config=None):
     raise AIError(_reason(last) if last else "unknown") from last
 
 
-async def _ask(parts: list, today: date, custom, mode: str) -> list[ParsedEntry]:
+async def _ask(parts: list, today: date, custom, mode: str, lang: str = "ru") -> ParseResult:
     from google.genai import types
 
-    resp = await generate(parts + [_prompt(today, custom, mode)],
+    resp = await generate(parts + [_prompt(today, custom, mode, lang)],
                           types.GenerateContentConfig(response_mime_type="application/json", temperature=0.1))
     try:
         return _parse_json(resp.text or "{}")
@@ -178,21 +198,21 @@ async def check() -> str:
         return f"Ошибка / Xato: {e}"
 
 
-async def parse_text(text: str, today: date, custom=()) -> list[ParsedEntry]:
+async def parse_text(text: str, today: date, custom=(), lang: str = "ru") -> list[ParsedEntry]:
     if _gemini() is None:
         return rule_parse(text, today)
     try:
-        return await _ask([f"User message: {text}"], today, list(custom), "text")
+        return await _ask([f"User message: {text}"], today, list(custom), "text", lang)
     except AIError:
         return rule_parse(text, today)
 
 
-async def parse_media(data: bytes, mime: str, today: date, custom=(), mode: str = "photo") -> list[ParsedEntry]:
+async def parse_media(data: bytes, mime: str, today: date, custom=(), mode: str = "photo", lang: str = "ru") -> ParseResult:
     from google.genai import types
 
     if _gemini() is None:
         raise AIError("GEMINI_API_KEY is not set")
-    return await _ask([types.Part.from_bytes(data=data, mime_type=mime)], today, list(custom), mode)
+    return await _ask([types.Part.from_bytes(data=data, mime_type=mime)], today, list(custom), mode, lang)
 
 
 async def monthly_tip(summary: str, lang: str) -> str | None:
@@ -265,11 +285,14 @@ def rule_parse(text: str, today: date) -> list[ParsedEntry]:
         if not m:
             continue
         amount = _to_int(m.group(1), m.group(2))
+        if 0 < amount < 1000 and not m.group(2):
+            amount *= 1000  # "обед 30" means 30 000 so'm
         if amount <= 0:
             continue
         desc = (chunk[: m.start()] + chunk[m.end():]).strip(" -+:.")
         desc = re.sub(r"\b(so'm|сум|sum|kecha|вчера|kartadan|karta bilan|naqd|картой|с карты|наличными)\b", "", desc, flags=re.I).strip()
         desc = re.sub(r"\s+", " ", desc)
+        desc = desc[:1].upper() + desc[1:]
         dlow = chunk.lower()
         income = chunk.strip().startswith("+") or any(k in dlow for k in _KEYWORDS["salary"])
         cat = "other_in" if income else "other"
