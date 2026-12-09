@@ -12,7 +12,11 @@ class Settings:
     bot_token: str = os.getenv("BOT_TOKEN", "")
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
     gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-    webapp_url: str = os.getenv("WEBAPP_URL", "").rstrip("/")
+    # Render sets RENDER_EXTERNAL_URL automatically, so WEBAPP_URL is optional there.
+    webapp_url: str = (os.getenv("WEBAPP_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").rstrip("/")
+    # webhook: Telegram calls us (works on hosts that sleep when idle, e.g. Render free).
+    # polling: we call Telegram (simplest for local runs).
+    bot_mode: str = os.getenv("BOT_MODE") or ("webhook" if os.getenv("RENDER_EXTERNAL_URL") else "polling")
     database_url: str = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./data/pull_hisobot.db")
     tz_name: str = os.getenv("TZ_NAME", "Asia/Tashkent")
     daily_report_time: str = os.getenv("DAILY_REPORT_TIME", "21:00")
@@ -27,6 +31,17 @@ class Settings:
 settings = Settings()
 
 # Railway/Heroku give postgres:// URLs; SQLAlchemy async needs the asyncpg driver.
+# Railway/Render/Neon give postgres:// URLs with libpq options; asyncpg needs its own driver name
+# and takes SSL as a connect argument instead of ?sslmode=.
+DB_CONNECT_ARGS: dict = {}
 if settings.database_url.startswith(("postgres://", "postgresql://")):
-    url = settings.database_url.replace("postgres://", "postgresql://", 1)
-    object.__setattr__(settings, "database_url", url.replace("postgresql://", "postgresql+asyncpg://", 1))
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    url = settings.database_url.replace("postgres://", "postgresql://", 1).replace("postgresql://", "postgresql+asyncpg://", 1)
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query))
+    sslmode = query.pop("sslmode", None)
+    query.pop("channel_binding", None)
+    if sslmode in ("require", "verify-ca", "verify-full"):
+        DB_CONNECT_ARGS["ssl"] = True
+    object.__setattr__(settings, "database_url", urlunsplit(parts._replace(query=urlencode(query))))

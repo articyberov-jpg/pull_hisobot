@@ -21,20 +21,37 @@ Telegram-бот для учёта расходов и доходов + Mini App 
 
 Без ключа бот всё равно понимает простой текст («taksi 18k»), но не голос и не фото.
 
-## 2. Запуск на Railway (рекомендуется)
+## 2. Бесплатный запуск: Render + Neon
 
-1. Загрузите эту папку в приватный репозиторий GitHub.
-2. https://railway.com → **New Project → Deploy from GitHub repo** → выберите репозиторий. Railway сам соберёт Dockerfile.
-3. **+ New → Database → PostgreSQL**. В сервисе бота в **Variables** добавьте `DATABASE_URL=${{Postgres.DATABASE_URL}}`.
-4. В **Variables** добавьте:
-   - `BOT_TOKEN` — токен от @BotFather (только здесь, никому его не пересылайте)
-   - `GEMINI_API_KEY` — ключ из шага 1
-5. **Settings → Networking → Generate Domain**. Получите адрес вида `https://xxx.up.railway.app`
-   и добавьте переменную `WEBAPP_URL` с этим адресом. Сервис перезапустится.
-6. В @BotFather: `/mybots → Pull_Hisobot → Bot Settings → Configure Mini App → Enable Mini App` и укажите тот же `WEBAPP_URL`.
-   Кнопка «Hisobot» у поля ввода бот выставляет сам.
+Render бесплатно запускает сам бот, Neon бесплатно хранит базу данных (на Render бесплатная база удаляется через 30 дней).
+На Render бот автоматически работает через webhook, поэтому «засыпание» сервиса после 15 минут простоя не теряет сообщения:
+первое сообщение будит его примерно за минуту.
 
-Важно: должен работать только один экземпляр бота (polling). Не запускайте его одновременно локально и на сервере.
+**База (Neon):** https://neon.com → Sign up → Create project (регион Europe/Frankfurt) → на панели нажмите **Connect**
+и скопируйте строку подключения `postgresql://...`.
+
+**Сервер (Render):** https://render.com → Sign up через GitHub → **New → Web Service** → выберите репозиторий `pull_hisobot`
+→ Language: **Docker**, Instance type: **Free** → в **Environment Variables** добавьте:
+- `BOT_TOKEN` — токен от @BotFather
+- `GEMINI_API_KEY` — ключ Gemini
+- `DATABASE_URL` — строка из Neon
+
+→ **Deploy Web Service**. Адрес вида `https://pull-hisobot.onrender.com` бот подхватит сам (`WEBAPP_URL` указывать не нужно).
+
+**Mini App:** в @BotFather `/mybots → Pull_Hisobot → Bot Settings → Configure Mini App → Enable Mini App` и вставьте адрес сервиса.
+
+**Чтобы не засыпал** (иначе ежедневный отчёт в 21:00 может не прийти): https://uptimerobot.com → Add New Monitor → HTTP(s),
+адрес `https://<ваш-сервис>.onrender.com/health`, интервал 5 минут. Бесплатных 750 часов Render в месяц хватает на один сервис.
+
+## 2б. Railway (платно, от $5 в месяц, без засыпания)
+
+1. https://railway.com → **New Project → Deploy from GitHub repo** → выберите репозиторий.
+2. **+ New → Database → PostgreSQL**, в сервисе бота добавьте `DATABASE_URL=${{Postgres.DATABASE_URL}}`.
+3. Добавьте `BOT_TOKEN` и `GEMINI_API_KEY`.
+4. **Settings → Networking → Generate Domain** и добавьте переменную `WEBAPP_URL` с этим адресом.
+5. В @BotFather включите Mini App с тем же адресом.
+
+Важно: в режиме polling (локально, Railway) должен работать только один экземпляр бота.
 
 ## 3. Запуск на своём компьютере / VPS
 
@@ -57,7 +74,8 @@ Mini App в Telegram открывается только по HTTPS. Для ло
 | `BOT_TOKEN` | токен бота от @BotFather |
 | `GEMINI_API_KEY` | ключ Google AI Studio |
 | `GEMINI_MODEL` | модель, по умолчанию `gemini-2.5-flash` |
-| `WEBAPP_URL` | публичный HTTPS-адрес сервиса |
+| `WEBAPP_URL` | публичный HTTPS-адрес сервиса (на Render берётся автоматически) |
+| `BOT_MODE` | `webhook` или `polling`; на Render по умолчанию webhook, иначе polling |
 | `DATABASE_URL` | SQLite по умолчанию, PostgreSQL для продакшена |
 | `TZ_NAME` | часовой пояс, по умолчанию `Asia/Tashkent` |
 | `DAILY_REPORT_TIME` | время ежедневного отчёта, по умолчанию `21:00` |

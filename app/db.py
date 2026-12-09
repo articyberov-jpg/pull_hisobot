@@ -5,7 +5,7 @@ from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, Strin
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from .config import settings
+from .config import DB_CONNECT_ARGS, settings
 
 
 def utcnow() -> datetime:
@@ -78,7 +78,7 @@ class Budget(Base):
 if settings.database_url.startswith("sqlite"):
     os.makedirs("data", exist_ok=True)
 
-engine = create_async_engine(settings.database_url, pool_pre_ping=True)
+engine = create_async_engine(settings.database_url, pool_pre_ping=True, connect_args=DB_CONNECT_ARGS)
 Session = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
 
 
