@@ -36,9 +36,7 @@ def open_app_action(user_id: int) -> dict:
 def main_keyboard(lang: str, user_id: int | None = None) -> dict:
     rows = [[{"text": t("btn_today", lang)}, {"text": t("btn_month", lang)}],
             [{"text": t("btn_balance", lang)}, {"text": t("btn_help", lang)}]]
-    # Reply-keyboard Mini Apps never get initData, so this button relies on the signed token in the link.
-    if settings.webapp_url and user_id:
-        rows.insert(0, [{"text": t("open_app", lang), **web_app(apptoken.link(user_id))}])
+    # The Mini App opens from the blue menu button and the inline buttons under records.
     return {"keyboard": rows, "resize_keyboard": True, "input_field_placeholder": "tushlik 45k"}
 
 
