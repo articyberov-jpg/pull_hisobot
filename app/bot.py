@@ -1,5 +1,6 @@
 import asyncio
 import html
+import os
 import io
 import logging
 from datetime import datetime, timedelta
@@ -23,6 +24,20 @@ async def _user(m: Message | CallbackQuery):
     return user
 
 
+BOT_USERNAME: str | None = None
+
+
+def open_app_action() -> dict:
+    """How inline "Open" buttons launch the Mini App.
+
+    A t.me/<bot>?startapp link opens the bot's Main Mini App (set in BotFather) and always carries the user's
+    initData, including on Telegram Desktop, where inline web_app buttons sometimes arrive without it.
+    """
+    if BOT_USERNAME:
+        return {"url": f"https://t.me/{BOT_USERNAME}?startapp=home"}
+    return web_app(settings.webapp_url)
+
+
 def main_keyboard(lang: str) -> dict:
     rows = [[{"text": t("btn_today", lang)}, {"text": t("btn_month", lang)}],
             [{"text": t("btn_balance", lang)}, {"text": t("btn_help", lang)}]]
@@ -43,7 +58,7 @@ def entry_keyboard(entries: list[Entry], lang: str) -> dict:
     else:
         rows = [[(t("btn_delete", lang), f"delb:{entries[0].batch}")]]
     if settings.webapp_url:
-        rows.append([(t("open_app", lang), web_app(settings.webapp_url))])
+        rows.append([(t("open_app", lang), open_app_action())])
     return inline(rows)
 
 
@@ -107,7 +122,7 @@ async def cmd_start(m: Message):
     user, created = await svc.get_or_create_user(u.id, u.first_name or "", u.username, u.language_code)
     await m.answer(t("welcome", user.lang, name=u.first_name or ""), reply_markup=main_keyboard(user.lang))
     if settings.webapp_url:
-        await m.answer("👇", reply_markup=inline([[(t("open_app", user.lang), web_app(settings.webapp_url))]]))
+        await m.answer("👇", reply_markup=inline([[(t("open_app", user.lang), open_app_action())]]))
     if created:
         await m.answer(t("choose_lang", user.lang), reply_markup=lang_keyboard())
 
@@ -319,6 +334,11 @@ def create_bot() -> Bot:
 
 
 async def setup_bot(bot: Bot):
+    global BOT_USERNAME
+    me = await bot.call("getMe")
+    # Main Mini App links only work when BotFather has a Main Mini App; MAIN_APP_LINK=0 turns them off.
+    if os.getenv("MAIN_APP_LINK", "1") != "0" and isinstance(me, dict) and me.get("has_main_web_app"):
+        BOT_USERNAME = me.get("username")
     cmds = [("start", "Boshlash / Начать"), ("today", "Bugun / Сегодня"), ("week", "Hafta / Неделя"),
             ("month", "Oy / Месяц"), ("balance", "Balans / Баланс"), ("undo", "Bekor qilish / Отменить"),
             ("lang", "Til / Язык"), ("aicheck", "AI tekshiruvi / Проверка AI"), ("help", "Yordam / Помощь")]
