@@ -11,6 +11,12 @@ const INIT = (() => {
   if (v) sessionStorage.setItem("ph_init", v);
   return v;
 })();
+// Signed per-user token that the bot puts into every link (?t=...): works even when initData is missing.
+const LINK_TOKEN = (() => {
+  let v = new URLSearchParams(location.search).get("t") || sessionStorage.getItem("ph_t") || "";
+  if (v) sessionStorage.setItem("ph_t", v);
+  return v;
+})();
 tg?.ready(); tg?.expand();
 try { tg?.setHeaderColor?.("secondary_bg_color"); } catch (e) {}
 
@@ -87,7 +93,7 @@ function toast(msg) {
 }
 
 async function api(path, opts = {}) {
-  const headers = { "X-Telegram-Init-Data": INIT, ...(opts.headers || {}) };
+  const headers = { "X-Telegram-Init-Data": INIT, "X-App-Token": INIT ? "" : LINK_TOKEN, ...(opts.headers || {}) };
   if (opts.json !== undefined) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(opts.json); }
   const r = await fetch(path, { ...opts, headers });
   if (!r.ok) {
@@ -233,7 +239,7 @@ async function renderHistory() {
 }
 
 function exportCsv() {
-  const url = `${location.origin}/api/export.csv?init=${encodeURIComponent(INIT)}`;
+  const url = `${location.origin}/api/export.csv?init=${encodeURIComponent(INIT)}&t=${encodeURIComponent(LINK_TOKEN)}`;
   if (tg?.downloadFile) tg.downloadFile({ url, file_name: "pull_hisobot.csv" });
   else if (tg?.openLink) tg.openLink(url); else window.open(url);
 }
@@ -509,7 +515,14 @@ async function boot() {
     const hint = INIT ? "Telegram orqali oching / Откройте через Telegram"
       : "Botdagi «Hisobot» tugmasi orqali oching / Откройте через кнопку «Hisobot» в боте";
     const diag = `${esc(e.message)} · sdk:${window.Telegram?.WebApp ? "ok" : "no"} · init:${INIT ? INIT.length : 0} · ${esc(tg?.platform || "?")} ${esc(tg?.version || "")}`;
-    $("#view").innerHTML = `<div class="empty">⚠️ ${hint}<br><small style="opacity:.6">${diag}</small></div>`; return;
+    $("#view").innerHTML = `<div class="empty">⚠️ ${hint}<br><small style="opacity:.6">${diag}</small>
+      <div style="margin-top:18px"><button class="btn" id="reopen" style="display:none">📊 Pull Hisobot</button></div></div>`;
+    fetch("/api/bot").then((r) => r.json()).then(({ username }) => {
+      if (!username) return;
+      const b = $("#reopen"); b.style.display = "block";
+      b.onclick = () => { const u = `https://t.me/${username}?startapp=home`; tg?.openTelegramLink ? tg.openTelegramLink(u) : (location.href = u); };
+    }).catch(() => {});
+    return;
   }
   document.documentElement.lang = S.lang;
   document.querySelectorAll("[data-i18n]").forEach((el) => el.textContent = L(el.dataset.i18n));

@@ -5,6 +5,7 @@ import io
 import logging
 from datetime import datetime, timedelta
 
+from . import apptoken
 from .tg import Bot, CallbackQuery, Message, inline, web_app
 
 from . import services as svc
@@ -24,25 +25,20 @@ async def _user(m: Message | CallbackQuery):
     return user
 
 
-BOT_USERNAME: str | None = None
+BOT_USERNAME_ANY: str | None = None  # the bot's @username, filled at startup
 
 
-def open_app_action() -> dict:
-    """How inline "Open" buttons launch the Mini App.
-
-    A t.me/<bot>?startapp link opens the bot's Main Mini App (set in BotFather) and always carries the user's
-    initData, including on Telegram Desktop, where inline web_app buttons sometimes arrive without it.
-    """
-    if BOT_USERNAME:
-        return {"url": f"https://t.me/{BOT_USERNAME}?startapp=home"}
-    return web_app(settings.webapp_url)
+def open_app_action(user_id: int) -> dict:
+    """Inline "Open" button: web_app link with a signed per-user token (see apptoken.py)."""
+    return web_app(apptoken.link(user_id))
 
 
-def main_keyboard(lang: str) -> dict:
+def main_keyboard(lang: str, user_id: int | None = None) -> dict:
     rows = [[{"text": t("btn_today", lang)}, {"text": t("btn_month", lang)}],
             [{"text": t("btn_balance", lang)}, {"text": t("btn_help", lang)}]]
-    # No web_app button here on purpose: Mini Apps opened from a reply-keyboard button get empty initData,
-    # so the app cannot tell who the user is. The menu button and inline buttons pass it correctly.
+    # Reply-keyboard Mini Apps never get initData, so this button relies on the signed token in the link.
+    if settings.webapp_url and user_id:
+        rows.insert(0, [{"text": t("open_app", lang), **web_app(apptoken.link(user_id))}])
     return {"keyboard": rows, "resize_keyboard": True, "input_field_placeholder": "tushlik 45k"}
 
 
@@ -58,7 +54,7 @@ def entry_keyboard(entries: list[Entry], lang: str) -> dict:
     else:
         rows = [[(t("btn_delete", lang), f"delb:{entries[0].batch}")]]
     if settings.webapp_url:
-        rows.append([(t("open_app", lang), open_app_action())])
+        rows.append([(t("open_app", lang), open_app_action(entries[0].user_id))])
     return inline(rows)
 
 
@@ -120,9 +116,7 @@ async def _save_and_reply(m: Message, status: Message, user, items, source: str)
 async def cmd_start(m: Message):
     u = m.from_user
     user, created = await svc.get_or_create_user(u.id, u.first_name or "", u.username, u.language_code)
-    await m.answer(t("welcome", user.lang, name=u.first_name or ""), reply_markup=main_keyboard(user.lang))
-    if settings.webapp_url:
-        await m.answer("👇", reply_markup=inline([[(t("open_app", user.lang), open_app_action())]]))
+    await m.answer(t("welcome", user.lang, name=u.first_name or ""), reply_markup=main_keyboard(user.lang, user.id))
     if created:
         await m.answer(t("choose_lang", user.lang), reply_markup=lang_keyboard())
 
@@ -137,13 +131,13 @@ async def cb_lang(c: CallbackQuery):
     await _user(c)
     await svc.set_user(c.from_user.id, lang=lang)
     await c.message.edit_text(t("lang_set", lang))
-    await c.message.answer(t("help", lang), reply_markup=main_keyboard(lang))
+    await c.message.answer(t("help", lang), reply_markup=main_keyboard(lang, c.from_user.id))
     await c.answer()
 
 
 async def cmd_help(m: Message):
     user = await _user(m)
-    await m.answer(t("help", user.lang), reply_markup=main_keyboard(user.lang))
+    await m.answer(t("help", user.lang), reply_markup=main_keyboard(user.lang, user.id))
 
 
 async def cmd_today(m: Message):
@@ -334,11 +328,10 @@ def create_bot() -> Bot:
 
 
 async def setup_bot(bot: Bot):
-    global BOT_USERNAME
+    global BOT_USERNAME_ANY
     me = await bot.call("getMe")
-    # Main Mini App links only work when BotFather has a Main Mini App; MAIN_APP_LINK=0 turns them off.
-    if os.getenv("MAIN_APP_LINK", "1") != "0" and isinstance(me, dict) and me.get("has_main_web_app"):
-        BOT_USERNAME = me.get("username")
+    if isinstance(me, dict):
+        BOT_USERNAME_ANY = me.get("username")
     cmds = [("start", "Boshlash / Начать"), ("today", "Bugun / Сегодня"), ("week", "Hafta / Неделя"),
             ("month", "Oy / Месяц"), ("balance", "Balans / Баланс"), ("undo", "Bekor qilish / Отменить"),
             ("lang", "Til / Язык"), ("aicheck", "AI tekshiruvi / Проверка AI"), ("help", "Yordam / Помощь")]

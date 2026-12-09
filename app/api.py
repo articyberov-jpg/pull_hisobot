@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from . import apptoken
 from . import services as svc
 from .ai import AIError, monthly_tip, parse_media, parse_text
 from .config import settings
@@ -40,11 +41,23 @@ def validate_init_data(init_data: str) -> dict:
     return json.loads(pairs.get("user", "{}"))
 
 
-async def current_user(x_telegram_init_data: str = Header(default=""), init: str = Query(default="")):
-    # `init` query param is only for file downloads (Telegram.WebApp.downloadFile cannot send headers).
+async def current_user(x_telegram_init_data: str = Header(default=""), init: str = Query(default=""),
+                       x_app_token: str = Header(default=""), t: str = Query(default="")):
+    # Query params are only for file downloads (Telegram.WebApp.downloadFile cannot send headers).
     x_telegram_init_data = x_telegram_init_data or init
+    token = x_app_token or t
     if x_telegram_init_data:
         tg = validate_init_data(x_telegram_init_data)
+    elif token:
+        uid = apptoken.verify(token)
+        if uid is None:
+            raise HTTPException(401, "bad link token")
+        from .db import Session, User
+        async with Session() as s:
+            known = await s.get(User, uid)
+        if not known:
+            raise HTTPException(401, "unknown user")
+        return known
     elif settings.dev_user_id:
         tg = {"id": settings.dev_user_id, "first_name": "Dev"}
     else:
@@ -64,6 +77,13 @@ def entry_json(e) -> dict:
     return {"id": e.id, "kind": e.kind, "amount": e.amount, "category_id": e.category_id, "account_id": e.account_id,
             "description": e.description, "date": local.date().isoformat(), "time": local.strftime("%H:%M"),
             "source": e.source, "batch": e.batch}
+
+
+@router.get("/bot")
+async def bot_info():
+    """Public: the bot's username, for the "open in Telegram" fallback button."""
+    from .bot import BOT_USERNAME_ANY
+    return {"username": BOT_USERNAME_ANY}
 
 
 @router.get("/me")
