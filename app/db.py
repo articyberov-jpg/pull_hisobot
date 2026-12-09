@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import os
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, inspect, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -63,6 +63,9 @@ class Entry(Base):
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     source: Mapped[str] = mapped_column(String(16), default="manual")  # text | voice | photo | manual | app
     batch: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    orig_currency: Mapped[str | None] = mapped_column(String(3), nullable=True)  # e.g. USD when entered in dollars
+    orig_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fx_rate: Mapped[float | None] = mapped_column(Float, nullable=True)  # so'm per unit, CBU rate used
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -85,3 +88,8 @@ Session = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession
 async def init_db() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        # Light migration: add columns introduced after the first release.
+        existing = await conn.run_sync(lambda c: {col["name"] for col in inspect(c).get_columns("entries")})
+        for name, ddl in (("orig_currency", "VARCHAR(3)"), ("orig_amount", "FLOAT"), ("fx_rate", "FLOAT")):
+            if name not in existing:
+                await conn.execute(text(f"ALTER TABLE entries ADD COLUMN {name} {ddl}"))

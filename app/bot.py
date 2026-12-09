@@ -6,6 +6,7 @@ import logging
 from datetime import datetime, timedelta
 
 from . import apptoken
+from .rates import RateError, fmt_orig, fmt_rate
 from .tg import Bot, CallbackQuery, Message, inline, web_app
 
 from . import services as svc
@@ -64,7 +65,10 @@ def entry_line(e: Entry, cats: dict, accs: dict, lang: str) -> str:
     name = category_name(c, lang)
     desc = (e.description or "").strip()
     label = f"{name} ({html.escape(desc)})" if desc and desc.lower() != name.lower() else name
-    parts = [f"<b>{sign}{money(e.amount, lang)}</b>", label]
+    amount = f"<b>{sign}{money(e.amount, lang)}</b>"
+    if e.orig_currency and e.orig_amount:
+        amount += f" ({fmt_orig(e.orig_amount, e.orig_currency)} × {fmt_rate(e.fx_rate or 0)})"
+    parts = [amount, label]
     acc = accs.get(e.account_id)
     if acc:
         parts.append(svc.account_label(acc, lang))
@@ -105,7 +109,11 @@ async def _save_and_reply(m: Message, status: Message, user, items, source: str)
         heard = f"🎤 <i>{html.escape(transcript)}</i>\n\n" if transcript else ""
         await status.edit_text(heard + t("not_understood", user.lang))
         return
-    entries = await svc.save_parsed(user.id, items, source)
+    try:
+        entries = await svc.save_parsed(user.id, items, source)
+    except RateError:
+        await status.edit_text(t("rate_error", user.lang))
+        return
     await status.edit_text(await entries_text(user.id, entries, user.lang, transcript),
                            reply_markup=entry_keyboard(entries, user.lang))
 

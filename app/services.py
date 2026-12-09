@@ -111,6 +111,14 @@ async def save_parsed(uid: int, items: list[ParsedEntry], source: str) -> list[E
     accs = await accounts(uid)
     default_acc = next((a for a in accs if a.is_default), accs[0] if accs else None)
     by_kind = {a.kind: a for a in accs}
+    from .rates import rate as cbu_rate
+
+    fx: dict[str, float] = {}
+    for it in items:
+        if it.orig_amount is not None and it.currency != "UZS":
+            if it.currency not in fx:
+                fx[it.currency] = (await cbu_rate(it.currency))[0]  # RateError goes to the caller
+            it.amount = max(1, int(round(it.orig_amount * fx[it.currency])))
     batch = secrets.token_hex(6)
     now = local_now()
     out = []
@@ -126,6 +134,8 @@ async def save_parsed(uid: int, items: list[ParsedEntry], source: str) -> list[E
             e = Entry(user_id=uid, kind=it.kind, amount=it.amount, category_id=cat.id if cat else None,
                       account_id=acc.id if acc else None, description=it.description,
                       occurred_at=when.astimezone(timezone.utc), source=source, batch=batch)
+            if it.orig_amount is not None and it.currency != "UZS":
+                e.orig_currency, e.orig_amount, e.fx_rate = it.currency, it.orig_amount, fx[it.currency]
             s.add(e)
             out.append(e)
         await s.commit()

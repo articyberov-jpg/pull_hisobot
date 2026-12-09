@@ -72,6 +72,8 @@ class ParsedEntry:
     description: str
     when: date | None = None
     account: str | None = None  # cash | card | None
+    currency: str = "UZS"  # ISO code of the amount the user named
+    orig_amount: float | None = None  # amount in `currency` when it is not UZS; `amount` is filled on conversion
 
 
 class ParseResult(list):
@@ -100,10 +102,11 @@ def _prompt(today: date, custom: list[tuple[str, str]], mode: str, lang: str = "
 
     now = datetime.now(settings.tz)
     language = "Russian" if lang == "ru" else "Uzbek (Latin script)"
-    entry = '{"type": "expense", "amount": 30000, "category": "cafe", "description": "Обед", "date": null, "account": null}'
+    entry = ('{"type": "expense", "amount": 30000, "currency": "UZS", "category": "cafe", "description": "Обед", '
+             '"date": null, "account": null}')
     example = {"voice": f'{{"transcript": "...", "entries": [{entry}]}}',
-               "photo": '{"total": 45500, "entries": [{"type": "expense", "amount": 14000, "category": "food", '
-                        '"description": "Молоко 1 л", "date": "2026-12-09", "account": null}, ...]}',
+               "photo": '{"total": 45500, "entries": [{"type": "expense", "amount": 14000, "currency": "UZS", '
+                        '"category": "food", "description": "Молоко 1 л", "date": "2026-12-09", "account": null}, ...]}',
                "text": f'{{"entries": [{entry}]}}'}[mode]
     what = {
         "text": "The user wrote a message describing money they spent or received.",
@@ -130,9 +133,14 @@ Rules:
   "1.5 mln" = 1500000. "45k" = 45000. A dot, comma or space before exactly three digits is a thousands
   separator: "10.000" = 10000, "1.500.000" = 1500000, "10,000" = 10000.
   Spoken numbers ("qirq besh ming", "сорок пять тысяч") must be converted.
-- Prices in Uzbekistan are large: 1 so'm is almost nothing. A bare amount below 1000 for an everyday purchase
+- Prices in Uzbekistan are large: 1 so'm is almost nothing. A bare so'm amount below 1000 for an everyday purchase
   (food, taxi, lunch...) means thousands: "обед 30" = 30000, "taksi 15" = 15000. Speech recognition often mishears
   "тысяч"/"ming" as similar words ("часов", "тысячи", "минг", "мин"): "обед 30 часов" = 30000.
+- currency: ISO code of the money named. Default "UZS" (so'm, сум, sum). "$", "dollar", "доллар", "бакс" = "USD";
+  "€", "euro", "евро" = "EUR"; "₽", "рубль", "руб", "rubl" = "RUB"; "тенге" = "KZT"; also any other ISO code.
+  For a receipt, use the currency printed on it (a Russian receipt with ₽ or "руб" is RUB, prices like 65,90 are
+  decimals). For non-UZS amounts keep the exact number in that currency (decimals allowed: 65.90) and never apply
+  the x1000 rule below.
 - type is "income" for salary, received money, "+" prefix, "oldim"/"tushdi"/"получил"; otherwise "expense".
 - category: choose the best key from the lists below. Meals (breakfast, lunch, dinner, cafe, restaurant, fast food,
   coffee) go to "cafe"; groceries and market purchases go to "food".
@@ -159,16 +167,21 @@ def _parse_json(raw: str) -> ParseResult:
     if isinstance(data, dict):
         out.transcript = str(data.get("transcript") or "").strip()[:500]
         try:
-            out.total = int(round(float(data["total"]))) if data.get("total") else None
+            out.total = float(data["total"]) if data.get("total") else None
         except (TypeError, ValueError):
             out.total = None
     for it in items or []:
         try:
-            amount = int(round(float(it.get("amount") or 0)))
+            raw_amount = float(it.get("amount") or 0)
         except (TypeError, ValueError):
             continue
-        if amount <= 0:
+        if raw_amount <= 0:
             continue
+        cur = str(it.get("currency") or "UZS").upper().strip()
+        cur = {"SUM": "UZS", "SOM": "UZS", "SO'M": "UZS", "СУМ": "UZS", "$": "USD", "€": "EUR", "₽": "RUB", "RUR": "RUB"}.get(cur, cur)
+        if not re.fullmatch(r"[A-Z]{3}", cur):
+            cur = "UZS"
+        amount = int(round(raw_amount))
         kind = "income" if it.get("type") == "income" else "expense"
         d = None
         if it.get("date"):
@@ -178,7 +191,8 @@ def _parse_json(raw: str) -> ParseResult:
                 d = None
         acc = it.get("account") if it.get("account") in ("cash", "card") else None
         out.append(ParsedEntry(kind, amount, str(it.get("category") or ("other_in" if kind == "income" else "other")),
-                               str(it.get("description") or "").strip()[:200], d, acc))
+                               str(it.get("description") or "").strip()[:200], d, acc, cur,
+                               raw_amount if cur != "UZS" else None))
     return out
 
 
@@ -276,24 +290,29 @@ def _check_receipt(res: ParseResult, today: date, lang: str) -> ParseResult:
     total = res.total
     if not total or not res:
         return res
-    tolerance = max(2, total // 100)
-    if abs(sum(i.amount for i in res) - total) <= tolerance:
+    def val(i):
+        return i.orig_amount if i.orig_amount is not None else i.amount
+
+    tolerance = max(0.02 if res[0].orig_amount is not None else 2, total / 100)
+    if abs(sum(val(i) for i in res) - total) <= tolerance:
         return res
     # Typical mistake: a "qty x price = sum" line read as one more product with the same price.
     deduped = ParseResult()
     seen = set()
     for it in res:
-        if it.amount in seen:
+        if val(it) in seen:
             continue
-        seen.add(it.amount)
+        seen.add(val(it))
         deduped.append(it)
     deduped.total = total
-    if abs(sum(i.amount for i in deduped) - total) <= tolerance:
+    if abs(sum(val(i) for i in deduped) - total) <= tolerance:
         return deduped
     # Still off: book one entry for the whole receipt instead of wrong line items.
     main = max(res, key=lambda i: i.amount)
-    one = ParseResult([ParsedEntry("expense", total, main.category, "Чек" if lang == "ru" else "Chek", main.when,
-                                   main.account)])
+    foreign = main.orig_amount is not None
+    one = ParseResult([ParsedEntry("expense", 0 if foreign else int(round(total)), main.category,
+                                   "Чек" if lang == "ru" else "Chek", main.when, main.account, main.currency,
+                                   total if foreign else None)])
     one.total = total
     return one
 
@@ -355,6 +374,17 @@ def _to_int(num: str, mult: str | None) -> int:
     return int(round(n))
 
 
+def _currency_of(text: str) -> str:
+    low = text.lower()
+    if "$" in low or re.search(r"\b(usd|доллар\w*|dollar\w*|бакс\w*)", low):
+        return "USD"
+    if "€" in low or re.search(r"\b(eur|евро|euro)\b", low):
+        return "EUR"
+    if "₽" in low or re.search(r"\b(rub|руб\w*|rubl\w*)", low):
+        return "RUB"
+    return "UZS"
+
+
 def rule_parse(text: str, today: date) -> list[ParsedEntry]:
     low = text.lower()
     when = None
@@ -365,6 +395,16 @@ def rule_parse(text: str, today: date) -> list[ParsedEntry]:
     for chunk in re.split(r"(?<!\d),|,(?!\d)|[;\n]+", text):
         m = _AMOUNT_RE.search(chunk)
         if not m:
+            continue
+        cur = _currency_of(chunk)
+        if cur != "UZS":
+            orig = _to_float(m.group(1)) * (1000 if (m.group(2) or "").lower() in ("k", "к") else 1)
+            desc = (chunk[: m.start()] + chunk[m.end():])
+            desc = re.sub(r"[$€₽]|\b(usd|eur|rub|руб\w*|доллар\w*|dollar\w*|евро|euro|бакс\w*)\b", "", desc, flags=re.I)
+            desc = re.sub(r"\s+", " ", desc).strip(" -+:.")
+            fcat = next((k for k, words in _KEYWORDS.items() if k != "salary" and any(w in chunk.lower() for w in words)),
+                        "other")
+            out.append(ParsedEntry("expense", 0, fcat, desc[:1].upper() + desc[1:200], when, account, cur, orig))
             continue
         amount = _to_int(m.group(1), m.group(2))
         if 0 < amount < 1000 and not m.group(2):

@@ -14,6 +14,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import apptoken
+from .rates import RateError
 from . import services as svc
 from .ai import AIError, monthly_tip, parse_media, parse_text
 from .config import settings
@@ -76,7 +77,8 @@ def entry_json(e) -> dict:
     local = svc.as_utc(e.occurred_at).astimezone(svc.TZ)
     return {"id": e.id, "kind": e.kind, "amount": e.amount, "category_id": e.category_id, "account_id": e.account_id,
             "description": e.description, "date": local.date().isoformat(), "time": local.strftime("%H:%M"),
-            "source": e.source, "batch": e.batch}
+            "source": e.source, "batch": e.batch, "orig_currency": e.orig_currency, "orig_amount": e.orig_amount,
+            "fx_rate": e.fx_rate}
 
 
 @router.get("/bot")
@@ -183,7 +185,10 @@ class ParseIn(BaseModel):
 @router.post("/parse")
 async def parse(body: ParseIn, user=Depends(current_user)):
     items = await parse_text(body.text, svc.local_today(), await _custom(user.id), user.lang)
-    saved = await svc.save_parsed(user.id, items, "app") if items else []
+    try:
+        saved = await svc.save_parsed(user.id, items, "app") if items else []
+    except RateError:
+        raise HTTPException(503, "rate")
     return {"entries": [entry_json(e) for e in saved]}
 
 
@@ -197,7 +202,10 @@ async def parse_file(file: UploadFile = File(...), mode: str = Form("photo"), us
                                   "voice" if mode == "voice" else "photo", user.lang)
     except AIError:
         raise HTTPException(503, "ai")
-    saved = await svc.save_parsed(user.id, items, "voice" if mode == "voice" else "photo") if items else []
+    try:
+        saved = await svc.save_parsed(user.id, items, "voice" if mode == "voice" else "photo") if items else []
+    except RateError:
+        raise HTTPException(503, "rate")
     return {"entries": [entry_json(e) for e in saved]}
 
 

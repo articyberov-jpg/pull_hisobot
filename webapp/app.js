@@ -120,7 +120,8 @@ function catOf(id) { return S.cats[id] || { name: "—", icon: "📦", color: "#
 function entryRow(e) {
   const c = catOf(e.category_id); const acc = S.accs[e.account_id];
   const src = e.source === "photo" ? " 🧾" : e.source === "voice" ? " 🎙" : "";
-  const sub = [e.description, acc?.name, e.time].filter(Boolean).join(" · ");
+  const orig = e.orig_currency && e.orig_amount ? `${+e.orig_amount.toFixed(2)} ${e.orig_currency}` : "";
+  const sub = [e.description, orig, acc?.name, e.time].filter(Boolean).join(" · ");
   return `<div class="row link" data-entry="${e.id}">
     <div class="ico" style="background:${c.color}22">${c.icon}</div>
     <div class="grow"><div class="title">${esc(c.name)}<span class="badge">${src}</span></div><div class="sub">${esc(sub)}</div></div>
