@@ -26,8 +26,8 @@ async def _user(m: Message | CallbackQuery):
 def main_keyboard(lang: str) -> dict:
     rows = [[{"text": t("btn_today", lang)}, {"text": t("btn_month", lang)}],
             [{"text": t("btn_balance", lang)}, {"text": t("btn_help", lang)}]]
-    if settings.webapp_url:
-        rows.insert(0, [{"text": t("open_app", lang), **web_app(settings.webapp_url)}])
+    # No web_app button here on purpose: Mini Apps opened from a reply-keyboard button get empty initData,
+    # so the app cannot tell who the user is. The menu button and inline buttons pass it correctly.
     return {"keyboard": rows, "resize_keyboard": True, "input_field_placeholder": "tushlik 45k"}
 
 

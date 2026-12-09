@@ -491,7 +491,11 @@ async function reloadMe() {
 }
 async function boot() {
   try { await reloadMe(); }
-  catch (e) { $("#view").innerHTML = `<div class="empty">⚠️ Telegram orqali oching / Откройте через Telegram</div>`; return; }
+  catch (e) {
+    const hint = tg?.initData ? "Telegram orqali oching / Откройте через Telegram"
+      : "Botdagi «Hisobot» tugmasi orqali oching / Откройте через кнопку «Hisobot» в боте";
+    $("#view").innerHTML = `<div class="empty">⚠️ ${hint}</div>`; return;
+  }
   document.documentElement.lang = S.lang;
   document.querySelectorAll("[data-i18n]").forEach((el) => el.textContent = L(el.dataset.i18n));
   go(S.tab);
