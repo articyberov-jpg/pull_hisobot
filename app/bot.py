@@ -1,4 +1,5 @@
 import asyncio
+import html
 import io
 import logging
 from datetime import datetime, timedelta
@@ -11,7 +12,7 @@ from aiogram.types import (BotCommand, CallbackQuery, InlineKeyboardButton, Inli
                            KeyboardButton, MenuButtonWebApp, Message, ReplyKeyboardMarkup, WebAppInfo)
 
 from . import services as svc
-from .ai import AIError, parse_media, parse_text
+from .ai import AIError, check as ai_check, parse_media, parse_text
 from .config import settings
 from .db import Entry
 from .texts import category_name, money, t
@@ -164,6 +165,13 @@ async def cmd_balance(m: Message):
     await m.answer("\n".join(lines))
 
 
+@router.message(Command("aicheck"))
+async def cmd_aicheck(m: Message):
+    await _user(m)
+    status = await m.answer("⏳")
+    await status.edit_text("🤖 Gemini: " + html.escape(await ai_check()))
+
+
 @router.message(Command("undo"))
 async def cmd_undo(m: Message):
     user = await _user(m)
@@ -286,8 +294,8 @@ async def on_voice(m: Message, bot: Bot):
     try:
         items = await parse_media(await _download(bot, media.file_id), mime, svc.local_today(),
                                   await custom_categories(user.id), "voice")
-    except AIError:
-        await status.edit_text(t("ai_error", user.lang))
+    except AIError as e:
+        await status.edit_text(t("ai_error", user.lang, reason=html.escape(str(e))))
         return
     await _save_and_reply(m, status, user, items, "voice")
 
@@ -306,8 +314,8 @@ async def on_photo(m: Message, bot: Bot):
     try:
         items = await parse_media(await _download(bot, file_id), mime, svc.local_today(),
                                   await custom_categories(user.id), "photo")
-    except AIError:
-        await status.edit_text(t("ai_error", user.lang))
+    except AIError as e:
+        await status.edit_text(t("ai_error", user.lang, reason=html.escape(str(e))))
         return
     # A caption like "kartadan" or "kecha" refines the receipt.
     if m.caption:
@@ -361,6 +369,7 @@ async def setup_bot(bot: Bot):
         BotCommand(command="balance", description="Balans / Баланс"),
         BotCommand(command="undo", description="Bekor qilish / Отменить"),
         BotCommand(command="lang", description="Til / Язык"),
+        BotCommand(command="aicheck", description="AI tekshiruvi / Проверка AI"),
         BotCommand(command="help", description="Yordam / Помощь"),
     ])
     if settings.webapp_url:

@@ -97,8 +97,8 @@ T = {
         "ru": "🤔 Не нашёл сумму. Например: <i>обед 45 000</i> или <i>такси 18к</i>",
     },
     "ai_error": {
-        "uz": "⚠️ Hozir AI javob bermadi. Birozdan keyin qayta urinib ko'ring yoki summani matn bilan yozing.",
-        "ru": "⚠️ AI сейчас не ответил. Попробуйте чуть позже или напишите сумму текстом.",
+        "uz": "⚠️ Hozir AI javob bermadi. Birozdan keyin qayta urinib ko'ring yoki summani matn bilan yozing.\n<i>Sabab: {reason}</i>",
+        "ru": "⚠️ AI сейчас не ответил. Попробуйте чуть позже или напишите сумму текстом.\n<i>Причина: {reason}</i>",
     },
     "saved_one": {"uz": "✅ Yozildi", "ru": "✅ Записано"},
     "saved_many": {"uz": "✅ Yozildi: {n} ta", "ru": "✅ Записано: {n}"},

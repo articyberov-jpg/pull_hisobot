@@ -68,7 +68,8 @@ Today is {today.isoformat()} ({today.strftime('%A')}).
 
 Rules:
 - Amounts are integers in so'm. "k", "к", "ming", "тыс", "тысяч" = x1000; "mln", "млн", "million", "миллион" = x1 000 000.
-  "1.5 mln" = 1500000. "45k" = 45000. Spoken numbers ("qirq besh ming", "сорок пять тысяч") must be converted.
+  "1.5 mln" = 1500000. "45k" = 45000. A dot, comma or space before exactly three digits is a thousands
+  separator: "10.000" = 10000, "1.500.000" = 1500000, "10,000" = 10000. Spoken numbers ("qirq besh ming", "сорок пять тысяч") must be converted.
 - type is "income" for salary, received money, "+" prefix, "oldim"/"tushdi"/"получил"; otherwise "expense".
 - category: choose the best key from the lists below.
 - description: short item text in the user's language (e.g. "tushlik", "такси"), without the amount.
@@ -108,22 +109,73 @@ def _parse_json(raw: str) -> list[ParsedEntry]:
     return out
 
 
-async def _ask(parts: list, today: date, custom, mode: str) -> list[ParsedEntry]:
+FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3-flash-preview", "gemini-2.5-flash"]
+_working_model: str | None = None
+
+
+def _models() -> list[str]:
+    order = [_working_model, settings.gemini_model, *FALLBACK_MODELS]
+    return list(dict.fromkeys(m for m in order if m))
+
+
+def _reason(e: Exception) -> str:
+    code, status = getattr(e, "code", None), getattr(e, "status", None)
+    text = str(e)
+    if "API key" in text or code in (401, 403):
+        return f"{code} неверный ключ GEMINI_API_KEY / kalit noto'g'ri"
+    if code == 429:
+        return "429 лимит бесплатных запросов исчерпан / bepul limit tugadi"
+    if code == 404:
+        return "404 модель не найдена / model topilmadi"
+    if code or status:
+        return f"{code or ''} {status or ''}".strip()
+    return type(e).__name__
+
+
+async def generate(contents: list, config=None):
+    """Call Gemini, falling back to other free models when one is missing, overloaded or out of quota."""
+    global _working_model
     client = _gemini()
     if client is None:
-        raise AIError("GEMINI_API_KEY is not set")
+        raise AIError("no GEMINI_API_KEY")
+    last: Exception | None = None
+    for model in _models():
+        try:
+            resp = await client.aio.models.generate_content(model=model, contents=contents, config=config)
+            if _working_model != model:
+                log.info("Gemini model in use: %s", model)
+            _working_model = model
+            return resp
+        except Exception as e:
+            last = e
+            code = getattr(e, "code", None)
+            log.warning("Gemini %s failed: %s", model, str(e)[:300])
+            if code in (400, 401, 403) and "model" not in str(e).lower():
+                break  # bad key or bad request: other models will fail the same way
+    raise AIError(_reason(last) if last else "unknown") from last
+
+
+async def _ask(parts: list, today: date, custom, mode: str) -> list[ParsedEntry]:
     from google.genai import types
 
+    resp = await generate(parts + [_prompt(today, custom, mode)],
+                          types.GenerateContentConfig(response_mime_type="application/json", temperature=0.1))
     try:
-        resp = await client.aio.models.generate_content(
-            model=settings.gemini_model,
-            contents=parts + [_prompt(today, custom, mode)],
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.1),
-        )
         return _parse_json(resp.text or "{}")
-    except Exception as e:  # network, quota, bad JSON
-        log.exception("Gemini parse failed")
-        raise AIError(str(e)) from e
+    except (ValueError, AttributeError) as e:
+        log.warning("Gemini returned non-JSON: %r", (resp.text or "")[:300])
+        raise AIError("bad JSON") from e
+
+
+async def check() -> str:
+    """Short status line for /aicheck."""
+    if _gemini() is None:
+        return "GEMINI_API_KEY не задан / not set"
+    try:
+        await generate(["Reply with the single word: ok"])
+        return f"OK · {_working_model}"
+    except AIError as e:
+        return f"Ошибка / Xato: {e}"
 
 
 async def parse_text(text: str, today: date, custom=()) -> list[ParsedEntry]:
@@ -154,16 +206,15 @@ async def monthly_tip(summary: str, lang: str) -> str | None:
         f"Mention real numbers in so'm with spaces as thousand separators.\n\n{summary}"
     )
     try:
-        resp = await client.aio.models.generate_content(model=settings.gemini_model, contents=[prompt])
+        resp = await generate([prompt])
         return (resp.text or "").strip() or None
-    except Exception:
-        log.exception("Gemini tip failed")
+    except AIError:
         return None
 
 
 # ---------- Rule-based fallback (no AI key or AI down) ----------
 
-_NUM = r"(\d+(?:[  ]\d{3})*(?:[.,]\d+)?)"
+_NUM = r"(\d+(?:[ \u00a0.,]\d{3})*(?:[.,]\d+)?)"
 _MULT = r"(k|к|ming|минг|тыс\w*|mln|млн|million\w*|миллион\w*)?"
 _AMOUNT_RE = re.compile(_NUM + r"\s*" + _MULT + r"(?![\w])", re.I)
 
@@ -182,8 +233,18 @@ _KEYWORDS = {
 }
 
 
+def _to_float(num: str, millions: bool = False) -> float:
+    """'10.000' / '10,000' / '10 000' / '1.500.000' -> thousands separators; '1.5' / '2,5' -> decimals."""
+    num = num.replace(" ", "").replace("\u00a0", "")
+    groups = re.split(r"[.,]", num)
+    if len(groups) > 1 and all(len(g) == 3 for g in groups[1:]) and not (millions and len(groups) == 2):
+        return float("".join(groups))
+    return float(num.replace(",", "."))
+
+
 def _to_int(num: str, mult: str | None) -> int:
-    n = float(num.replace(" ", "").replace(" ", "").replace(",", "."))
+    m = (mult or "").lower()
+    n = _to_float(num, m in ("mln", "млн") or m.startswith(("million", "миллион")))
     m = (mult or "").lower()
     if m in ("k", "к", "ming", "минг") or m.startswith("тыс"):
         n *= 1000
@@ -199,7 +260,7 @@ def rule_parse(text: str, today: date) -> list[ParsedEntry]:
         when = today - timedelta(days=1)
     account = "card" if any(w in low for w in ("karta", "карт", "humo", "uzcard", "click", "payme")) else None
     out = []
-    for chunk in re.split(r"[,;\n]+", text):
+    for chunk in re.split(r"(?<!\d),|,(?!\d)|[;\n]+", text):
         m = _AMOUNT_RE.search(chunk)
         if not m:
             continue
