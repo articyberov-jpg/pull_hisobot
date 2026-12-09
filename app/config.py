@@ -20,7 +20,8 @@ class Settings:
     database_url: str = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./data/pull_hisobot.db")
     tz_name: str = os.getenv("TZ_NAME", "Asia/Tashkent")
     daily_report_time: str = os.getenv("DAILY_REPORT_TIME", "21:00")
-    port: int = int(os.getenv("PORT", "8080"))
+    # fps.ms / Pterodactyl give SERVER_PORT, Render/Railway give PORT.
+    port: int = int(os.getenv("SERVER_PORT") or os.getenv("PORT") or "8080")
     dev_user_id: int | None = int(os.getenv("DEV_USER_ID")) if os.getenv("DEV_USER_ID") else None
 
     @property

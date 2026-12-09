@@ -11,8 +11,9 @@ Telegram-бот для учёта расходов и доходов + Mini App 
   добавление вручную с клавиатурой, отчёт за месяц (категории, график с прогнозом, по дням, AI-совет),
   бюджеты, счета и начальный баланс, свои категории, выгрузка CSV, языки узбекский и русский.
 
-Стек: Python 3.13, aiogram 3, FastAPI, SQLAlchemy (SQLite или PostgreSQL), Google Gemini, Mini App на чистом HTML/JS.
-Бот и Mini App работают в одном процессе (`python main.py`).
+Стек: Python 3.11+, aiohttp (свой лёгкий клиент Telegram Bot API), FastAPI, SQLAlchemy (SQLite или PostgreSQL),
+Google Gemini через REST, Mini App на чистом HTML/JS. Бот и Mini App работают в одном процессе (`python main.py`
+или `python app.py`) и укладываются примерно в 90 МБ памяти.
 
 ## 1. Ключ Gemini (бесплатно)
 
@@ -21,7 +22,24 @@ Telegram-бот для учёта расходов и доходов + Mini App 
 
 Без ключа бот всё равно понимает простой текст («taksi 18k»), но не голос и не фото.
 
-## 2. Бесплатный запуск: Render + Neon
+## 2. Бесплатный запуск на fps.ms (рекомендуется)
+
+Бесплатный контейнер: 128 МБ памяти, работает 24/7, есть публичный HTTPS-адрес. Продлевать нужно раз в день кнопкой в панели.
+Базу данных лучше держать в Neon (бесплатно, см. ниже), тогда записи не потеряются при пересоздании контейнера.
+
+1. https://panel.fps.ms/deploy → **Containers → Python** → создать.
+2. Меню аккаунта → **More → GitHub → Connect GitHub** → дать доступ к репозиторию `pull_hisobot`.
+3. **Manage → More → Deployments → Connect repository** → репозиторий `pull_hisobot`, ветка `main` → **Connect**.
+4. Вкладка **Environment** → добавить переменные `BOT_TOKEN`, `GEMINI_API_KEY`, `DATABASE_URL` (строка из Neon)
+   и `WEBAPP_URL` (адрес из **Console → Copy link**, вида `https://xxx.hostedbyfps.com`).
+5. Вкладка **Startup**: файл запуска `app.py` (по умолчанию так и есть).
+6. **Console → Start**. В логе должно появиться `Bot polling started`.
+7. В @BotFather включите Mini App с адресом из шага 4.
+
+Бот на fps.ms работает в режиме polling. Если раньше он был запущен на Render, остановите сервис на Render (Settings → Suspend),
+иначе два сервера будут мешать друг другу.
+
+## 2а. Альтернатива: Render + Neon
 
 Render бесплатно запускает сам бот, Neon бесплатно хранит базу данных (на Render бесплатная база удаляется через 30 дней).
 На Render бот автоматически работает через webhook, поэтому «засыпание» сервиса после 15 минут простоя не теряет сообщения:
@@ -83,8 +101,9 @@ Mini App в Telegram открывается только по HTTPS. Для ло
 ## Структура
 
 ```
-main.py            запуск: веб-сервер + бот
+main.py, app.py    запуск: веб-сервер + бот
 app/bot.py         обработчики Telegram
+app/tg.py          лёгкий клиент Telegram Bot API (вместо aiogram, экономит ~100 МБ памяти)
 app/ai.py          разбор текста, голоса и чеков через Gemini (+ запасной парсер)
 app/api.py         API для Mini App (проверка подписи Telegram initData)
 app/services.py    работа с базой, отчёты, баланс, бюджеты

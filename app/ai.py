@@ -3,6 +3,7 @@
 Without GEMINI_API_KEY the bot still works for plain text via a simple rule-based parser.
 """
 import json
+import os
 import logging
 import re
 from dataclasses import dataclass
@@ -13,16 +14,54 @@ from .texts import BUILTIN, EXPENSE_CATEGORIES, INCOME_CATEGORIES
 
 log = logging.getLogger(__name__)
 
-_client = None
+GEMINI_API = os.getenv("GEMINI_API_URL", "https://generativelanguage.googleapis.com/v1beta/models")
+_session = None
 
 
 def _gemini():
-    global _client
-    if _client is None and settings.gemini_api_key:
-        from google import genai
+    """aiohttp session for the Gemini REST API (the google-genai SDK costs ~50 MB of RAM)."""
+    global _session
+    if not settings.gemini_api_key:
+        return None
+    if _session is None or _session.closed:
+        import aiohttp
 
-        _client = genai.Client(api_key=settings.gemini_api_key)
-    return _client
+        _session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90))
+    return _session
+
+
+class GeminiError(Exception):
+    def __init__(self, code, status, message):
+        super().__init__(f"{code} {status}: {message}")
+        self.code, self.status = code, status
+
+
+class _Resp:
+    def __init__(self, text: str):
+        self.text = text
+
+
+def _part(p) -> dict:
+    if isinstance(p, str):
+        return {"text": p}
+    data, mime = p  # (bytes, mime type)
+    import base64
+
+    return {"inline_data": {"mime_type": mime, "data": base64.b64encode(data).decode()}}
+
+
+async def _call(model: str, contents: list, json_mode: bool) -> _Resp:
+    body = {"contents": [{"role": "user", "parts": [_part(p) for p in contents]}],
+            "generationConfig": {"temperature": 0.1, **({"responseMimeType": "application/json"} if json_mode else {})}}
+    async with _gemini().post(f"{GEMINI_API}/{model}:generateContent", json=body,
+                              headers={"x-goog-api-key": settings.gemini_api_key}) as r:
+        data = await r.json(content_type=None)
+    if r.status != 200 or "error" in data:
+        err = data.get("error", {}) if isinstance(data, dict) else {}
+        raise GeminiError(err.get("code", r.status), err.get("status", ""), err.get("message", "")[:300])
+    cands = data.get("candidates") or []
+    parts = (cands[0].get("content") or {}).get("parts", []) if cands else []
+    return _Resp("".join(p.get("text", "") for p in parts))
 
 
 @dataclass
@@ -152,16 +191,15 @@ def _reason(e: Exception) -> str:
     return type(e).__name__
 
 
-async def generate(contents: list, config=None):
+async def generate(contents: list, json_mode: bool = False):
     """Call Gemini, falling back to other free models when one is missing, overloaded or out of quota."""
     global _working_model
-    client = _gemini()
-    if client is None:
+    if _gemini() is None:
         raise AIError("no GEMINI_API_KEY")
     last: Exception | None = None
     for model in _models():
         try:
-            resp = await client.aio.models.generate_content(model=model, contents=contents, config=config)
+            resp = await _call(model, contents, json_mode)
             if _working_model != model:
                 log.info("Gemini model in use: %s", model)
             _working_model = model
@@ -176,10 +214,7 @@ async def generate(contents: list, config=None):
 
 
 async def _ask(parts: list, today: date, custom, mode: str, lang: str = "ru") -> ParseResult:
-    from google.genai import types
-
-    resp = await generate(parts + [_prompt(today, custom, mode, lang)],
-                          types.GenerateContentConfig(response_mime_type="application/json", temperature=0.1))
+    resp = await generate(parts + [_prompt(today, custom, mode, lang)], json_mode=True)
     try:
         return _parse_json(resp.text or "{}")
     except (ValueError, AttributeError) as e:
@@ -208,16 +243,13 @@ async def parse_text(text: str, today: date, custom=(), lang: str = "ru") -> lis
 
 
 async def parse_media(data: bytes, mime: str, today: date, custom=(), mode: str = "photo", lang: str = "ru") -> ParseResult:
-    from google.genai import types
-
     if _gemini() is None:
         raise AIError("GEMINI_API_KEY is not set")
-    return await _ask([types.Part.from_bytes(data=data, mime_type=mime)], today, list(custom), mode, lang)
+    return await _ask([(data, mime)], today, list(custom), mode, lang)
 
 
 async def monthly_tip(summary: str, lang: str) -> str | None:
-    client = _gemini()
-    if client is None:
+    if _gemini() is None:
         return None
     language = "Uzbek (Latin script)" if lang == "uz" else "Russian"
     prompt = (

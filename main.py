@@ -28,17 +28,21 @@ async def lifespan(app: FastAPI):
     await init_db()
     tasks = []
     if settings.bot_token:
-        from app.bot import create_bot, report_loop, setup_bot
-        bot, dp = create_bot()
-        STATE.update(bot=bot, dp=dp)
-        await setup_bot(bot)
+        from app.bot import create_bot, handle_update, report_loop, setup_bot
+        from app.tg import poll
+        bot = create_bot()
+        STATE.update(bot=bot, handle=handle_update)
+        try:
+            await setup_bot(bot)
+        except Exception:
+            log.exception("setup_bot failed (bad BOT_TOKEN or no network?)")
         if settings.bot_mode == "webhook" and settings.webapp_url:
-            await bot.set_webhook(f"{settings.webapp_url}/tg/{WEBHOOK_SECRET}", secret_token=WEBHOOK_SECRET,
-                                  allowed_updates=dp.resolve_used_update_types())
+            await bot.call("setWebhook", url=f"{settings.webapp_url}/tg/{WEBHOOK_SECRET}", secret_token=WEBHOOK_SECRET,
+                           allowed_updates=["message", "callback_query"])
             log.info("Bot webhook set to %s/tg/…", settings.webapp_url)
         else:
-            await bot.delete_webhook(drop_pending_updates=False)
-            tasks.append(asyncio.create_task(dp.start_polling(bot, handle_signals=False)))
+            await bot.call("deleteWebhook", drop_pending_updates=False)
+            tasks.append(asyncio.create_task(poll(bot, lambda u: handle_update(bot, u))))
             log.info("Bot polling started")
         tasks.append(asyncio.create_task(report_loop(bot)))
     else:
@@ -47,7 +51,7 @@ async def lifespan(app: FastAPI):
     for task in tasks:
         task.cancel()
     if "bot" in STATE:
-        await STATE["bot"].session.close()
+        await STATE["bot"].close()
 
 
 app = FastAPI(title="Pull Hisobot", lifespan=lifespan, docs_url=None, redoc_url=None)
@@ -60,11 +64,8 @@ async def telegram_webhook(secret: str, request: Request,
                            x_telegram_bot_api_secret_token: str = Header(default="")):
     if secret != WEBHOOK_SECRET or x_telegram_bot_api_secret_token != WEBHOOK_SECRET or "bot" not in STATE:
         raise HTTPException(403)
-    from aiogram.types import Update
-    bot, dp = STATE["bot"], STATE["dp"]
-    update = Update.model_validate(await request.json(), context={"bot": bot})
     # Answer Telegram at once; AI parsing can take several seconds.
-    task = asyncio.create_task(dp.feed_update(bot, update))
+    task = asyncio.create_task(STATE["handle"](STATE["bot"], await request.json()))
     _bg.add(task)
     task.add_done_callback(_bg.discard)
     return {"ok": True}
@@ -81,4 +82,4 @@ async def health():
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=settings.port)
+    uvicorn.run(app, host="0.0.0.0", port=settings.port, access_log=False)

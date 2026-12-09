@@ -4,12 +4,7 @@ import io
 import logging
 from datetime import datetime, timedelta
 
-from aiogram import Bot, Dispatcher, F, Router
-from aiogram.client.default import DefaultBotProperties
-from aiogram.enums import ParseMode
-from aiogram.filters import Command, CommandStart
-from aiogram.types import (BotCommand, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup,
-                           KeyboardButton, MenuButtonWebApp, Message, ReplyKeyboardMarkup, WebAppInfo)
+from .tg import Bot, CallbackQuery, Message, inline, web_app
 
 from . import services as svc
 from .ai import AIError, check as ai_check, parse_media, parse_text
@@ -18,7 +13,6 @@ from .db import Entry
 from .texts import category_name, money, t
 
 log = logging.getLogger(__name__)
-router = Router()
 
 MAX_FILE = 20 * 1024 * 1024  # Telegram Bot API download limit
 
@@ -29,32 +23,28 @@ async def _user(m: Message | CallbackQuery):
     return user
 
 
-def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
-    rows = [[KeyboardButton(text=t("btn_today", lang)), KeyboardButton(text=t("btn_month", lang))],
-            [KeyboardButton(text=t("btn_balance", lang)), KeyboardButton(text=t("btn_help", lang))]]
+def main_keyboard(lang: str) -> dict:
+    rows = [[{"text": t("btn_today", lang)}, {"text": t("btn_month", lang)}],
+            [{"text": t("btn_balance", lang)}, {"text": t("btn_help", lang)}]]
     if settings.webapp_url:
-        rows.insert(0, [KeyboardButton(text=t("open_app", lang), web_app=WebAppInfo(url=settings.webapp_url))])
-    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True, input_field_placeholder="tushlik 45k")
+        rows.insert(0, [{"text": t("open_app", lang), **web_app(settings.webapp_url)}])
+    return {"keyboard": rows, "resize_keyboard": True, "input_field_placeholder": "tushlik 45k"}
 
 
-def lang_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="🇺🇿 O'zbekcha", callback_data="lang:uz"),
-        InlineKeyboardButton(text="🇷🇺 Русский", callback_data="lang:ru")]])
+def lang_keyboard() -> dict:
+    return inline([[("🇺🇿 O'zbekcha", "lang:uz"), ("🇷🇺 Русский", "lang:ru")]])
 
 
-def entry_keyboard(entries: list[Entry], lang: str) -> InlineKeyboardMarkup:
+def entry_keyboard(entries: list[Entry], lang: str) -> dict:
     if len(entries) == 1:
         eid = entries[0].id
-        rows = [[InlineKeyboardButton(text=t("btn_category", lang), callback_data=f"cat:{eid}"),
-                 InlineKeyboardButton(text=t("btn_account", lang), callback_data=f"acc:{eid}")],
-                [InlineKeyboardButton(text=t("btn_delete", lang), callback_data=f"del:{eid}")]]
+        rows = [[(t("btn_category", lang), f"cat:{eid}"), (t("btn_account", lang), f"acc:{eid}")],
+                [(t("btn_delete", lang), f"del:{eid}")]]
     else:
-        ids = ",".join(str(e.id) for e in entries)
-        rows = [[InlineKeyboardButton(text=t("btn_delete", lang), callback_data=f"delb:{entries[0].batch}")]]
+        rows = [[(t("btn_delete", lang), f"delb:{entries[0].batch}")]]
     if settings.webapp_url:
-        rows.append([InlineKeyboardButton(text=t("open_app", lang), web_app=WebAppInfo(url=settings.webapp_url))])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
+        rows.append([(t("open_app", lang), web_app(settings.webapp_url))])
+    return inline(rows)
 
 
 def entry_line(e: Entry, cats: dict, accs: dict, lang: str) -> str:
@@ -112,7 +102,6 @@ async def _save_and_reply(m: Message, status: Message, user, items, source: str)
 
 # ---------- commands ----------
 
-@router.message(CommandStart())
 async def cmd_start(m: Message):
     u = m.from_user
     user, created = await svc.get_or_create_user(u.id, u.first_name or "", u.username, u.language_code)
@@ -121,13 +110,11 @@ async def cmd_start(m: Message):
         await m.answer(t("choose_lang", user.lang), reply_markup=lang_keyboard())
 
 
-@router.message(Command("lang"))
 async def cmd_lang(m: Message):
     user = await _user(m)
     await m.answer(t("choose_lang", user.lang), reply_markup=lang_keyboard())
 
 
-@router.callback_query(F.data.startswith("lang:"))
 async def cb_lang(c: CallbackQuery):
     lang = c.data.split(":")[1]
     await _user(c)
@@ -137,31 +124,26 @@ async def cb_lang(c: CallbackQuery):
     await c.answer()
 
 
-@router.message(Command("help"))
 async def cmd_help(m: Message):
     user = await _user(m)
     await m.answer(t("help", user.lang), reply_markup=main_keyboard(user.lang))
 
 
-@router.message(Command("today"))
 async def cmd_today(m: Message):
     user = await _user(m)
     await m.answer(await svc.report_text(user.id, user.lang, "day"))
 
 
-@router.message(Command("week"))
 async def cmd_week(m: Message):
     user = await _user(m)
     await m.answer(await svc.report_text(user.id, user.lang, "week"))
 
 
-@router.message(Command("month"))
 async def cmd_month(m: Message):
     user = await _user(m)
     await m.answer(await svc.report_text(user.id, user.lang, "month"))
 
 
-@router.message(Command("balance"))
 async def cmd_balance(m: Message):
     user = await _user(m)
     bal = await svc.balance(user.id)
@@ -172,14 +154,12 @@ async def cmd_balance(m: Message):
     await m.answer("\n".join(lines))
 
 
-@router.message(Command("aicheck"))
 async def cmd_aicheck(m: Message):
     await _user(m)
     status = await m.answer("⏳")
     await status.edit_text("🤖 Gemini: " + html.escape(await ai_check()))
 
 
-@router.message(Command("undo"))
 async def cmd_undo(m: Message):
     user = await _user(m)
     batch = await svc.last_batch(user.id)
@@ -191,29 +171,16 @@ async def cmd_undo(m: Message):
     await m.answer(f"{t('deleted', user.lang)}: {len(batch)} · {money(total, user.lang)}")
 
 
-# Reply-keyboard buttons in both languages
-def _btn(key):
-    return F.text.in_({t(key, "uz"), t(key, "ru")})
-
-
-router.message.register(cmd_today, _btn("btn_today"))
-router.message.register(cmd_month, _btn("btn_month"))
-router.message.register(cmd_balance, _btn("btn_balance"))
-router.message.register(cmd_help, _btn("btn_help"))
-
-
 # ---------- entry callbacks ----------
 
-@router.callback_query(F.data.startswith("del:"))
 async def cb_delete(c: CallbackQuery):
     user = await _user(c)
     eid = int(c.data.split(":")[1])
     await svc.delete_entries(user.id, [eid])
-    await c.message.edit_text(c.message.html_text + f"\n\n<b>{t('deleted', user.lang)}</b>")
+    await c.message.edit_text(html.escape(c.message.text or "") + f"\n\n<b>{t('deleted', user.lang)}</b>")
     await c.answer(t("deleted", user.lang))
 
 
-@router.callback_query(F.data.startswith("delb:"))
 async def cb_delete_batch(c: CallbackQuery):
     user = await _user(c)
     batch = c.data.split(":")[1]
@@ -222,11 +189,10 @@ async def cb_delete_batch(c: CallbackQuery):
     async with Session() as s:
         ids = list((await s.scalars(select(Entry.id).where(Entry.user_id == user.id, Entry.batch == batch))).all())
     await svc.delete_entries(user.id, ids)
-    await c.message.edit_text(c.message.html_text + f"\n\n<b>{t('deleted', user.lang)}</b>")
+    await c.message.edit_text(html.escape(c.message.text or "") + f"\n\n<b>{t('deleted', user.lang)}</b>")
     await c.answer(t("deleted", user.lang))
 
 
-@router.callback_query(F.data.startswith("cat:"))
 async def cb_category_menu(c: CallbackQuery):
     user = await _user(c)
     eid = int(c.data.split(":")[1])
@@ -235,14 +201,11 @@ async def cb_category_menu(c: CallbackQuery):
         await c.answer()
         return
     cats = await svc.categories(user.id, e.kind)
-    buttons = [InlineKeyboardButton(text=f"{x.icon} {category_name(x, user.lang)}", callback_data=f"setcat:{eid}:{x.id}")
-               for x in cats]
-    rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
-    await c.message.edit_reply_markup(reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+    buttons = [(f"{x.icon} {category_name(x, user.lang)}", f"setcat:{eid}:{x.id}") for x in cats]
+    await c.message.edit_reply_markup(reply_markup=inline([buttons[i:i + 2] for i in range(0, len(buttons), 2)]))
     await c.answer(t("choose_category", user.lang))
 
 
-@router.callback_query(F.data.startswith("setcat:"))
 async def cb_set_category(c: CallbackQuery):
     user = await _user(c)
     _, eid, cid = c.data.split(":")
@@ -252,18 +215,16 @@ async def cb_set_category(c: CallbackQuery):
     await c.answer(t("category_changed", user.lang))
 
 
-@router.callback_query(F.data.startswith("acc:"))
 async def cb_account_menu(c: CallbackQuery):
     user = await _user(c)
     eid = int(c.data.split(":")[1])
     accs = await svc.accounts(user.id)
-    rows = [[InlineKeyboardButton(text=("💵 " if a.kind == "cash" else "💳 ") + svc.account_label(a, user.lang),
-                                  callback_data=f"setacc:{eid}:{a.id}")] for a in accs]
-    await c.message.edit_reply_markup(reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+    rows = [[(("💵 " if a.kind == "cash" else "💳 ") + svc.account_label(a, user.lang), f"setacc:{eid}:{a.id}")]
+            for a in accs]
+    await c.message.edit_reply_markup(reply_markup=inline(rows))
     await c.answer(t("choose_account", user.lang))
 
 
-@router.callback_query(F.data.startswith("setacc:"))
 async def cb_set_account(c: CallbackQuery):
     user = await _user(c)
     _, eid, aid = c.data.split(":")
@@ -275,7 +236,6 @@ async def cb_set_account(c: CallbackQuery):
 
 # ---------- free-form input ----------
 
-@router.message(F.text & ~F.text.startswith("/"))
 async def on_text(m: Message):
     user = await _user(m)
     status = await m.answer(t("thinking", user.lang))
@@ -283,14 +243,7 @@ async def on_text(m: Message):
     await _save_and_reply(m, status, user, items, "text")
 
 
-async def _download(bot: Bot, file_id: str) -> bytes:
-    buf = io.BytesIO()
-    await bot.download(file_id, destination=buf)
-    return buf.getvalue()
-
-
-@router.message(F.voice | F.audio | F.video_note)
-async def on_voice(m: Message, bot: Bot):
+async def on_voice(m: Message):
     user = await _user(m)
     media = m.voice or m.audio or m.video_note
     if media.file_size and media.file_size > MAX_FILE:
@@ -299,7 +252,7 @@ async def on_voice(m: Message, bot: Bot):
     status = await m.answer(t("thinking", user.lang))
     mime = "video/mp4" if m.video_note else (getattr(media, "mime_type", None) or "audio/ogg")
     try:
-        items = await parse_media(await _download(bot, media.file_id), mime, svc.local_today(),
+        items = await parse_media(await m._bot.download(media.file_id), mime, svc.local_today(),
                                   await custom_categories(user.id), "voice", user.lang)
     except AIError as e:
         await status.edit_text(t("ai_error", user.lang, reason=html.escape(str(e))))
@@ -307,8 +260,7 @@ async def on_voice(m: Message, bot: Bot):
     await _save_and_reply(m, status, user, items, "voice")
 
 
-@router.message(F.photo | (F.document & F.document.mime_type.startswith("image/")))
-async def on_photo(m: Message, bot: Bot):
+async def on_photo(m: Message):
     user = await _user(m)
     if m.photo:
         file_id, mime = m.photo[-1].file_id, "image/jpeg"
@@ -319,7 +271,7 @@ async def on_photo(m: Message, bot: Bot):
         file_id, mime = m.document.file_id, m.document.mime_type
     status = await m.answer(t("thinking", user.lang))
     try:
-        items = await parse_media(await _download(bot, file_id), mime, svc.local_today(),
+        items = await parse_media(await m._bot.download(file_id), mime, svc.local_today(),
                                   await custom_categories(user.id), "photo", user.lang)
     except AIError as e:
         await status.edit_text(t("ai_error", user.lang, reason=html.escape(str(e))))
@@ -360,24 +312,58 @@ async def report_loop(bot: Bot):
         await asyncio.sleep(30)
 
 
-def create_bot() -> tuple[Bot, Dispatcher]:
-    bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
-    dp = Dispatcher()
-    dp.include_router(router)
-    return bot, dp
+def create_bot() -> Bot:
+    return Bot(settings.bot_token)
 
 
 async def setup_bot(bot: Bot):
-    await bot.set_my_commands([
-        BotCommand(command="start", description="Boshlash / Начать"),
-        BotCommand(command="today", description="Bugun / Сегодня"),
-        BotCommand(command="week", description="Hafta / Неделя"),
-        BotCommand(command="month", description="Oy / Месяц"),
-        BotCommand(command="balance", description="Balans / Баланс"),
-        BotCommand(command="undo", description="Bekor qilish / Отменить"),
-        BotCommand(command="lang", description="Til / Язык"),
-        BotCommand(command="aicheck", description="AI tekshiruvi / Проверка AI"),
-        BotCommand(command="help", description="Yordam / Помощь"),
-    ])
+    cmds = [("start", "Boshlash / Начать"), ("today", "Bugun / Сегодня"), ("week", "Hafta / Неделя"),
+            ("month", "Oy / Месяц"), ("balance", "Balans / Баланс"), ("undo", "Bekor qilish / Отменить"),
+            ("lang", "Til / Язык"), ("aicheck", "AI tekshiruvi / Проверка AI"), ("help", "Yordam / Помощь")]
+    await bot.call("setMyCommands", commands=[{"command": c, "description": d} for c, d in cmds])
     if settings.webapp_url:
-        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="Hisobot", web_app=WebAppInfo(url=settings.webapp_url)))
+        await bot.call("setChatMenuButton", menu_button={"type": "web_app", "text": "Hisobot",
+                                                         "web_app": {"url": settings.webapp_url}})
+
+
+# ---------- routing ----------
+
+COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd_today, "week": cmd_week,
+            "month": cmd_month, "balance": cmd_balance, "aicheck": cmd_aicheck, "undo": cmd_undo}
+BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
+                                         ("btn_balance", cmd_balance), ("btn_help", cmd_help))
+           for lang in ("uz", "ru")}
+CALLBACKS = [("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
+             ("cat:", cb_category_menu), ("setacc:", cb_set_account), ("acc:", cb_account_menu)]
+
+
+async def handle_update(bot: Bot, update: dict):
+    try:
+        if "callback_query" in update:
+            c = CallbackQuery(bot, update["callback_query"])
+            for prefix, fn in CALLBACKS:
+                if (c.data or "").startswith(prefix):
+                    await fn(c)
+                    return
+            await c.answer()
+            return
+        raw = update.get("message")
+        if not raw or raw.get("chat", {}).get("type") != "private" or "from" not in raw:
+            return
+        m = Message(bot, raw)
+        if m.text:
+            if m.text.startswith("/"):
+                cmd = m.text[1:].split()[0].split("@")[0].lower()
+                if cmd in COMMANDS:
+                    await COMMANDS[cmd](m)
+                return
+            if m.text in BUTTONS:
+                await BUTTONS[m.text](m)
+                return
+            await on_text(m)
+        elif m.voice or m.audio or m.video_note:
+            await on_voice(m)
+        elif m.photo or (m.document and (m.document.mime_type or "").startswith("image/")):
+            await on_photo(m)
+    except Exception:
+        log.exception("update failed")
