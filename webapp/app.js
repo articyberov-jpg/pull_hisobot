@@ -1,4 +1,4 @@
-/* Pull Hisobot Mini App — vanilla JS, no build step. */
+/* Pulim Hisobot Mini App — vanilla JS, no build step. */
 const tg = window.Telegram?.WebApp;
 // initData normally comes from telegram-web-app.js. As a fallback (script blocked or slow, some Desktop builds)
 // read it from the launch URL hash ourselves and keep it for reloads within the session.
@@ -65,7 +65,7 @@ const I18N = {
     per_day: "{n} / kun", shared_limit: "ovoz bilan birga", plan_month: "1 oy", plan_year: "1 yil",
     per_month_eq: "oyiga {n}", buy: "Sotib olish", extend: "Uzaytirish", free_pro: "Bepul Pro",
     invite_friend: "Do'stni taklif qiling", ref_rule: "U {n} ta yozuv qilsa — sizga +{d} kun Pro", ref_got: "bonus olindi",
-    pro_note: "💜 Pro bilan siz Pull Hisobot rivojini qo'llab-quvvatlaysiz. Bepul qismi hamma uchun ochiq qoladi.",
+    pro_note: "💜 Pro bilan siz Pulim Hisobot rivojini qo'llab-quvvatlaysiz. Bepul qismi hamma uchun ochiq qoladi.",
     pro_on: "Pro yoqildi 🎉", limit_media: "Bugungi ovoz/chek limiti tugadi", ai_limit_short: "AI limiti tugadi",
     payment: "To'lov", pay_now: "To'lash", cl_1: "«To'lash» tugmasini bosing va Click, Payme yoki karta orqali to'lang.",
     pro_forever: "Asoschi — Pro muddatsiz", pay_soon: "To'lov tez orada ulanadi", pay_opened: "To'lov sahifasi ochildi. To'lovdan so'ng bot xabar beradi",
@@ -120,7 +120,7 @@ const I18N = {
     per_day: "{n} / день", shared_limit: "вместе с голосом", plan_month: "1 месяц", plan_year: "1 год",
     per_month_eq: "{n} в месяц", buy: "Купить", extend: "Продлить", free_pro: "Pro бесплатно",
     invite_friend: "Пригласите друга", ref_rule: "Когда он сделает {n} записи — вам +{d} дней Pro", ref_got: "бонусов получено",
-    pro_note: "💜 С Pro вы поддерживаете развитие Pull Hisobot. Бесплатная часть остаётся открытой для всех.",
+    pro_note: "💜 С Pro вы поддерживаете развитие Pulim Hisobot. Бесплатная часть остаётся открытой для всех.",
     pro_on: "Pro включён 🎉", limit_media: "Лимит голоса/чеков на сегодня закончился", ai_limit_short: "AI-лимит закончился",
     payment: "Оплата", pay_now: "Оплатить", cl_1: "Нажмите «Оплатить» и оплатите через Click, Payme или картой.",
     pro_forever: "Основатель — Pro навсегда", pay_soon: "Оплата скоро будет подключена", pay_opened: "Открыта страница оплаты. После оплаты бот пришлёт подтверждение",
@@ -382,7 +382,7 @@ function openPeriodFilter() {
 
 function exportCsv() {
   const url = `${location.origin}/api/export.xlsx?init=${encodeURIComponent(INIT)}&t=${encodeURIComponent(LINK_TOKEN)}&pin=${encodeURIComponent(sessionStorage.getItem("ph_pin") || "")}`;
-  if (tg?.downloadFile) tg.downloadFile({ url, file_name: "pull_hisobot.xlsx" });
+  if (tg?.downloadFile) tg.downloadFile({ url, file_name: "pulim_hisobot.xlsx" });
   else if (tg?.openLink) tg.openLink(url); else window.open(url);
 }
 
@@ -540,7 +540,7 @@ async function renderProfile() {
       <div class="stat"><b id="st-streak">—</b><span>${L("streak")}</span></div>
     </div>
     <div class="pro-banner${u.pro ? " on" : ""}" data-go="pro"><div class="pro-crown">👑</div>
-      <div class="grow"><b>Pull Hisobot Pro</b><span>${u.owner ? L("pro_forever") : u.pro ? L("pro_until", { d: fmtDate(u.pro_until) }) : L("pro_pitch")}</span></div>
+      <div class="grow"><b>Pulim Hisobot Pro</b><span>${u.owner ? L("pro_forever") : u.pro ? L("pro_until", { d: fmtDate(u.pro_until) }) : L("pro_pitch")}</span></div>
       <div class="pro-cta">${u.pro ? "✓" : L("pro_try")}</div></div>
     <div class="section-title">${L("categories")}</div>
     <div class="card">
@@ -574,7 +574,7 @@ async function renderProfile() {
       <div class="row link" data-go="share"><div class="ico" style="background:#0EA5E922">🎁</div><div class="grow">${L("share")}<div class="sub" id="st-invited"></div></div>${chev}</div>
     </div>
     <div class="card"><div class="row link" data-go="delete"><div class="ico" style="background:#E5484D22">🗑</div><div class="grow neg">${L("delete_data")}</div>${chev}</div></div>
-    <div class="foot">Pull Hisobot · ${L("version")} 1.2.0</div>`;
+    <div class="foot">Pulim Hisobot · ${L("version")} 1.2.0</div>`;
   api("/api/stats").then((st) => {
     if (!$("#st-since")) return;
     $("#st-since").textContent = st.since ? st.since.split("-").reverse().join(".") : "—";
@@ -643,7 +643,7 @@ async function openPro() {
         ${!P.card && !P.stars && !P.online ? `<div class="muted" style="grid-column:span 2;text-align:center">${L("pay_soon")}</div>` : ""}
       </div></div>`;
   $("#sheet-body").innerHTML = `
-    <div class="pro-hero"><div class="pro-crown big">👑</div><h2>Pull Hisobot Pro</h2>
+    <div class="pro-hero"><div class="pro-crown big">👑</div><h2>Pulim Hisobot Pro</h2>
       <div class="muted">${P.owner ? L("pro_forever") : P.pro ? L("pro_until", { d: fmtDate(P.pro_until) }) : L("pro_free_now")}</div></div>
     <div class="section-title">${L("today_usage")}</div>
     <div class="card">
@@ -1007,7 +1007,7 @@ async function boot() {
       : "Botdagi «Hisobot» tugmasi orqali oching / Откройте через кнопку «Hisobot» в боте";
     const diag = `${esc(e.message)} · sdk:${window.Telegram?.WebApp ? "ok" : "no"} · init:${INIT ? INIT.length : 0} · ${esc(tg?.platform || "?")} ${esc(tg?.version || "")}`;
     $("#view").innerHTML = `<div class="empty">⚠️ ${hint}<br><small style="opacity:.6">${diag}</small>
-      <div style="margin-top:18px"><button class="btn" id="reopen" style="display:none">📊 Pull Hisobot</button></div></div>`;
+      <div style="margin-top:18px"><button class="btn" id="reopen" style="display:none">📊 Pulim Hisobot</button></div></div>`;
     fetch("/api/bot").then((r) => r.json()).then(({ username }) => {
       if (!username) return;
       const b = $("#reopen"); b.style.display = "block";

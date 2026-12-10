@@ -1,4 +1,4 @@
-"""Pull Hisobot: Telegram bot + Mini App server in one process."""
+"""Pulim Hisobot: Telegram bot + Mini App server in one process."""
 import asyncio
 import hashlib
 import logging
@@ -68,7 +68,7 @@ async def lifespan(app: FastAPI):
         await STATE["bot"].close()
 
 
-app = FastAPI(title="Pull Hisobot", lifespan=lifespan, docs_url=None, redoc_url=None)
+app = FastAPI(title="Pulim Hisobot", lifespan=lifespan, docs_url=None, redoc_url=None)
 app.include_router(api_router)
 app.mount("/static", StaticFiles(directory=WEBAPP), name="static")
 

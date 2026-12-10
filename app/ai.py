@@ -124,7 +124,7 @@ def _prompt(today: date, custom: list[tuple[str, str]], mode: str, lang: str = "
                  "If it is a payment/transfer screenshot rather than an itemized receipt, return one entry with the "
                  "paid amount. Use the receipt date if it is printed.",
     }[mode]
-    return f"""You are the parser of "Pull Hisobot", a personal finance bot for Uzbekistan. Currency is Uzbek so'm (UZS).
+    return f"""You are the parser of "Pulim Hisobot", a personal finance bot for Uzbekistan. Currency is Uzbek so'm (UZS).
 {what}
 Now is {today.isoformat()} ({today.strftime('%A')}), local time {now.strftime('%H:%M')}.
 
@@ -327,7 +327,7 @@ async def monthly_tip(summary: str, lang: str) -> str | None:
         return None
     language = "Uzbek (Latin script)" if lang == "uz" else "Russian"
     prompt = (
-        f"You are a friendly personal finance coach in the Pull Hisobot app. Write one short, concrete tip "
+        f"You are a friendly personal finance coach in the Pulim Hisobot app. Write one short, concrete tip "
         f"(2-3 sentences, no greetings, no markdown) in {language} based on this month's data. "
         f"Mention real numbers in so'm with spaces as thousand separators.\n\n{summary}"
     )

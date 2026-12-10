@@ -45,7 +45,7 @@ T = {
     "welcome": {
         "uz": (
             "Assalomu alaykum, {name}! 👋\n\n"
-            "Men <b>Pull Hisobot</b> — shaxsiy moliya yordamchingizman.\n\n"
+            "Men <b>Pulim Hisobot</b> — shaxsiy moliya yordamchingizman.\n\n"
             "Xarajat yoki daromadni bitta xabar bilan yozing:\n"
             "✍️ <i>tushlik 45k</i>, <i>taksi 18 000</i>, <i>oylik 6 mln</i>\n"
             "🎙 ovozli xabar yuboring\n"
@@ -54,7 +54,7 @@ T = {
         ),
         "ru": (
             "Здравствуйте, {name}! 👋\n\n"
-            "Я <b>Pull Hisobot</b> — ваш помощник по личным финансам.\n\n"
+            "Я <b>Pulim Hisobot</b> — ваш помощник по личным финансам.\n\n"
             "Запишите расход или доход одним сообщением:\n"
             "✍️ <i>обед 45к</i>, <i>такси 18 000</i>, <i>зарплата 6 млн</i>\n"
             "🎙 отправьте голосовое\n"
@@ -71,7 +71,7 @@ T = {
     "btn_help": {"uz": "❓ Yordam", "ru": "❓ Помощь"},
     "help": {
         "uz": (
-            "📘 <b>Pull Hisobot — qo'llanma</b>\n\n"
+            "📘 <b>Pulim Hisobot — qo'llanma</b>\n\n"
             "<b>1. Xarajat yozish</b>\n"
             "Botga oddiy xabar yozing, AI summani va kategoriyani o'zi aniqlaydi:\n"
             "• <i>tushlik 45 000</i>\n"
@@ -107,10 +107,11 @@ T = {
             "/today — bugun · /week — hafta · /month — oy\n"
             "/balance — balans · /undo — oxirgi yozuvni bekor qilish\n"
             "/lang — til · /resetpin — PIN-kodni o'chirish\n\n"
-            "💡 Xato yozildimi? Yozuv ostidagi 🗑 tugmasini bosing yoki /undo yuboring."
+            "💡 Xato yozildimi? Yozuv ostidagi 🗑 tugmasini bosing yoki /undo yuboring.\n\n"
+            "🆘 Savol yoki muammo bo'lsa — pastdagi «Qo'llab-quvvatlash» tugmasini bosing."
         ),
         "ru": (
-            "📘 <b>Pull Hisobot — инструкция</b>\n\n"
+            "📘 <b>Pulim Hisobot — инструкция</b>\n\n"
             "<b>1. Запись расхода</b>\n"
             "Просто напишите боту, AI сам найдёт сумму и категорию:\n"
             "• <i>обед 45 000</i>\n"
@@ -146,7 +147,8 @@ T = {
             "/today — сегодня · /week — неделя · /month — месяц\n"
             "/balance — баланс · /undo — отменить последнюю запись\n"
             "/lang — язык · /resetpin — сбросить PIN-код\n\n"
-            "💡 Записалось не то? Нажмите 🗑 под записью или отправьте /undo."
+            "💡 Записалось не то? Нажмите 🗑 под записью или отправьте /undo.\n\n"
+            "🆘 Есть вопрос или проблема? Нажмите кнопку «Поддержка» ниже."
         ),
     },
     "thinking": {"uz": "⏳ Hisoblayapman...", "ru": "⏳ Считаю..."},
@@ -201,6 +203,14 @@ T = {
 
 
 T.update({
+    "support_btn": {"uz": "🆘 Qo'llab-quvvatlash", "ru": "🆘 Поддержка"},
+    "support_ask": {
+        "uz": "🆘 Muammo yoki savolingizni bitta xabarda yozing (skrinshot ham yuborishingiz mumkin). Biz tez orada javob beramiz.",
+        "ru": "🆘 Опишите проблему или вопрос одним сообщением (можно приложить скриншот). Мы скоро ответим.",
+    },
+    "support_sent": {"uz": "✅ Xabaringiz yuborildi. Javob shu chatga keladi.", "ru": "✅ Сообщение отправлено. Ответ придёт в этот чат."},
+    "support_off": {"uz": "Qo'llab-quvvatlash hozircha ulanmagan.", "ru": "Поддержка пока не подключена."},
+    "support_reply": {"uz": "💬 <b>Qo'llab-quvvatlash javobi:</b>\n\n{text}", "ru": "💬 <b>Ответ поддержки:</b>\n\n{text}"},
     "pro_btn": {"uz": "👑 Pro", "ru": "👑 Pro"},
     "limit_media": {
         "uz": "🔒 Bugungi ovozli xabar va chek limiti tugadi ({used}/{limit}).\n\n👑 <b>Pro</b> bilan — cheklovsiz. Yoki ertaga davom eting, summani matn bilan ham yozishingiz mumkin.",
@@ -211,14 +221,14 @@ T.update({
         "ru": "\n\n<i>AI-лимит на сегодня закончился ({limit}/{limit}) — записал в простом режиме. 👑 С Pro AI без ограничений.</i>",
     },
     "pro_info": {
-        "uz": ("👑 <b>Pull Hisobot Pro</b>\n\n"
+        "uz": ("👑 <b>Pulim Hisobot Pro</b>\n\n"
                "• 🎙 Ovozli xabarlar va 🧾 cheklar — cheklovsiz\n"
                "• 🤖 AI tahlil — cheklovsiz\n"
                "• 📊 Excel'ga yuklab olish\n\n"
                "Bepul: kuniga {ai} ta AI yozuv va {media} ta ovoz/chek.\n\n"
                "💳 {month} so'm / oy yoki {year} so'm / yil\n\n"
                "🎁 Do'stingizni taklif qiling: u 3 ta yozuv qilsa — sizga +7 kun Pro."),
-        "ru": ("👑 <b>Pull Hisobot Pro</b>\n\n"
+        "ru": ("👑 <b>Pulim Hisobot Pro</b>\n\n"
                "• 🎙 Голосовые и 🧾 чеки — без ограничений\n"
                "• 🤖 AI-разбор — без ограничений\n"
                "• 📊 Выгрузка в Excel\n\n"

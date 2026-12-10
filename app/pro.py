@@ -1,4 +1,4 @@
-"""Pull Hisobot Pro: plans, daily limits for free users, payments (card transfer reviewed in the admin group)."""
+"""Pulim Hisobot Pro: plans, daily limits for free users, payments (card transfer reviewed in the admin group)."""
 import html
 import logging
 from datetime import datetime, timedelta

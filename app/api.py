@@ -527,9 +527,9 @@ async def export_xlsx(user=Depends(current_user)):
                      e.amount if e.kind == "income" else -e.amount, category_name(cats.get(e.category_id), user.lang),
                      svc.account_label(accs.get(e.account_id), user.lang), e.description,
                      e.orig_currency or "", e.orig_amount if e.orig_amount is not None else "", e.fx_rate or ""])
-    body = xlsx.build(data, "Pull Hisobot", [12, 8, 10, 14, 22, 16, 30, 8, 14, 10])
+    body = xlsx.build(data, "Pulim Hisobot", [12, 8, 10, 14, 22, 16, 30, 8, 14, 10])
     return Response(body, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": "attachment; filename=pull_hisobot.xlsx"})
+                    headers={"Content-Disposition": "attachment; filename=pulim_hisobot.xlsx"})
 
 
 @router.get("/export.csv")
@@ -591,7 +591,7 @@ async def pro_stars(body: PlanIn, user=Depends(current_user)):
     bot = _bot()
     pay = await pro.new_payment(user.id, body.plan, "stars")
     ru = user.lang == "ru"
-    title = "Pull Hisobot Pro — " + ({"month": "1 месяц", "year": "1 год"} if ru else {"month": "1 oy", "year": "1 yil"})[body.plan]
+    title = "Pulim Hisobot Pro — " + ({"month": "1 месяц", "year": "1 год"} if ru else {"month": "1 oy", "year": "1 yil"})[body.plan]
     desc = ("Голосовые, чеки и AI без ограничений, выгрузка в Excel" if ru
             else "Ovozli xabarlar, cheklar va AI cheklovsiz, Excel'ga yuklab olish")
     link = await bot.call("createInvoiceLink", title=title, description=desc, payload=f"pro:{pay.id}",
@@ -620,7 +620,7 @@ async def pro_online(body: PlanIn, user=Depends(current_user)):
     if not multicard.enabled():
         raise HTTPException(400, "online payments are off")
     pay = await pro.new_payment(user.id, body.plan, "multicard")
-    title = "Pull Hisobot Pro — " + ({"month": "1 месяц", "year": "1 год"} if user.lang == "ru" else {"month": "1 oy", "year": "1 yil"})[body.plan]
+    title = "Pulim Hisobot Pro — " + ({"month": "1 месяц", "year": "1 год"} if user.lang == "ru" else {"month": "1 oy", "year": "1 yil"})[body.plan]
     try:
         inv = await multicard.create_invoice(f"ph{pay.id}", pay.amount, title, user.lang,
                                              f"{settings.webapp_url}/api/pay/multicard",

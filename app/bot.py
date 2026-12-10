@@ -160,7 +160,79 @@ async def cb_lang(c: CallbackQuery):
 
 async def cmd_help(m: Message):
     user = await _user(m)
-    await m.answer(t("help", user.lang), reply_markup=main_keyboard(user.lang, user.id))
+    await m.answer(t("help", user.lang), reply_markup=inline([[(t("support_btn", user.lang), "sup:start")]]))
+
+
+# ---------- support ----------
+
+SUPPORT_WAIT: dict[int, float] = {}  # user id -> time they pressed "Support"; their next message goes to the admins
+SUPPORT_TTL = 15 * 60
+
+
+async def start_support(bot: Bot, user) -> None:
+    if not admin.CHAT:
+        await bot.send_message(user.id, t("support_off", user.lang))
+        return
+    import time
+    SUPPORT_WAIT[user.id] = time.time()
+    await bot.send_message(user.id, t("support_ask", user.lang),
+                           reply_markup={"force_reply": True, "input_field_placeholder": "✍️"})
+
+
+async def cmd_support(m: Message):
+    await start_support(m._bot, await _user(m))
+
+
+async def cb_support(c: CallbackQuery):
+    await c.answer()
+    await start_support(c._bot, await _user(c))
+
+
+def _waiting_support(uid: int) -> bool:
+    import time
+    started = SUPPORT_WAIT.get(uid)
+    return bool(started and time.time() - started < SUPPORT_TTL)
+
+
+async def on_support_message(m: Message, user) -> None:
+    SUPPORT_WAIT.pop(user.id, None)
+    who = admin._who(user.first_name, user.username, user.id)
+    plan = "👑 Pro" if pro.is_pro(user) else "Free"
+    text = m.text or m.caption or ""
+    head = (f"🆘 <b>Обращение в поддержку</b>\n\n👤 {who}\n🆔 <code>{user.id}</code> · {plan} · {user.lang}\n\n"
+            f"{html.escape(text) if text else '<i>(без текста)</i>'}\n\n↩️ Ответьте на это сообщение — ответ уйдёт пользователю.")
+    try:
+        if not (m.text and not (m.photo or m.document or m.voice)):
+            await m._bot.call("copyMessage", chat_id=admin.CHAT, from_chat_id=m.chat_id, message_id=m.message_id)
+        await admin.send(m._bot, head)
+    except Exception as e:
+        log.warning("support to admin failed: %s", e)
+    await m.answer(t("support_sent", user.lang))
+
+
+async def on_admin_reply(bot: Bot, raw: dict) -> bool:
+    """A reply in the admin group to a support ticket goes back to the user."""
+    import re
+    rep = raw.get("reply_to_message") or {}
+    if not (rep.get("from") or {}).get("is_bot"):
+        return False
+    m = re.search(r"🆔 (\d+)", rep.get("text") or "")
+    if not m or "Обращение в поддержку" not in (rep.get("text") or ""):
+        return False
+    uid = int(m.group(1))
+    user = await svc.get_user(uid)
+    lang = user.lang if user else "ru"
+    text = raw.get("text") or raw.get("caption") or ""
+    try:
+        if raw.get("text"):
+            await bot.send_message(uid, t("support_reply", lang, text=html.escape(text)))
+        else:  # photo / file / voice answer
+            await bot.send_message(uid, t("support_reply", lang, text=html.escape(text) if text else "📎"))
+            await bot.call("copyMessage", chat_id=uid, from_chat_id=raw["chat"]["id"], message_id=raw["message_id"])
+        await bot.send_message(raw["chat"]["id"], "✅ Ответ отправлен пользователю.")
+    except Exception as e:
+        await bot.send_message(raw["chat"]["id"], f"⚠️ Не удалось отправить: {html.escape(str(e))}")
+    return True
 
 
 async def cmd_today(m: Message):
@@ -430,7 +502,7 @@ async def setup_bot(bot: Bot):
         BOT_USERNAME_ANY = me.get("username")
     cmds = [("start", "Boshlash / Начать"), ("today", "Bugun / Сегодня"), ("week", "Hafta / Неделя"),
             ("month", "Oy / Месяц"), ("balance", "Balans / Баланс"), ("undo", "Bekor qilish / Отменить"),
-            ("lang", "Til / Язык"), ("pro", "Pro"), ("aicheck", "AI tekshiruvi / Проверка AI"), ("help", "Yordam / Помощь")]
+            ("lang", "Til / Язык"), ("pro", "Pro"), ("support", "Yordam xizmati / Поддержка"), ("aicheck", "AI tekshiruvi / Проверка AI"), ("help", "Yordam / Помощь")]
     await bot.call("setMyCommands", commands=[{"command": c, "description": d} for c, d in cmds])
     if settings.webapp_url:
         await bot.call("setChatMenuButton", menu_button={"type": "web_app", "text": "Hisobot",
@@ -454,6 +526,9 @@ async def on_group_message(bot: Bot, raw: dict):
             log.info("leaveChat %s failed: %s", chat_id, e)
         return
     text = (raw.get("text") or "").strip()
+    if chat_id == admin.CHAT and raw.get("reply_to_message") and not text.startswith("/"):
+        if await on_admin_reply(bot, raw):
+            return
     cmd = text[1:].split()[0].split("@")[0].lower() if text.startswith("/") else ""
     me = BOT_USERNAME_ANY or ""
     added = any((u.get("username") or "").lower() == me.lower() for u in raw.get("new_chat_members") or []) if me else False
@@ -581,11 +656,11 @@ async def on_successful_payment(m: Message):
 
 COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd_today, "week": cmd_week,
             "month": cmd_month, "balance": cmd_balance, "aicheck": cmd_aicheck, "undo": cmd_undo,
-            "resetpin": cmd_resetpin, "pro": cmd_pro}
+            "resetpin": cmd_resetpin, "pro": cmd_pro, "support": cmd_support}
 BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}
-CALLBACKS = [("bc:", admin.cb_broadcast), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
+CALLBACKS = [("sup:", cb_support), ("bc:", admin.cb_broadcast), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
              ("cat:", cb_category_menu), ("setacc:", cb_set_account), ("acc:", cb_account_menu)]
 
 
@@ -612,6 +687,9 @@ async def handle_update(bot: Bot, update: dict):
         if not raw or raw.get("chat", {}).get("type") != "private" or "from" not in raw:
             return
         m = Message(bot, raw)
+        if _waiting_support(m.from_user.id) and not (m.text or "").startswith("/") and m.text not in BUTTONS and (m.text or m.photo or m.document or m.voice):
+            await on_support_message(m, await _user(m))
+            return
         if m.text:
             if m.text.startswith("/"):
                 cmd = m.text[1:].split()[0].split("@")[0].lower()
