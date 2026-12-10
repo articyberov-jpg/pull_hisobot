@@ -179,14 +179,19 @@ async def cb_tutorial(c: CallbackQuery):
     user = await _user(c)
     lang = user.lang if user.lang in ("uz", "ru") else "uz"
     await c.answer()
-    video = TUTORIAL_IDS.get(lang) or (f"{settings.webapp_url}/static/tutorial_{lang}.mp4" if settings.webapp_url else None)
+    from pathlib import Path
+    f = Path(__file__).resolve().parent.parent / "webapp" / f"tutorial_{lang}.mp4"
+    # Telegram caches files fetched by URL: a version tag makes it fetch a new video after an update
+    ver = f"{f.stat().st_size}-{int(f.stat().st_mtime)}" if f.exists() else "0"
+    key = f"{lang}:{ver}"
+    video = TUTORIAL_IDS.get(key) or (f"{settings.webapp_url}/static/tutorial_{lang}.mp4?v={ver}" if settings.webapp_url else None)
     if not video:
         return
     try:
         res = await c._bot.call("sendVideo", chat_id=user.id, video=video, supports_streaming=True,
                                 caption=t("btn_tutorial", lang), width=720, height=1404)
         if isinstance(res, dict) and res.get("video"):
-            TUTORIAL_IDS[lang] = res["video"]["file_id"]
+            TUTORIAL_IDS[key] = res["video"]["file_id"]
     except Exception as e:
         log.info("tutorial video failed: %s", e)
 
