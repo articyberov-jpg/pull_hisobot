@@ -425,3 +425,17 @@ body.selecting #tabbar, body.selecting #fab { display: none; }
 .dp-foot { display: flex; gap: 6px; margin-top: 10px; }
 .dp-foot button { flex: 1; padding: 10px 6px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); font-weight: 700; }
 .dp-foot button[data-x] { flex: 0 0 44px; background: var(--line); color: var(--text); }
+
+/* history filters */
+#h-kind { margin-top: 12px; }
+.hf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.hf { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 10px 12px; border-radius: 14px; background: var(--card); font-weight: 600; font-size: 14px; color: var(--text); }
+.hf-ico { width: 28px; height: 28px; border-radius: 9px; background: var(--primary-soft); display: flex; align-items: center; justify-content: center; flex: none; font-size: 15px; }
+.hf-ico svg { width: 17px; height: 17px; stroke: var(--primary); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hf-t { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hf .caret { color: var(--hint); font-size: 12px; }
+.hf .x { color: var(--hint); padding: 0 2px; }
+.hf.on { background: var(--primary); color: #fff; }
+.hf.on .hf-ico { background: rgba(255, 255, 255, .2); }
+.hf.on .hf-ico svg { stroke: #fff; }
+.hf.on .x { color: #fff; }

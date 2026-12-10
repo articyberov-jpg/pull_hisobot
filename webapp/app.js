@@ -452,14 +452,14 @@ async function renderHistory() {
          <button class="icon-btn" id="h-deleted" aria-label="deleted"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}
       </div></div>
     <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="h-q" placeholder="${L("search")}" value="${esc(HF.q)}"></div>
-    <div class="chips" id="h-kind">
-      ${[["", "all"], ["expense", "expense"], ["income", "income"]].map(([k, l]) => `<button class="chip ${HF.kind === k ? "on" : ""}" data-k="${k}">${L(l)}</button>`).join("")}
+    <div class="seg" id="h-kind">
+      ${[["", "all"], ["expense", "expense"], ["income", "income"]].map(([k, l]) => `<button class="${HF.kind === k ? "on" : ""}" data-k="${k}">${L(l)}</button>`).join("")}
     </div>
-    <div class="chips filter-row">
-      <button class="chip filter ${cat ? "on" : ""}" id="h-cat">${cat ? `${cat.icon} ${esc(cat.name)}` : `🗂 ${L("f_category")}`}
-        ${cat ? `<span class="x" data-clear="cat">✕</span>` : `<span class="caret">▾</span>`}</button>
-      <button class="chip filter ${HF.period !== "all" ? "on" : ""}" id="h-period">📅 ${HF.period !== "all" ? esc(periodLabel()) : L("f_period")}
-        ${HF.period !== "all" ? `<span class="x" data-clear="period">✕</span>` : `<span class="caret">▾</span>`}</button>
+    <div class="hf-row">
+      <button class="hf ${cat ? "on" : ""}" id="h-cat"><span class="hf-ico">${cat ? cat.icon : `<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>`}</span>
+        <span class="hf-t">${cat ? esc(cat.name) : L("f_category")}</span>${cat ? `<span class="x" data-clear="cat">✕</span>` : `<span class="caret">▾</span>`}</button>
+      <button class="hf ${HF.period !== "all" ? "on" : ""}" id="h-period"><span class="hf-ico"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
+        <span class="hf-t">${HF.period !== "all" ? esc(periodLabel()) : L("f_period")}</span>${HF.period !== "all" ? `<span class="x" data-clear="period">✕</span>` : `<span class="caret">▾</span>`}</button>
     </div>
     <div class="muted" id="h-count" style="margin:4px 4px 0;font-size:14px"></div>
     <div id="h-list"></div>`;
