@@ -567,13 +567,14 @@ async def pro_status(user=Depends(current_user)):
         invited = await s.scalar(select(func.count()).select_from(User).where(User.referred_by == user.id)) or 0
         rewarded = await s.scalar(select(func.count()).select_from(User).where(
             User.referred_by == user.id, User.ref_rewarded.is_(True))) or 0
-    return {**pro.usage(user), "plans": pro.plans(), "card": bool(settings.pay_card), "stars": bool(settings.bot_token),
+    return {**pro.usage(user), "plans": pro.plans(), "card": bool(settings.pay_card), "stars": False,
             "invited": invited, "rewarded": rewarded, "ref_days": pro.REF_BONUS_DAYS, "ref_entries": pro.REF_ENTRIES}
 
 
 @router.post("/pro/stars")
 async def pro_stars(body: PlanIn, user=Depends(current_user)):
     from . import pro
+    raise HTTPException(400, "stars payments are off")
     bot = _bot()
     pay = await pro.new_payment(user.id, body.plan, "stars")
     ru = user.lang == "ru"

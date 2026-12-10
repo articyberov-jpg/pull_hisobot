@@ -67,7 +67,7 @@ const I18N = {
     invite_friend: "Do'stni taklif qiling", ref_rule: "U {n} ta yozuv qilsa — sizga +{d} kun Pro", ref_got: "bonus olindi",
     pro_note: "💜 Pro bilan siz Pull Hisobot rivojini qo'llab-quvvatlaysiz. Bepul qismi hamma uchun ochiq qoladi.",
     pro_on: "Pro yoqildi 🎉", limit_media: "Bugungi ovoz/chek limiti tugadi", ai_limit_short: "AI limiti tugadi",
-    pay_by_card: "Karta orqali to'lov", plan: "Tarif", amount: "Summa", card_number: "Karta raqami", copied: "Nusxalandi",
+    pay_soon: "To'lov tez orada ulanadi", pay_by_card: "Karta orqali to'lov", plan: "Tarif", amount: "Summa", card_number: "Karta raqami", copied: "Nusxalandi",
     cp_1: "Summani shu kartaga o'tkazing.", cp_2: "Bot chatida rekvizitlar bilan xabar keldi — unga chek skrinshotini javob qilib yuboring.",
     cp_3: "Tekshiruvdan so'ng Pro yoqiladi va bot xabar beradi.", go_chat: "Bot chatiga o'tish",
     bank: "Bank", choose_bank: "Bankni tanlang", search_bank: "Bank qidirish", other_bank: "Boshqa bank",
@@ -120,7 +120,7 @@ const I18N = {
     invite_friend: "Пригласите друга", ref_rule: "Когда он сделает {n} записи — вам +{d} дней Pro", ref_got: "бонусов получено",
     pro_note: "💜 С Pro вы поддерживаете развитие Pull Hisobot. Бесплатная часть остаётся открытой для всех.",
     pro_on: "Pro включён 🎉", limit_media: "Лимит голоса/чеков на сегодня закончился", ai_limit_short: "AI-лимит закончился",
-    pay_by_card: "Оплата картой", plan: "Тариф", amount: "Сумма", card_number: "Номер карты", copied: "Скопировано",
+    pay_soon: "Оплата скоро будет подключена", pay_by_card: "Оплата картой", plan: "Тариф", amount: "Сумма", card_number: "Номер карты", copied: "Скопировано",
     cp_1: "Переведите сумму на эту карту.", cp_2: "В чат с ботом пришло сообщение с реквизитами — ответьте на него скриншотом чека.",
     cp_3: "После проверки Pro включится, бот сообщит.", go_chat: "Перейти в чат с ботом",
     bank: "Банк", choose_bank: "Выберите банк", search_bank: "Поиск банка", other_bank: "Другой банк",
@@ -635,6 +635,7 @@ async function openPro() {
       <div class="plan-btns">
         ${P.card ? `<button class="btn" data-card="${p.id}">💳 ${price(p.uzs)}</button>` : ""}
         ${P.stars ? `<button class="btn ghost" data-stars="${p.id}">⭐ ${p.stars} Stars</button>` : ""}
+        ${!P.card && !P.stars ? `<div class="muted" style="grid-column:span 2;text-align:center">${L("pay_soon")}</div>` : ""}
       </div></div>`;
   $("#sheet-body").innerHTML = `
     <div class="pro-hero"><div class="pro-crown big">👑</div><h2>Pull Hisobot Pro</h2>

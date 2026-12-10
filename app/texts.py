@@ -216,14 +216,14 @@ T.update({
                "• 🤖 AI tahlil — cheklovsiz\n"
                "• 📊 Excel'ga yuklab olish\n\n"
                "Bepul: kuniga {ai} ta AI yozuv va {media} ta ovoz/chek.\n\n"
-               "💳 {month} so'm / oy yoki {year} so'm / yil\n⭐ yoki Telegram Stars bilan\n\n"
+               "💳 {month} so'm / oy yoki {year} so'm / yil\n\n"
                "🎁 Do'stingizni taklif qiling: u 3 ta yozuv qilsa — sizga +7 kun Pro."),
         "ru": ("👑 <b>Pull Hisobot Pro</b>\n\n"
                "• 🎙 Голосовые и 🧾 чеки — без ограничений\n"
                "• 🤖 AI-разбор — без ограничений\n"
                "• 📊 Выгрузка в Excel\n\n"
                "Бесплатно: {ai} AI-записей и {media} голосовых/чеков в день.\n\n"
-               "💳 {month} сум / месяц или {year} сум / год\n⭐ или через Telegram Stars\n\n"
+               "💳 {month} сум / месяц или {year} сум / год\n\n"
                "🎁 Пригласите друга: когда он сделает 3 записи — вам +7 дней Pro."),
     },
     "pro_active": {"uz": "👑 Pro faol — {until} gacha.", "ru": "👑 Pro активен до {until}."},
