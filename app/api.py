@@ -160,7 +160,7 @@ async def me(request: Request, user=Depends(current_user)):
         "subcategories": [sub_json(x, user.lang) for x in subs],
         "accounts": [{"id": a.id, "kind": a.kind, "name": svc.account_label(a, user.lang),
                       "start_balance": a.start_balance, "is_default": a.is_default,
-                      "currency": a.currency or "UZS", "bank": a.bank, "network": a.network} for a in accs],
+                      "currency": a.currency or "UZS", "bank": a.bank, "network": a.network, "color": a.color} for a in accs],
         "ai": bool(settings.gemini_api_key),
     }
 
@@ -576,6 +576,7 @@ class AccountIn(BaseModel):
     is_default: bool | None = None
     bank: str | None = Field(default=None, max_length=32, pattern="^[a-z0-9_]*$")
     network: str | None = Field(default=None, max_length=16, pattern="^[a-z]*$")
+    color: str | None = Field(default=None, pattern="^(#[0-9A-Fa-f]{6})?$")
 
 
 class NewAccountIn(BaseModel):
@@ -586,6 +587,7 @@ class NewAccountIn(BaseModel):
     is_default: bool = False
     bank: str | None = Field(default=None, max_length=32, pattern="^[a-z0-9_]*$")
     network: str | None = Field(default=None, max_length=16, pattern="^[a-z]*$")
+    color: str | None = Field(default=None, pattern="^(#[0-9A-Fa-f]{6})?$")
 
 
 @router.post("/accounts")
@@ -595,7 +597,8 @@ async def add_account(body: NewAccountIn, user=Depends(current_user)):
         raise HTTPException(400, "too many")
     async with Session() as s:
         a = Account(user_id=user.id, name=body.name.strip(), kind=body.kind, start_balance=body.start_balance,
-                    currency=body.currency, is_default=False, bank=body.bank or None, network=body.network or None)
+                    currency=body.currency, is_default=False, bank=body.bank or None, network=body.network or None,
+                    color=body.color or None)
         s.add(a)
         await s.commit()
         acc_id = a.id
@@ -641,6 +644,8 @@ async def edit_account(acc_id: int, body: AccountIn, user=Depends(current_user))
             a.bank = body.bank or None
         if body.network is not None:
             a.network = body.network or None
+        if body.color is not None:
+            a.color = body.color or None
         await s.commit()
     if body.is_default:
         await svc.set_main_account(user.id, acc_id)

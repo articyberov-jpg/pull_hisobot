@@ -39,7 +39,7 @@ const I18N = {
     reminders: "Eslatmalar", language: "Til", money: "Pul", budgets: "Budjetlar", accounts: "Hisoblar va balans",
     export: "Excel/CSV ga yuklash", delete_data: "Barcha ma'lumotlarni o'chirish",
     delete_confirm: "Barcha yozuvlar butunlay o'chiriladi. Davom etasizmi?", version: "Versiya",
-    acc_title: "Hisoblar", tab_cards: "Kartalar", tab_goals: "Maqsadlar", tab_debts: "Qarzlar",
+    acc_title: "Hisoblar", per_day_a: "kuniga ≈ {a}", days_left: "{n} kun qoldi", budget_hint: "Oylik limit qo'ying va yana qancha sarflash mumkinligini kuzating", edit_limit: "Limitni o'zgartirish", total_short: "Umumiy", remove_limit: "Limitni olib tashlash", card_color: "Karta rangi", tab_cards: "Kartalar", tab_goals: "Maqsadlar", tab_debts: "Qarzlar",
     new_goal: "Yangi jamg'arma maqsadi", goal_icon: "Belgi", goal_emoji_ph: "Istalgan emojini kiriting...", goal_name: "Maqsad nomi",
     goal_name_ph: "Masalan, yangi iPhone, Dubayga sayohat", goal_target: "Maqsad summasi", goal_currency: "Valyuta", goal_date: "Maqsad sanasi",
     goal_color: "Karta rangi", goal_create: "Maqsad yaratish", goal_edit: "Maqsadni tahrirlash", goals_empty: "Hali maqsad yo'q. Nimaga pul yig'yapsiz?",
@@ -108,7 +108,7 @@ const I18N = {
     reminders: "Напоминания", language: "Язык", money: "Деньги", budgets: "Бюджеты", accounts: "Счета и баланс",
     export: "Выгрузить в Excel/CSV", delete_data: "Удалить все данные",
     delete_confirm: "Все записи будут удалены навсегда. Продолжить?", version: "Версия",
-    acc_title: "Счета", tab_cards: "Карты", tab_goals: "Цели", tab_debts: "Долги",
+    acc_title: "Счета", per_day_a: "≈ {a} в день", days_left: "{n} дн. до конца месяца", budget_hint: "Задайте лимит на месяц и следите, сколько ещё можно тратить", edit_limit: "Изменить лимит", total_short: "Общий", remove_limit: "Убрать лимит", card_color: "Цвет карты", tab_cards: "Карты", tab_goals: "Цели", tab_debts: "Долги",
     new_goal: "Новая цель накопления", goal_icon: "Иконка", goal_emoji_ph: "Введите любой эмодзи...", goal_name: "Название цели",
     goal_name_ph: "Например, новый iPhone, поездка в Дубай", goal_target: "Целевая сумма", goal_currency: "Валюта", goal_date: "Дата цели",
     goal_color: "Цвет карточки", goal_create: "Создать цель", goal_edit: "Изменить цель", goals_empty: "Целей пока нет. На что копите?",
@@ -280,7 +280,7 @@ async function renderHome() {
   $("#see-all").onclick = () => go("history");
   v.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => {
     const a = b.dataset.act;
-    if (a === "goals" || a === "debts") { S.accTab = a; go("cards"); }
+    if (a === "goals" || a === "debts") go(a);
     else if (a === "budget") openBudgets();
     else go("cards");
   });
@@ -609,6 +609,7 @@ async function loadRates() {
 
 /* ---------------- Goals & debts ---------------- */
 const CURS = ["UZS", "USD", "EUR", "RUB"];
+const CARD_COLORS = ["#111827", "#334155", "#7C3AED", "#4F46E5", "#2563EB", "#0EA5E9", "#14B8A6", "#16A34A", "#D97706", "#F05A28", "#E11D48", "#DB2777", "#B8860B"];
 const GOAL_ICONS = ["🎯", "🏠", "🚗", "✈️", "💻", "📱", "👗", "🎓", "💍", "🏖", "🛋", "🎮", "⌚", "📷", "🏋️", "🐕"];
 const GOAL_COLORS = ["#7C3AED", "#4F46E5", "#0EA5E9", "#14B8A6", "#22A045", "#F05A28", "#E1306C", "#D97706", "#334155"];
 function money(a, cur) {
@@ -683,7 +684,7 @@ function openGoalSheet(goal) {
       const body = { name: $("#g-name", root).value.trim(), icon: st.icon, color: st.color, target: numVal($("#g-target", root)),
         currency: $("#g-cur", root).value, deadline: $("#g-date", root).value || null };
       try { await api(goal ? `/api/goals/${goal.id}` : "/api/goals", { method: goal ? "PUT" : "POST", json: body });
-        tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); closeSheet(); S.accTab = "goals"; S.tab === "cards" ? renderCards() : go("cards"); }
+        tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); closeSheet(); go("goals"); }
       catch (e) { btn.disabled = false; toast("Error"); }
     };
   });
@@ -700,7 +701,7 @@ function openGoalDetail(g) {
     $("#gd-add", root).onclick = () => openMoveSheet({ title: `${g.icon} ${L("goal_add_money")}`, cur: g.currency, accLabel: L("from_card"), url: `/api/goals/${g.id}/move`, after: "goals" });
     $("#gd-take", root).onclick = () => openMoveSheet({ title: `${g.icon} ${L("goal_take")}`, cur: g.currency, accLabel: L("to_card"), url: `/api/goals/${g.id}/move`, withdraw: true, max: g.saved, after: "goals" });
     $("#gd-edit", root).onclick = () => openGoalSheet(g);
-    $("#gd-del", root).onclick = async () => { if (!(await confirmDialog(L("goal_delete_confirm")))) return; await api(`/api/goals/${g.id}`, { method: "DELETE" }); closeSheet(); renderCards(); };
+    $("#gd-del", root).onclick = async () => { if (!(await confirmDialog(L("goal_delete_confirm")))) return; await api(`/api/goals/${g.id}`, { method: "DELETE" }); closeSheet(); go("goals"); };
   });
 }
 
@@ -718,7 +719,7 @@ function openMoveSheet(o) {
       const btn = $("#m-save", root); btn.disabled = true;
       try {
         const r = await api(o.url, { method: "POST", json: { amount, account_id: +$("#m-acc", root).value || null, withdraw: !!o.withdraw } });
-        tg?.HapticFeedback?.notificationOccurred?.("success"); toast(r?.closed ? "🎉 " + L("saved") : L("saved")); closeSheet(); S.accTab = o.after; renderCards();
+        tg?.HapticFeedback?.notificationOccurred?.("success"); toast(r?.closed ? "🎉 " + L("saved") : L("saved")); closeSheet(); go(o.after);
       } catch (e) { btn.disabled = false; toast("Error"); }
     };
   });
@@ -772,7 +773,7 @@ function openDebtSheet(_debt, dir = "owe") {
         const body = { direction: st.direction, person: $("#d-person", root).value.trim(), amount: numVal($("#d-amt", root)),
           interest: st.interest ? numVal($("#d-int", root)) : 0, currency: $("#d-cur", root).value, account_id: +$("#d-acc", root).value || null,
           due: $("#d-due", root).value || null, note: $("#d-note", root).value.trim() };
-        try { await api("/api/debts", { method: "POST", json: body }); tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); closeSheet(); S.accTab = "debts"; S.tab === "cards" ? renderCards() : go("cards"); }
+        try { await api("/api/debts", { method: "POST", json: body }); tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); closeSheet(); go("debts"); }
         catch (e) { btn.disabled = false; toast("Error"); }
       };
     };
@@ -797,8 +798,8 @@ function openDebtDetail(x) {
       ${x.closed ? `<button class="btn danger" id="dd-del">${L("delete")}</button>` : ""}`;
     $("#dd-pay", root) && ($("#dd-pay", root).onclick = () => openMoveSheet({ title: `${x.person}: ${x.direction === "owe" ? L("debt_pay") : L("debt_got")}`, cur: x.currency,
       accLabel: x.direction === "owe" ? L("from_card") : L("to_card"), url: `/api/debts/${x.id}/pay`, preset: x.currency === "UZS" ? x.left : 0, after: "debts" }));
-    $("#dd-close", root) && ($("#dd-close", root).onclick = async () => { await api(`/api/debts/${x.id}/close`, { method: "POST" }); toast(L("saved")); closeSheet(); renderCards(); });
-    $("#dd-del", root).onclick = async () => { if (!(await confirmDialog(L("debt_delete_confirm")))) return; await api(`/api/debts/${x.id}`, { method: "DELETE" }); closeSheet(); renderCards(); };
+    $("#dd-close", root) && ($("#dd-close", root).onclick = async () => { await api(`/api/debts/${x.id}/close`, { method: "POST" }); toast(L("saved")); closeSheet(); go("debts"); });
+    $("#dd-del", root).onclick = async () => { if (!(await confirmDialog(L("debt_delete_confirm")))) return; await api(`/api/debts/${x.id}`, { method: "DELETE" }); closeSheet(); go("debts"); };
   });
 }
 
@@ -1189,25 +1190,50 @@ function openSubcategories(cat, back) {
 
 async function openBudgets() {
   const now = new Date();
+  const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+  let sel = "total";
   const render = async (root) => {
     const r = await api(`/api/report?month=${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`);
     const byCat = Object.fromEntries(r.budgets.map((b) => [b.category_id ?? "total", b]));
     const cats = S.me.categories.filter((c) => c.kind === "expense");
+    const total = byCat.total, catBudgets = r.budgets.filter((b) => b.category_id);
+    const tone = (b) => b.spent > b.limit ? "var(--red)" : b.spent / b.limit > .8 ? "#F59E0B" : "var(--green)";
+    const hero = total ? (() => {
+      const pct = Math.min(100, total.spent * 100 / total.limit), left = total.limit - total.spent;
+      return `<div class="budget-hero" data-b="total">
+        <div class="bh-top"><span>🎯 ${L("limit_total")}</span><b>${Math.round(total.spent * 100 / total.limit)}%</b></div>
+        <div class="bh-sum">${hm(fmt(total.spent))} <small>/ ${hm(fmt(total.limit))} ${L("currency")}</small></div>
+        <div class="goal-bar"><i style="width:${pct}%;${left < 0 ? "background:#FFB4B4" : ""}"></i></div>
+        <div class="bh-meta">${left >= 0 ? `${L("left")} ${hm(fmt(left))} · ${L("per_day_a", { a: hm(short(Math.floor(left / daysLeft))) })} · ${L("days_left", { n: daysLeft })}` : `${L("over")} ${hm(fmt(-left))}`}</div></div>`;
+    })() : "";
     root.innerHTML = `<div class="sheet-title">${L("budgets")}</div>
-      ${r.budgets.length ? `<div class="card">${budgetRows(r.budgets)}</div>` : `<div class="empty">${L("no_budgets")}</div>`}
-      <div class="section-title">${L("set_limit")}</div>
-      <select class="field" id="b-cat"><option value="">🎯 ${L("limit_total")}</option>${cats.map((c) => `<option value="${c.id}">${c.icon} ${esc(c.name)}</option>`).join("")}</select>
-      <input class="field" id="b-limit" type="number" inputmode="numeric" placeholder="${L("limit")}, ${L("currency")}" min="0">
-      <button class="btn" id="b-save">${L("save")}</button>`;
-    const sel = $("#b-cat", root), lim = $("#b-limit", root);
-    const fill = () => { const b = byCat[sel.value || "total"]; lim.value = b ? b.limit : ""; };
-    sel.onchange = fill; fill();
-    $("#b-save", root).onclick = async () => {
-      await api("/api/budgets", { method: "PUT", json: { category_id: sel.value ? +sel.value : null, limit: +lim.value || 0 } });
-      toast(L("saved")); render(root); if (S.tab === "report") renderReport();
+      ${hero}
+      ${catBudgets.length ? `<div class="budget-list">${catBudgets.map((b) => { const c = catOf(b.category_id); const pct = Math.min(100, b.spent * 100 / b.limit); const left = b.limit - b.spent;
+        return `<div class="budget-item" data-b="${b.category_id}"><div class="ico" style="background:${c.color}22">${c.icon}</div>
+          <div class="grow"><div class="bi-top"><b>${esc(c.name)}</b><span>${hm(short(b.spent))} / ${hm(short(b.limit))}</span></div>
+          <div class="goal-bar thin"><i style="width:${pct}%;background:${tone(b)}"></i></div>
+          <div class="sub ${left < 0 ? "neg" : ""}">${left < 0 ? L("over") + " " + hm(fmt(-left)) : L("left") + " " + hm(fmt(left))}</div></div></div>`; }).join("")}</div>` : ""}
+      ${!r.budgets.length ? `<div class="empty-card" style="margin-bottom:6px"><div style="font-size:38px">📊</div><div class="muted">${L("budget_hint")}</div></div>` : ""}
+      <div class="section-title" id="b-form">${byCat[sel] ? L("edit_limit") : L("set_limit")}</div>
+      <div class="cat-grid" id="b-cats"><button class="cat ${sel === "total" ? "on" : ""}" data-c="total"><div class="ico" style="background:#6C47FF22">🎯</div>${L("total_short")}${byCat.total ? "<i class='dot'></i>" : ""}</button>
+        ${cats.map((c) => `<button class="cat ${String(c.id) === String(sel) ? "on" : ""}" data-c="${c.id}"><div class="ico" style="background:${c.color}22">${c.icon}</div>${esc(c.name)}${byCat[c.id] ? "<i class='dot'></i>" : ""}</button>`).join("")}</div>
+      <input class="field big-num" id="b-limit" inputmode="numeric" placeholder="0 ${L("currency")}" value="${byCat[sel] ? fmt(byCat[sel].limit) : ""}">
+      <div class="chips presets" id="b-pre">${[500000, 1000000, 2000000, 5000000].map((x) => `<button class="chip" data-v="${x}">${short(x)}</button>`).join("")}</div>
+      <button class="btn" id="b-save">${L("save")}</button>
+      ${byCat[sel] ? `<button class="btn ghost" id="b-del" style="margin-top:8px">${L("remove_limit")}</button>` : ""}`;
+    bindNum($("#b-limit", root));
+    const pick = (c) => { sel = c; haptic(); const keep = $("#sheet").scrollTop; render(root).then(() => { $("#sheet").scrollTop = keep; }); };
+    $("#b-cats", root).onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) pick(b.dataset.c); };
+    root.querySelectorAll("[data-b]").forEach((el) => el.onclick = () => { sel = el.dataset.b; render(root).then(() => $("#b-form", root)?.scrollIntoView({ behavior: "smooth", block: "start" })); });
+    $("#b-pre", root).onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; haptic(); $("#b-limit", root).value = fmt(+b.dataset.v); };
+    const save = async (limit) => {
+      await api("/api/budgets", { method: "PUT", json: { category_id: sel === "total" ? null : +sel, limit } });
+      tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); render(root); if (S.tab === "report") renderReport();
     };
+    $("#b-save", root).onclick = () => { const v = numVal($("#b-limit", root)); if (!v) { toast(L("enter_amount")); return; } save(Math.round(v)); };
+    if ($("#b-del", root)) $("#b-del", root).onclick = () => save(0);
   };
-  openSheet("", render);
+  openSheet(`<div class="empty"><div class="spinner"></div></div>`, render);
 }
 
 /* ---------------- Cards ---------------- */
@@ -1260,6 +1286,7 @@ function bankOf(a) {
   return BANKS.find((b) => (b.keys || [b.name.toLowerCase().split(" ")[0]]).some((k) => n.startsWith(k)));
 }
 function cardColor(a) {
+  if (a.color) return a.color;
   if (a.kind === "cash") return "#F59E0B";
   const b = bankOf(a);
   if (b) return b.color;
@@ -1273,7 +1300,7 @@ function cardIcon(a) {
   const c = cardColor(a);
   const sym = a.kind === "cash" ? "💵" : (a.currency && a.currency !== "UZS" ? "💲" : "");
   const net = NETWORKS.find((n) => n.id === a.network);
-  const dark = bankOf(a)?.dark && a.kind !== "cash";
+  const dark = bankOf(a)?.dark && a.kind !== "cash" && !a.color;
   return `<div class="ico cardchip${dark ? " dark" : ""}" style="background:linear-gradient(135deg, ${c}, ${c}BB)">${sym || `<span></span>`}${net ? `<em>${esc(net.name)}</em>` : ""}</div>`;
 }
 function nativeLabel(a, sum) {
@@ -1281,35 +1308,52 @@ function nativeLabel(a, sum) {
   return a.currency && a.currency !== "UZS" && n !== undefined ? `<div class="sub">≈ ${fmt(n)} ${a.currency}</div>` : "";
 }
 
-async function renderCards() {
-  const v = $("#view"); S.accTab = S.accTab || "cards";
-  v.innerHTML = `<div class="head-actions"><h1>${L("acc_title")}</h1>
-      <div class="icons"><button class="icon-btn" id="c-add" aria-label="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
-    <div class="seg" id="acc-tab">${["cards", "goals", "debts"].map((k) => `<button data-t="${k}" class="${S.accTab === k ? "on" : ""}">${L("tab_" + k)}</button>`).join("")}</div>
-    <div id="acc-body"><div class="empty"><div class="spinner"></div></div></div>`;
-  $("#acc-tab").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b && b.dataset.t !== S.accTab) { S.accTab = b.dataset.t; haptic(); renderCards(); } };
-  $("#c-add").onclick = () => S.accTab === "goals" ? openGoalSheet(null) : S.accTab === "debts" ? openDebtSheet(null) : openCardSheet(null);
-  if (S.accTab === "goals") return renderGoals($("#acc-body"));
-  if (S.accTab === "debts") return renderDebts($("#acc-body"));
-  await renderCardList($("#acc-body"));
+function viewHead(title, onAdd) {
+  return `<div class="head-actions"><h1>${title}</h1>
+      <div class="icons"><button class="icon-btn" id="c-add" aria-label="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>`;
 }
-async function renderCardList(v) {
+async function renderGoalsView() {
+  const v = $("#view"); v.innerHTML = viewHead(L("tab_goals")) + `<div id="acc-body"><div class="empty"><div class="spinner"></div></div></div>`;
+  $("#c-add").onclick = () => openGoalSheet(null);
+  await renderGoals($("#acc-body"));
+}
+async function renderDebtsView() {
+  const v = $("#view"); v.innerHTML = viewHead(L("tab_debts")) + `<div id="acc-body"><div class="empty"><div class="spinner"></div></div></div>`;
+  $("#c-add").onclick = () => openDebtSheet(null);
+  await renderDebts($("#acc-body"));
+}
+function plastic(a, bal, sum) {
+  const c = cardColor(a), bank = a.kind === "cash" ? null : bankOf(a);
+  const dark = bank?.dark && !a.color && a.kind !== "cash";
+  const net = NETWORKS.find((n) => n.id === a.network);
+  const top = a.kind === "cash" ? `💵 ${esc(L("cash_group"))}` : esc(bank ? bank.name.replace(/ \(.*\)$/, "") : L("card"));
+  const native = sum.balances_native?.[a.id];
+  return `<div class="plastic${dark ? " dark" : ""}${a.kind === "cash" ? " cash" : ""}" data-acc="${a.id}" style="--pc:${c}">
+    <div class="pl-top"><span class="pl-bank">${top}</span>${a.is_default ? `<span class="pl-main">${L("main")}</span>` : ""}</div>
+    <div class="pl-bal">${hm(fmt(bal))} <small>${L("currency")}</small></div>
+    ${a.currency && a.currency !== "UZS" && native !== undefined && !hidden() ? `<div class="pl-native">≈ ${fmt(native)} ${a.currency}</div>` : ""}
+    <div class="pl-bottom"><span class="pl-name">${(a.kind === "cash" ? L("cash_group") : bank ? bank.name : "").toLowerCase().startsWith((a.name || "").toLowerCase().split(" ")[0]) ? "" : esc(a.name)}</span>${net ? `<span class="pl-net">${esc(net.name)}</span>` : a.kind === "cash" ? "" : `<span class="pl-chip"></span>`}</div>
+  </div>`;
+}
+async function renderCards() {
+  const v = $("#view");
+  v.innerHTML = viewHead(L("acc_title")) + `<div id="acc-body"><div class="empty"><div class="spinner"></div></div></div>`;
+  $("#c-add").onclick = () => openCardSheet(null);
+  const box = $("#acc-body");
   const sum = await api("/api/summary");
-  const chev = `<svg class="chev" viewBox="0 0 24 24" style="width:18px"><path d="M9 6l6 6-6 6"/></svg>`;
-  v.innerHTML = `
+  const cash = sortAccounts(S.me.accounts.filter((a) => a.kind === "cash")), cards = sortAccounts(S.me.accounts.filter((a) => a.kind !== "cash"));
+  const total = (list) => list.reduce((t, a) => t + (sum.balances[a.id] ?? 0), 0);
+  box.innerHTML = `
     <div class="total-big"><div class="muted">${L("total_balance")}</div>
       <div class="big">${hm(fmt(sum.balance))} <small class="muted" style="font-size:18px">${L("currency")}</small></div>
       <div class="muted">${L("all_time")}: ${hidden() ? MASK : `<span class="pos">+${fmt(sum.all_income)}</span> · −${fmt(sum.all_expense)}`}</div></div>
-    ${[["cash_group", sortAccounts(S.me.accounts.filter((a) => a.kind === "cash"))], ["cards_group", sortAccounts(S.me.accounts.filter((a) => a.kind !== "cash"))]].filter(([, l]) => l.length).map(([title, list], gi, arr) => `
-    <div class="section-title">${L(title)} <span class="muted" style="font-weight:500;letter-spacing:0">${hm(fmt(list.reduce((t, a) => t + (sum.balances[a.id] ?? 0), 0)))}</span></div>
-    <div class="card">
-      ${list.map((a) => `<div class="row link" data-acc="${a.id}">${cardIcon(a)}
-        <div class="grow"><div class="title">${esc(a.name)}</div>${a.is_default ? `<div class="sub" style="color:var(--primary);font-weight:600">${L("main")}</div>` : (a.bank && bankById(a.bank) && !a.name.toLowerCase().startsWith(bankById(a.bank).name.toLowerCase().split(" ")[0]) ? `<div class="sub">${esc(bankById(a.bank).name)}</div>` : "")}</div>
-        <div style="text-align:right"><div class="amt">${hm(fmt(sum.balances[a.id] ?? 0))}</div>${hidden() ? "" : nativeLabel(a, sum)}</div>${chev}</div>`).join("")}
-      ${gi === arr.length - 1 ? `<div class="row link" id="c-new"><div class="ico" style="background:var(--line);color:var(--primary);font-size:22px">+</div><div class="grow" style="color:var(--primary);font-weight:600">${L("new_card")}</div></div>` : ""}
-    </div>`).join("")}`;
+    ${cash.length ? `<div class="section-title">${L("cash_group")} <span class="muted" style="font-weight:500;letter-spacing:0">${hm(fmt(total(cash)))}</span></div>
+      <div class="plastics">${cash.map((a) => plastic(a, sum.balances[a.id] ?? 0, sum)).join("")}</div>` : ""}
+    <div class="section-title">${L("cards_group")} <span class="muted" style="font-weight:500;letter-spacing:0">${hm(fmt(total(cards)))}</span></div>
+    <div class="plastics">${cards.map((a) => plastic(a, sum.balances[a.id] ?? 0, sum)).join("")}
+      <button class="plastic add" id="c-new"><span>＋</span>${L("new_card")}</button></div>`;
   $("#c-new").onclick = () => openCardSheet(null);
-  v.querySelectorAll("[data-acc]").forEach((el) => el.onclick = () => openCardSheet(S.me.accounts.find((a) => a.id == el.dataset.acc)));
+  box.querySelectorAll("[data-acc]").forEach((el) => el.onclick = () => openCardSheet(S.me.accounts.find((a) => a.id == el.dataset.acc)));
 }
 
 function cardAutoName(st) {
@@ -1317,14 +1361,14 @@ function cardAutoName(st) {
   return [b ? b.name.replace(/ \(.*\)$/, "") : "", n ? n.name : ""].filter(Boolean).join(" ");
 }
 function openCardSheet(acc, keep) {
-  const st = keep || (acc ? { name: acc.name, start_balance: acc.start_balance, currency: acc.currency || "UZS", is_default: acc.is_default, bank: acc.bank || bankOf(acc)?.id || "", network: acc.network || "" }
-    : { name: "", start_balance: 0, currency: "UZS", is_default: false, bank: "", network: "" });
+  const st = keep || (acc ? { name: acc.name, start_balance: acc.start_balance, currency: acc.currency || "UZS", is_default: acc.is_default, bank: acc.bank || bankOf(acc)?.id || "", network: acc.network || "", color: acc.color || "", kind: acc.kind }
+    : { name: "", start_balance: 0, currency: "UZS", is_default: false, bank: "", network: "", color: "", kind: "card" });
   const chev = `<svg class="chev" viewBox="0 0 24 24" style="width:18px"><path d="M9 6l6 6-6 6"/></svg>`;
   const draw = (root) => {
     const bank = bankById(st.bank);
-    const preview = { kind: "card", name: st.name || cardAutoName(st), bank: st.bank, network: st.network, currency: st.currency };
+    const preview = { kind: st.kind, name: st.name || cardAutoName(st), bank: st.bank, network: st.network, currency: st.currency, color: st.color };
     root.innerHTML = `<div class="sheet-title" style="text-align:center">${acc ? L("edit_card") : L("add_card")}</div>
-      <div class="card-preview${bank?.dark ? " dark" : ""}" style="background:linear-gradient(135deg, ${cardColor(preview)}, ${cardColor(preview)}BB)">
+      <div class="card-preview${bank?.dark && !st.color ? " dark" : ""}" style="background:linear-gradient(135deg, ${cardColor(preview)}, ${cardColor(preview)}BB)">
         <div class="cp-bank">${esc(bank ? bank.name : L("choose_bank"))}</div>
         <div class="cp-chip"></div>
         <div class="cp-name">${esc(preview.name || "••••")}</div>
@@ -1338,7 +1382,9 @@ function openCardSheet(acc, keep) {
           <select id="k-cur" class="inline-input" style="width:auto">${["UZS", "USD", "EUR", "RUB"].map((c) => `<option ${c === st.currency ? "selected" : ""}>${c}</option>`).join("")}</select></div>
         <div class="row"><div class="grow">${L("make_main")}</div><div class="switch ${st.is_default ? "on" : ""}" id="k-main"></div></div>
       </div>
-      <div class="section-title" style="margin-top:14px">${L("pay_system")}</div>
+      <div class="section-title" style="margin-top:14px">${L("card_color")}</div>
+      <div class="color-row" id="k-colors"><button data-c="" class="auto ${st.color ? "" : "on"}" style="background:linear-gradient(135deg, ${cardColor({ ...preview, color: "" })}, ${cardColor({ ...preview, color: "" })}AA)" title="auto">A</button>${CARD_COLORS.map((c) => `<button data-c="${c}" class="${st.color === c ? "on" : ""}" style="background:linear-gradient(135deg, ${c}, ${c}AA)"></button>`).join("")}</div>
+      <div class="section-title" style="margin-top:4px">${L("pay_system")}</div>
       <div class="chips">${NETWORKS.map((n) => `<button class="chip ${st.network === n.id ? "on" : ""}" data-n="${n.id}">${esc(n.name)}</button>`).join("")}</div>
       <button class="btn" id="k-save">${acc ? L("save") : L("add")}</button>
       ${acc && S.me.accounts.length > 1 ? `<div style="height:8px"></div><button class="btn danger" id="k-del">${L("delete_card")}</button>` : ""}`;
@@ -1347,6 +1393,7 @@ function openCardSheet(acc, keep) {
     $("#k-main", root).onclick = () => { sync(); st.is_default = !st.is_default; haptic(); draw(root); };
     $("#k-name", root).oninput = () => { const v = $("#k-name", root).value; $(".cp-name", root).textContent = v || cardAutoName(st) || "••••"; };
     $("#k-bank", root).onclick = () => { sync(); openBankPicker(st, () => openCardSheet(acc, st)); };
+    $("#k-colors", root).onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; sync(); st.color = b.dataset.c; haptic(); draw(root); };
     root.querySelectorAll("[data-n]").forEach((b) => b.onclick = () => {
       sync(); const auto = st.name === cardAutoName(st);
       st.network = st.network === b.dataset.n ? "" : b.dataset.n;
@@ -1356,7 +1403,7 @@ function openCardSheet(acc, keep) {
     $("#k-save", root).onclick = async () => {
       sync(); const name = (st.name.trim() || cardAutoName(st)).slice(0, 40);
       if (!name) { toast(L("choose_bank")); return; }
-      const json = { name, start_balance: st.start_balance, currency: st.currency, bank: st.bank || "", network: st.network || "" };
+      const json = { name, start_balance: st.start_balance, currency: st.currency, bank: st.bank || "", network: st.network || "", color: st.color || "" };
       try {
         if (acc) await api(`/api/accounts/${acc.id}`, { method: "PATCH", json: { ...json, is_default: st.is_default || undefined } });
         else await api("/api/accounts", { method: "POST", json: { ...json, kind: "card", is_default: st.is_default } });
@@ -1395,7 +1442,7 @@ function openBankPicker(st, back) {
 }
 
 /* ---------------- Navigation ---------------- */
-const VIEWS = { home: renderHome, history: renderHistory, report: renderReport, profile: renderProfile, cards: renderCards };
+const VIEWS = { home: renderHome, history: renderHistory, report: renderReport, profile: renderProfile, cards: renderCards, goals: renderGoalsView, debts: renderDebtsView };
 function go(tab) {
   S.tab = tab; S.historyDeleted = false; window.scrollTo(0, 0);
   document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
@@ -1434,7 +1481,7 @@ async function boot() {
   if (S.me.locked) { showLock(); return; }
   go(S.tab);
   if (OPEN === "pro") { OPEN = ""; openPro(); }
-  else if (OPEN === "goals" || OPEN === "debts") { S.accTab = OPEN; OPEN = ""; go("cards"); }
+  else if (OPEN === "goals" || OPEN === "debts") { const o = OPEN; OPEN = ""; go(o); }
 }
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { haptic(); go(b.dataset.tab); });
 $("#fab").onclick = () => { haptic("medium"); openEntrySheet(null, "expense"); };
