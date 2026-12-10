@@ -201,6 +201,57 @@ function confirmDialog(text) {
 }
 
 const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/* ---------- Own date picker: <input type="date"> does not open on Telegram Desktop ---------- */
+const DPH = () => (S.lang === "ru" ? "дд.мм.гггг" : "kk.oo.yyyy");
+function dateField(id, value, o = {}) {
+  return `<input type="hidden" id="${id}" value="${value || ""}" ${o.keep ? "data-keep" : ""}>
+    <button type="button" class="field date-btn" data-for="${id}" data-min="${o.min || ""}" data-max="${o.max || ""}" data-clear="${o.clear ? 1 : ""}">
+      <span>${value ? value.split("-").reverse().join(".") : `<i class="muted">${DPH()}</i>`}</span><b>📅</b></button>`;
+}
+function refreshDateBtns(root) {
+  root.querySelectorAll(".date-btn").forEach((b) => {
+    const v = root.querySelector("#" + b.dataset.for)?.value;
+    b.querySelector("span").innerHTML = v ? v.split("-").reverse().join(".") : `<i class="muted">${DPH()}</i>`;
+  });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".date-btn"); if (!b) return;
+  const inp = document.getElementById(b.dataset.for); if (!inp) return;
+  pickDate(inp.value, { min: b.dataset.min, max: b.dataset.max, clear: !!b.dataset.clear }, (v) => {
+    inp.value = v; inp.dispatchEvent(new Event("change", { bubbles: true }));
+    b.querySelector("span").innerHTML = v ? v.split("-").reverse().join(".") : `<i class="muted">${DPH()}</i>`;
+  });
+});
+function pickDate(value, o, onPick) {
+  const today = localISO(new Date());
+  let view = new Date(((value || (o.max && o.max < today ? o.max : today))) + "T00:00:00"); view.setDate(1);
+  const wd = S.lang === "ru" ? ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"] : ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"];
+  const mn = S.lang === "ru" ? ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"]
+    : ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentyabr", "Oktyabr", "Noyabr", "Dekabr"];
+  const ok = (iso) => (!o.min || iso >= o.min) && (!o.max || iso <= o.max);
+  const ov = document.createElement("div"); ov.id = "dp"; document.body.appendChild(ov);
+  const close = () => ov.remove();
+  const yest = localISO(new Date(Date.now() - 864e5));
+  const draw = () => {
+    const y = view.getFullYear(), m = view.getMonth();
+    const first = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+    let cells = ""; for (let i = 0; i < first; i++) cells += "<span></span>";
+    for (let d = 1; d <= days; d++) {
+      const iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      cells += `<button data-d="${iso}" class="${iso === value ? "on" : ""} ${iso === today ? "today" : ""}" ${ok(iso) ? "" : "disabled"}>${d}</button>`;
+    }
+    ov.innerHTML = `<div class="dp-box"><div class="dp-head"><button data-nav="-1">‹</button><b>${mn[m]} ${y}</b><button data-nav="1">›</button></div>
+      <div class="dp-grid dp-wd">${wd.map((w) => `<span>${w}</span>`).join("")}</div><div class="dp-grid">${cells}</div>
+      <div class="dp-foot">${ok(today) ? `<button data-d="${today}">${L("today")}</button>` : ""}${ok(yest) && (!o.min) ? `<button data-d="${yest}">${L("yesterday")}</button>` : ""}
+        ${o.clear ? `<button data-d="">${S.lang === "ru" ? "Очистить" : "Tozalash"}</button>` : ""}<button data-x>✕</button></div></div>`;
+  };
+  ov.onclick = (e) => {
+    if (e.target === ov || e.target.closest("[data-x]")) return close();
+    const n = e.target.closest("[data-nav]"); if (n) { view.setMonth(view.getMonth() + +n.dataset.nav); haptic(); return draw(); }
+    const d = e.target.closest("[data-d]"); if (d && !d.disabled) { haptic(); close(); onPick(d.dataset.d); }
+  };
+  draw();
+}
 function dayLabel(iso) {
   const today = new Date(); const y = new Date(); y.setDate(y.getDate() - 1);
   if (iso === localISO(today)) return L("today");
@@ -467,8 +518,8 @@ function openPeriodFilter() {
       <div class="card">${opts.map((p) => `<div class="row link" data-p="${p}"><div class="grow">${L("p_" + p)}</div>${HF.period === p ? `<b style="color:var(--primary)">✓</b>` : ""}</div>`).join("")}</div>
       <div id="p-custom" class="${HF.period === "custom" ? "" : "hidden"}">
         <div style="display:flex;gap:8px">
-          <label style="flex:1"><span class="muted" style="font-size:13px">${L("p_from")}</span><input type="date" class="field" id="p-from" max="${today}" value="${HF.from || ""}"></label>
-          <label style="flex:1"><span class="muted" style="font-size:13px">${L("p_to")}</span><input type="date" class="field" id="p-to" max="${today}" value="${HF.to || today}"></label>
+          <label style="flex:1"><span class="muted" style="font-size:13px">${L("p_from")}</span>${dateField("p-from", HF.from || "", { max: today })}</label>
+          <label style="flex:1"><span class="muted" style="font-size:13px">${L("p_to")}</span>${dateField("p-to", HF.to || today, { max: today })}</label>
         </div>
         <button class="btn" id="p-apply">${L("apply")}</button>
       </div>`;
@@ -535,8 +586,7 @@ function openEntrySheet(entry, kind = "expense") {
     const descEl = root.querySelector("#e-desc"); if (descEl) st.description = descEl.value;  // keep text typed with any keyboard/IME
     root.innerHTML = `
       <div class="seg" id="e-kind"><button data-k="expense" class="${st.kind === "expense" ? "on" : ""}">${L("expense")}</button><button data-k="income" class="${st.kind === "income" ? "on" : ""}">${L("income")}</button></div>
-      <div style="text-align:center"><label class="chip" style="position:relative">📅 <span>${dayLabel(st.date)}</span>
-        <input type="date" id="e-date" value="${st.date}" max="${localISO(new Date())}" style="position:absolute;inset:0;opacity:0"></label></div>
+      <div style="text-align:center"><button type="button" class="chip" id="e-date">📅 <span>${dayLabel(st.date)}</span></button></div>
       <input class="field" id="e-desc" placeholder="${L("description")}" value="${esc(st.description)}" maxlength="200">
       <div class="e-label">${L("account")}</div>
       <div class="acc-strip" id="e-acc">${sortAccounts(S.me.accounts).map((a) => accChip(a, a.id === st.account_id)).join("")}</div>
@@ -554,7 +604,7 @@ function openEntrySheet(entry, kind = "expense") {
     if (sheetEl) sheetEl.scrollTop = keepScroll;
     { const strip = $("#e-acc", root), on = $("#e-acc .on", root); if (strip && on) strip.scrollLeft = Math.max(0, on.offsetLeft - strip.offsetLeft - 8); }
     $("#e-kind", root).onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) { st.kind = b.dataset.k; st.catManual = false; st.catAuto = false; draw(root); } };
-    $("#e-date", root).onchange = (e) => { if (e.target.value) { st.date = e.target.value; draw(root); } };
+    $("#e-date", root).onclick = () => pickDate(st.date, { max: localISO(new Date()) }, (v) => { if (v) { st.date = v; draw(root); } });
     let sugTimer = null;
     const markCat = () => {
       root.querySelectorAll("#e-cats [data-c]").forEach((b) => b.classList.toggle("on", +b.dataset.c === st.category_id));
@@ -721,7 +771,7 @@ function openGoalSheet(goal) {
       <div class="f-label">${L("goal_name")}</div><input class="field" id="g-name" maxlength="64" placeholder="${L("goal_name_ph")}" value="${esc(st.name)}">
       <div class="two"><div><div class="f-label">${L("goal_target")}</div><input class="field" id="g-target" inputmode="decimal" placeholder="0" value="${st.target ? fmt(st.target) : ""}"></div>
         <div><div class="f-label">${L("goal_currency")}</div><select class="field" id="g-cur">${CURS.map((c) => `<option ${c === st.currency ? "selected" : ""}>${c}</option>`).join("")}</select></div></div>
-      <div class="f-label">${L("goal_date")}</div><input class="field" type="date" id="g-date" min="${todayISO()}" value="${st.deadline || ""}">
+      <div class="f-label">${L("goal_date")}</div>${dateField("g-date", st.deadline || "", { min: todayISO(), clear: true })}
       <div class="f-label">${L("goal_color")}</div>
       <div class="color-row" id="g-colors">${GOAL_COLORS.map((c) => `<button data-c="${c}" class="${c === st.color ? "on" : ""}" style="background:linear-gradient(135deg, ${c}, ${c}AA)"></button>`).join("")}</div>
       <button class="btn" id="g-save" disabled>${goal ? L("save") : L("goal_create")}</button>`;
@@ -813,10 +863,11 @@ function openDebtSheet(_debt, dir = "owe") {
         <select class="field" id="d-acc" data-keep><option value="">${L("choose_acc")}</option>${accOptions(null, false)}</select>
         <div class="toggle-row"><span>${L("add_interest")}</span><div class="switch ${st.interest ? "on" : ""}" id="d-int-sw"></div></div>
         ${st.interest ? `<div class="f-label">${L("interest")}</div><input class="field" id="d-int" data-keep inputmode="decimal" placeholder="0">` : ""}
-        <div class="f-label">${L("due_date")}</div><input class="field" type="date" id="d-due" data-keep>
+        <div class="f-label">${L("due_date")}</div>${dateField("d-due", "", { clear: true, keep: true })}
         <div class="f-label">${L("comment")}</div><textarea class="field" id="d-note" data-keep rows="2" maxlength="300" placeholder="${L("note_ph")}"></textarea>
         <button class="btn" id="d-save" disabled>${L("add_debt")}</button>`;
       Object.entries(keep).forEach(([id, v]) => { const el = root.querySelector("#" + id); if (el) el.value = v; });
+      refreshDateBtns(root);
       bindNum($("#d-amt", root)); if (st.interest) bindNum($("#d-int", root));
       const check = () => { $("#d-save", root).disabled = !($("#d-person", root).value.trim() && numVal($("#d-amt", root)) > 0); };
       ["input", "change"].forEach((ev) => { $("#d-person", root).addEventListener(ev, check); $("#d-amt", root).addEventListener(ev, check); }); check();
