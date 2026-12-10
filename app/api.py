@@ -141,7 +141,7 @@ async def me(request: Request, user=Depends(current_user)):
         "categories": [cat_json(c, user.lang) for c in cats],
         "accounts": [{"id": a.id, "kind": a.kind, "name": svc.account_label(a, user.lang),
                       "start_balance": a.start_balance, "is_default": a.is_default,
-                      "currency": a.currency or "UZS"} for a in accs],
+                      "currency": a.currency or "UZS", "bank": a.bank, "network": a.network} for a in accs],
         "ai": bool(settings.gemini_api_key),
     }
 
@@ -362,6 +362,8 @@ class AccountIn(BaseModel):
     start_balance: int | None = Field(default=None, gt=-10**13, lt=10**13)
     currency: str | None = Field(default=None, pattern="^[A-Z]{3}$")
     is_default: bool | None = None
+    bank: str | None = Field(default=None, max_length=32, pattern="^[a-z0-9_]*$")
+    network: str | None = Field(default=None, max_length=16, pattern="^[a-z]*$")
 
 
 class NewAccountIn(BaseModel):
@@ -370,6 +372,8 @@ class NewAccountIn(BaseModel):
     start_balance: int = Field(default=0, gt=-10**13, lt=10**13)
     currency: str = Field(default="UZS", pattern="^[A-Z]{3}$")
     is_default: bool = False
+    bank: str | None = Field(default=None, max_length=32, pattern="^[a-z0-9_]*$")
+    network: str | None = Field(default=None, max_length=16, pattern="^[a-z]*$")
 
 
 @router.post("/accounts")
@@ -379,7 +383,7 @@ async def add_account(body: NewAccountIn, user=Depends(current_user)):
         raise HTTPException(400, "too many")
     async with Session() as s:
         a = Account(user_id=user.id, name=body.name.strip(), kind=body.kind, start_balance=body.start_balance,
-                    currency=body.currency, is_default=False)
+                    currency=body.currency, is_default=False, bank=body.bank or None, network=body.network or None)
         s.add(a)
         await s.commit()
         acc_id = a.id
@@ -421,6 +425,10 @@ async def edit_account(acc_id: int, body: AccountIn, user=Depends(current_user))
             a.start_balance = body.start_balance
         if body.currency:
             a.currency = body.currency
+        if body.bank is not None:  # "" clears it
+            a.bank = body.bank or None
+        if body.network is not None:
+            a.network = body.network or None
         await s.commit()
     if body.is_default:
         await svc.set_main_account(user.id, acc_id)

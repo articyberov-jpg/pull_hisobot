@@ -187,3 +187,16 @@ body.theme-dark #tabbar { box-shadow: 0 8px 30px rgba(0, 0, 0, .5); }
 html:has(body.theme-dark) { background: #121019; }
 html:has(body.theme-light) { background: #F4F2FA; }
 body { min-height: 100vh; }
+
+/* Bank cards */
+.cardchip em { position: absolute; right: 3px; bottom: 2px; font-style: normal; font-size: 7px; font-weight: 800; letter-spacing: .02em; color: rgba(255, 255, 255, .95); z-index: 1; }
+.cardchip.dark { color: #1b1b1b; }
+.cardchip.dark span { background: rgba(0, 0, 0, .35); }
+.cardchip.dark em { color: rgba(0, 0, 0, .75); }
+.card-preview { position: relative; height: 150px; border-radius: 18px; padding: 16px 18px; color: #fff; margin: 4px 0 14px; overflow: hidden; box-shadow: 0 10px 24px rgba(0, 0, 0, .18); }
+.card-preview::after { content: ""; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: rgba(255, 255, 255, .14); }
+.card-preview.dark { color: #161616; }
+.cp-bank { font-weight: 800; font-size: 16px; }
+.cp-chip { width: 36px; height: 26px; border-radius: 6px; background: linear-gradient(135deg, #f6d77a, #c9a24a); margin-top: 18px; }
+.cp-name { position: absolute; left: 18px; bottom: 16px; font-weight: 600; font-size: 15px; opacity: .95; max-width: 65%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-net { position: absolute; right: 18px; bottom: 14px; font-weight: 800; font-style: italic; font-size: 17px; }

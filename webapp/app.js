@@ -58,6 +58,8 @@ const I18N = {
     cards: "Kartalar", my_cards: "Mening kartalarim", total_balance: "Umumiy balans", all_time: "Butun davr",
     main: "Asosiy", new_card: "Yangi karta", add_card: "Karta qo'shish", card_name: "Karta nomi",
     card_name_ph: "masalan: Uzum Bank", initial_balance: "Boshlang'ich balans", currency_l: "Valyuta",
+    bank: "Bank", choose_bank: "Bankni tanlang", search_bank: "Bank qidirish", other_bank: "Boshqa bank",
+    pay_system: "To'lov tizimi",
     make_main: "Asosiy qilish", add: "Qo'shish", delete_card: "Kartani o'chirish",
     delete_card_confirm: "Karta o'chiriladi, uning yozuvlari asosiy hisobga o'tadi. Davom etasizmi?", edit_card: "Karta",
   },
@@ -98,6 +100,8 @@ const I18N = {
     cards: "Карты", my_cards: "Мои карты", total_balance: "Общий баланс", all_time: "За всё время",
     main: "Основная", new_card: "Новая карта", add_card: "Новая карта", card_name: "Название",
     card_name_ph: "например: Uzum Bank", initial_balance: "Начальный баланс", currency_l: "Валюта",
+    bank: "Банк", choose_bank: "Выберите банк", search_bank: "Поиск банка", other_bank: "Другой банк",
+    pay_system: "Платёжная система",
     make_main: "Сделать основной", add: "Добавить", delete_card: "Удалить карту",
     delete_card_confirm: "Карта будет удалена, её записи перейдут на основной счёт. Продолжить?", edit_card: "Карта",
   },
@@ -689,21 +693,70 @@ async function openBudgets() {
 }
 
 /* ---------------- Cards ---------------- */
-const CARD_PRESETS = [
-  { name: "Humo", color: "#0EA5A4" }, { name: "Uzcard", color: "#2563EB" }, { name: "Uzum Bank", color: "#7C3AED" },
-  { name: "SQB Kapital", color: "#15803D" }, { name: "Dollar", color: "#16A34A", currency: "USD" },
+// Banks of Uzbekistan (CBU list of commercial banks), most used first. Colours from the banks' brand palettes.
+const BANKS = [
+  { id: "kapital", name: "Kapitalbank", color: "#FFD50F", dark: true },
+  { id: "uzum", name: "Uzum Bank", color: "#4F0EC1" },
+  { id: "tbc", name: "TBC Bank", color: "#00CCD6", dark: true },
+  { id: "anor", name: "Anorbank", color: "#8B143B" },
+  { id: "hamkor", name: "Hamkorbank", color: "#17A755" },
+  { id: "sqb", name: "SQB (Sanoatqurilishbank)", color: "#0055D8", keys: ["sqb", "kapital sqb"] },
+  { id: "nbu", name: "Milliy bank (NBU)", color: "#0B3D91", keys: ["nbu", "milliy"] },
+  { id: "xalq", name: "Xalq banki", color: "#095052" },
+  { id: "agro", name: "Agrobank", color: "#00CD69", dark: true },
+  { id: "ipoteka", name: "Ipoteka bank (OTP)", color: "#52AE30", keys: ["ipoteka", "otp"] },
+  { id: "ipak", name: "Ipak Yo'li banki", color: "#173F35", keys: ["ipak"] },
+  { id: "asaka", name: "Asakabank", color: "#00529B" },
+  { id: "tenge", name: "Tenge Bank", color: "#068C6E" },
+  { id: "davr", name: "Davr bank", color: "#1E4E8B" },
+  { id: "infin", name: "InfinBank", color: "#234A98" },
+  { id: "aab", name: "Asia Alliance Bank", color: "#0040E4", keys: ["asia alliance", "aab"] },
+  { id: "trust", name: "Trastbank", color: "#003A74", keys: ["trast", "trust"] },
+  { id: "aloqa", name: "Aloqabank", color: "#0066B3" },
+  { id: "octo", name: "Octobank", color: "#5B2EFF" },
+  { id: "turon", name: "Turonbank", color: "#173F73" },
+  { id: "garant", name: "Garant bank", color: "#C11722" },
+  { id: "avo", name: "AVO bank", color: "#FAFF00", dark: true },
+  { id: "brb", name: "BRB (Biznesni rivojlantirish banki)", color: "#12355B", keys: ["brb"] },
+  { id: "poytaxt", name: "Poytaxt bank", color: "#1F5FA8" },
+  { id: "apex", name: "Apex Bank", color: "#E4312B" },
+  { id: "ziraat", name: "Ziraat Bank", color: "#E30A17" },
+  { id: "kdb", name: "KDB Bank O'zbekiston", color: "#0047BB", keys: ["kdb"] },
+  { id: "smart", name: "Smart Bank", color: "#1B1F3B" },
+  { id: "hayot", name: "Hayot Bank", color: "#E6007E" },
+  { id: "universal", name: "Universalbank", color: "#003F7D" },
+  { id: "madad", name: "Madad Invest Bank", color: "#2E7D32", keys: ["madad"] },
+  { id: "saderat", name: "Saderat Bank", color: "#006747" },
+  { id: "mkb", name: "Mikrokreditbank", color: "#0A7E3E" },
+  { id: "ifb", name: "Invest Finance Bank", color: "#1D3E6E", keys: ["invest finance", "ifb"] },
+  { id: "open", name: "Open Bank", color: "#FF5A1F" },
 ];
+const NETWORKS = [
+  { id: "humo", name: "Humo" }, { id: "uzcard", name: "Uzcard" }, { id: "visa", name: "Visa" },
+  { id: "mastercard", name: "Mastercard" }, { id: "unionpay", name: "UnionPay" },
+];
+const bankById = (id) => BANKS.find((b) => b.id === id);
+function bankOf(a) {
+  if (a.bank) return bankById(a.bank);
+  const n = (a.name || "").toLowerCase();  // older cards: guess the bank from the name
+  return BANKS.find((b) => (b.keys || [b.name.toLowerCase().split(" ")[0]]).some((k) => n.startsWith(k)));
+}
 function cardColor(a) {
   if (a.kind === "cash") return "#F59E0B";
-  const p = CARD_PRESETS.find((x) => a.name && a.name.toLowerCase().startsWith(x.name.toLowerCase().split(" ")[0]));
-  if (p) return p.color;
+  const b = bankOf(a);
+  if (b) return b.color;
+  const n = (a.name || "").toLowerCase();
+  if (n.startsWith("humo")) return "#0EA5A4";
+  if (n.startsWith("uzcard")) return "#2563EB";
   let h = 0; for (const ch of a.name || "") h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return ["#6C47FF", "#EC4899", "#0EA5E9", "#F97316", "#14B8A6", "#8B5CF6"][h % 6];
 }
 function cardIcon(a) {
   const c = cardColor(a);
   const sym = a.kind === "cash" ? "💵" : (a.currency && a.currency !== "UZS" ? "💲" : "");
-  return `<div class="ico cardchip" style="background:linear-gradient(135deg, ${c}, ${c}AA)">${sym || `<span></span>`}</div>`;
+  const net = NETWORKS.find((n) => n.id === a.network);
+  const dark = bankOf(a)?.dark && a.kind !== "cash";
+  return `<div class="ico cardchip${dark ? " dark" : ""}" style="background:linear-gradient(135deg, ${c}, ${c}BB)">${sym || `<span></span>`}${net ? `<em>${esc(net.name)}</em>` : ""}</div>`;
 }
 function nativeLabel(a, sum) {
   const n = sum.balances_native?.[a.id];
@@ -722,7 +775,7 @@ async function renderCards() {
       <div class="muted">${L("all_time")}: <span class="pos">+${fmt(sum.all_income)}</span> · −${fmt(sum.all_expense)}</div></div>
     <div class="card">
       ${S.me.accounts.map((a) => `<div class="row link" data-acc="${a.id}">${cardIcon(a)}
-        <div class="grow"><div class="title">${esc(a.name)}</div>${a.is_default ? `<div class="sub" style="color:var(--primary);font-weight:600">${L("main")}</div>` : ""}</div>
+        <div class="grow"><div class="title">${esc(a.name)}</div>${a.is_default ? `<div class="sub" style="color:var(--primary);font-weight:600">${L("main")}</div>` : (a.bank && bankById(a.bank) && !a.name.toLowerCase().startsWith(bankById(a.bank).name.toLowerCase().split(" ")[0]) ? `<div class="sub">${esc(bankById(a.bank).name)}</div>` : "")}</div>
         <div style="text-align:right"><div class="amt">${fmt(sum.balances[a.id] ?? 0)}</div>${nativeLabel(a, sum)}</div>${chev}</div>`).join("")}
       <div class="row link" id="c-new"><div class="ico" style="background:var(--line);color:var(--primary);font-size:22px">+</div><div class="grow" style="color:var(--primary);font-weight:600">${L("new_card")}</div></div>
     </div>`;
@@ -730,32 +783,54 @@ async function renderCards() {
   v.querySelectorAll("[data-acc]").forEach((el) => el.onclick = () => openCardSheet(S.me.accounts.find((a) => a.id == el.dataset.acc)));
 }
 
-function openCardSheet(acc) {
-  const st = acc ? { name: acc.name, start_balance: acc.start_balance, currency: acc.currency || "UZS", is_default: acc.is_default }
-    : { name: "", start_balance: 0, currency: "UZS", is_default: false };
+function cardAutoName(st) {
+  const b = bankById(st.bank), n = NETWORKS.find((x) => x.id === st.network);
+  return [b ? b.name.replace(/ \(.*\)$/, "") : "", n ? n.name : ""].filter(Boolean).join(" ");
+}
+function openCardSheet(acc, keep) {
+  const st = keep || (acc ? { name: acc.name, start_balance: acc.start_balance, currency: acc.currency || "UZS", is_default: acc.is_default, bank: acc.bank || bankOf(acc)?.id || "", network: acc.network || "" }
+    : { name: "", start_balance: 0, currency: "UZS", is_default: false, bank: "", network: "" });
+  const chev = `<svg class="chev" viewBox="0 0 24 24" style="width:18px"><path d="M9 6l6 6-6 6"/></svg>`;
   const draw = (root) => {
+    const bank = bankById(st.bank);
+    const preview = { kind: "card", name: st.name || cardAutoName(st), bank: st.bank, network: st.network, currency: st.currency };
     root.innerHTML = `<div class="sheet-title" style="text-align:center">${acc ? L("edit_card") : L("add_card")}</div>
+      <div class="card-preview${bank?.dark ? " dark" : ""}" style="background:linear-gradient(135deg, ${cardColor(preview)}, ${cardColor(preview)}BB)">
+        <div class="cp-bank">${esc(bank ? bank.name : L("choose_bank"))}</div>
+        <div class="cp-chip"></div>
+        <div class="cp-name">${esc(preview.name || "••••")}</div>
+        <div class="cp-net">${esc(NETWORKS.find((n) => n.id === st.network)?.name || "")}</div>
+      </div>
       <div class="card">
-        <div class="row"><div class="grow">${L("card_name")}</div><input id="k-name" class="inline-input" placeholder="${L("card_name_ph")}" value="${esc(st.name)}" maxlength="40"></div>
+        <div class="row link" id="k-bank"><div class="grow">${L("bank")}</div><span class="${bank ? "" : "muted"}">${esc(bank ? bank.name : L("choose_bank"))}</span>${chev}</div>
+        <div class="row"><div class="grow">${L("card_name")}</div><input id="k-name" class="inline-input" placeholder="${esc(cardAutoName(st) || L("card_name_ph"))}" value="${esc(st.name)}" maxlength="40"></div>
         <div class="row"><div class="grow">${L("initial_balance")}</div><input id="k-bal" class="inline-input" type="number" inputmode="numeric" value="${st.start_balance || ""}" placeholder="0"><span class="muted">${st.currency === "UZS" ? L("currency") : st.currency}</span></div>
         <div class="row"><div class="grow">${L("currency_l")}</div>
           <select id="k-cur" class="inline-input" style="width:auto">${["UZS", "USD", "EUR", "RUB"].map((c) => `<option ${c === st.currency ? "selected" : ""}>${c}</option>`).join("")}</select></div>
         <div class="row"><div class="grow">${L("make_main")}</div><div class="switch ${st.is_default ? "on" : ""}" id="k-main"></div></div>
       </div>
-      ${acc ? "" : `<div class="chips">${CARD_PRESETS.map((p, i) => `<button class="chip" data-p="${i}">${esc(p.name)}</button>`).join("")}</div>`}
+      <div class="section-title" style="margin-top:14px">${L("pay_system")}</div>
+      <div class="chips">${NETWORKS.map((n) => `<button class="chip ${st.network === n.id ? "on" : ""}" data-n="${n.id}">${esc(n.name)}</button>`).join("")}</div>
       <button class="btn" id="k-save">${acc ? L("save") : L("add")}</button>
       ${acc && S.me.accounts.length > 1 ? `<div style="height:8px"></div><button class="btn danger" id="k-del">${L("delete_card")}</button>` : ""}`;
     const sync = () => { st.name = $("#k-name", root).value; st.start_balance = +$("#k-bal", root).value || 0; };
     $("#k-cur", root).onchange = (e) => { sync(); st.currency = e.target.value; draw(root); };
     $("#k-main", root).onclick = () => { sync(); st.is_default = !st.is_default; haptic(); draw(root); };
-    root.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => {
-      sync(); const p = CARD_PRESETS[+b.dataset.p]; st.name = p.name; st.currency = p.currency || "UZS"; haptic(); draw(root);
+    $("#k-name", root).oninput = () => { const v = $("#k-name", root).value; $(".cp-name", root).textContent = v || cardAutoName(st) || "••••"; };
+    $("#k-bank", root).onclick = () => { sync(); openBankPicker(st, () => openCardSheet(acc, st)); };
+    root.querySelectorAll("[data-n]").forEach((b) => b.onclick = () => {
+      sync(); const auto = st.name === cardAutoName(st);
+      st.network = st.network === b.dataset.n ? "" : b.dataset.n;
+      if (auto) st.name = "";
+      haptic(); draw(root);
     });
     $("#k-save", root).onclick = async () => {
-      sync(); if (!st.name.trim()) { toast(L("card_name")); return; }
+      sync(); const name = (st.name.trim() || cardAutoName(st)).slice(0, 40);
+      if (!name) { toast(L("choose_bank")); return; }
+      const json = { name, start_balance: st.start_balance, currency: st.currency, bank: st.bank || "", network: st.network || "" };
       try {
-        if (acc) await api(`/api/accounts/${acc.id}`, { method: "PATCH", json: { name: st.name, start_balance: st.start_balance, currency: st.currency, is_default: st.is_default || undefined } });
-        else await api("/api/accounts", { method: "POST", json: { name: st.name, kind: "card", start_balance: st.start_balance, currency: st.currency, is_default: st.is_default } });
+        if (acc) await api(`/api/accounts/${acc.id}`, { method: "PATCH", json: { ...json, is_default: st.is_default || undefined } });
+        else await api("/api/accounts", { method: "POST", json: { ...json, kind: "card", is_default: st.is_default } });
         await reloadMe(); toast(L("saved")); closeSheet(); render();
       } catch (e) { toast("Error " + e.message); }
     };
@@ -765,6 +840,29 @@ function openCardSheet(acc) {
     };
   };
   openSheet("", draw);
+}
+function openBankPicker(st, back) {
+  let q = "";
+  const draw = (root) => {
+    const list = BANKS.filter((b) => !q || b.name.toLowerCase().includes(q) || (b.keys || []).some((k) => k.includes(q)));
+    $("#bp-list", root).innerHTML = list.map((b) => `<div class="row link" data-b="${b.id}">
+        <div class="ico cardchip${b.dark ? " dark" : ""}" style="background:linear-gradient(135deg, ${b.color}, ${b.color}BB)"><span></span></div>
+        <div class="grow">${esc(b.name)}</div>${st.bank === b.id ? `<span style="color:var(--primary);font-weight:700">✓</span>` : ""}</div>`).join("")
+      + `<div class="row link" data-b=""><div class="ico" style="background:var(--line)">🏦</div><div class="grow">${L("other_bank")}</div>${!st.bank ? `<span style="color:var(--primary);font-weight:700">✓</span>` : ""}</div>`;
+    root.querySelectorAll("[data-b]").forEach((el) => el.onclick = () => {
+      const auto = !st.name || st.name === cardAutoName(st);
+      st.bank = el.dataset.b; if (auto) st.name = "";
+      haptic(); back();
+    });
+  };
+  openSheet(`<div class="sheet-title" style="text-align:center">${L("choose_bank")}</div>
+    <div class="search"><svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="bp-q" placeholder="${L("search_bank")}"></div>
+    <div class="card" id="bp-list" style="margin-top:10px"></div>
+    <div style="height:8px"></div><button class="btn ghost" id="bp-back">${L("back")}</button>`, (root) => {
+    draw(root);
+    $("#bp-q", root).oninput = (e) => { q = e.target.value.trim().toLowerCase(); draw(root); };
+    $("#bp-back", root).onclick = back;
+  });
 }
 
 /* ---------------- Navigation ---------------- */
