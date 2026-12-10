@@ -1,4 +1,5 @@
 """Bot texts in Uzbek (Latin) and Russian, plus the built-in categories."""
+import re
 
 EXPENSE_CATEGORIES = [
     # key, icon, color, uz, ru
@@ -30,7 +31,7 @@ BUILTIN = {k: {"uz": uz, "ru": ru} for k, _i, _c, uz, ru in EXPENSE_CATEGORIES +
 # Default subcategories: parent key -> [(key, uz, ru, words that point to it)]
 SUBCATEGORIES = {
     "food": [("food.bazaar", "Bozor", "Базар", ["bozor", "базар", "rynok", "рынок"]),
-             ("food.market", "Supermarket", "Супермаркет", ["korzinka", "makro", "havas", "carrefour", "супермаркет", "magazin", "магазин"]),
+             ("food.market", "Supermarket", "Супермаркет", ["korzinka", "корзинк", "makro", "макро", "havas", "carrefour", "супермаркет", "magazin", "магазин"]),
              ("food.bread", "Non va sut", "Хлеб и молоко", ["non", "sut", "хлеб", "молок", "кефир", "yogurt", "йогурт"]),
              ("food.meat", "Go'sht", "Мясо", ["go'sht", "gosht", "мясо", "курица", "tovuq"]),
              ("food.fruit", "Meva-sabzavot", "Фрукты и овощи", ["meva", "sabzavot", "фрукт", "овощ", "olma", "яблок"])],
@@ -43,7 +44,7 @@ SUBCATEGORIES = {
                   ("transport.fuel", "Yoqilg'i", "Бензин и газ", ["benzin", "бензин", "propan", "metan", "метан", "пропан", "zapravka", "заправк"]),
                   ("transport.public", "Metro va avtobus", "Метро и автобус", ["metro", "метро", "avtobus", "автобус", "проезд"]),
                   ("transport.parking", "Avtoturargoh", "Парковка", ["parkovka", "парковк", "turargoh"]),
-                  ("transport.repair", "Avto ta'mir", "Ремонт авто", ["moyka", "мойк", "шиномонтаж", "avto ta'mir", "ремонт авто", "автосервис"])],
+                  ("transport.repair", "Avto ta'mir", "Ремонт авто", ["moyka", "мойк", "шиномонтаж", "avto ta'mir", "ремонт авто", "ремонт маш", "автосервис", "mashina ta'mir"])],
     "utilities": [("utilities.power", "Elektr", "Свет", ["svet", "свет", "elektr", "электр"]),
                   ("utilities.gas", "Gaz", "Газ", ["gaz", "газ"]),
                   ("utilities.water", "Suv", "Вода", ["suv", "вода", "voda"]),
@@ -79,6 +80,22 @@ SUBCATEGORIES = {
                  ("business.services", "Xizmatlar", "Услуги", ["xizmat", "услуг"])],
     "freelance": [("freelance.projects", "Loyihalar", "Проекты", ["loyiha", "проект", "заказ", "buyurtma"])],
 }
+# Uzbek Cyrillic -> Latin, so "тушлик", "бозор", "қарз" match the same words as "tushlik", "bozor", "qarz"
+_CYR = dict(zip("абвгдежзийклмнопрстуфхцчшъьэюяёўқғҳ",
+                ["a", "b", "v", "g", "d", "e", "j", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f",
+                 "x", "ts", "ch", "sh", "'", "", "e", "yu", "ya", "yo", "o'", "q", "g'", "h"]))
+
+
+def uz_latin(text: str) -> str:
+    low = re.sub(r"(?<![\w'])е", "ye", (text or "").lower())  # "етказиб" -> "yetkazib"
+    return "".join(_CYR.get(ch, ch) for ch in low)
+
+
+def with_latin(low: str) -> str:
+    """The text plus its Latin spelling when it has Cyrillic letters."""
+    return f"{low}\n{uz_latin(low)}" if re.search(r"[а-яёўқғҳ]", low or "", re.I) else (low or "")
+
+
 SUB_BUILTIN = {k: {"uz": uz, "ru": ru} for subs in SUBCATEGORIES.values() for k, uz, ru, _w in subs}
 SUB_WORDS = {k: w for subs in SUBCATEGORIES.values() for k, _uz, _ru, w in subs}
 
@@ -269,7 +286,8 @@ T = {
     "debt_paid": {"uz": "✅ Qarz bo'yicha to'lov: <b>{person}</b> — {amount}. Qoldi: {left}", "ru": "✅ Платёж по долгу: <b>{person}</b> — {amount}. Осталось: {left}"},
     "debt_closed": {"uz": "🎉 Qarz to'liq yopildi: <b>{person}</b>", "ru": "🎉 Долг закрыт полностью: <b>{person}</b>"},
     "goal_saved": {"uz": "🎯 «{goal}» maqsadiga qo'shildi: {amount}. Yig'ildi: {saved} / {target} ({pct}%)", "ru": "🎯 Отложено на «{goal}»: {amount}. Накоплено: {saved} из {target} ({pct}%)"},
-    "goal_none": {"uz": "🎯 Hali maqsad yo'q. Ilovada «Hisoblar → Maqsadlar» bo'limida yarating.", "ru": "🎯 Целей пока нет. Создайте цель в приложении: «Счета → Цели»."},
+    "goal_none": {"uz": "🎯 Hali maqsad yo'q. Pastdagi tugma orqali maqsad yarating, so'ng «100k iPhone uchun yig'dim» deb yozing.",
+                  "ru": "🎯 Целей пока нет. Создайте цель кнопкой ниже, потом пишите: «отложил 100к на iPhone»."},
     "goal_which": {"uz": "🎯 Qaysi maqsadga? Nomini yozing, masalan: «100k iPhone uchun»", "ru": "🎯 На какую цель? Напишите её название, например: «отложил 100к на iPhone»"},
     "btn_open_goals": {"uz": "🎯 Maqsadlar", "ru": "🎯 Цели"},
     "btn_open_debts": {"uz": "🤝 Qarzlar", "ru": "🤝 Долги"},

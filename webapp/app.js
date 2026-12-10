@@ -1563,9 +1563,11 @@ function go(tab) {
   tab === "home" ? tg?.BackButton?.hide() : tg?.BackButton?.show();
   render();
 }
+let RENDER_N = 0;
 async function render() {
+  const n = ++RENDER_N;
   try { await VIEWS[S.tab](); }
-  catch (e) { $("#view").innerHTML = `<div class="empty">⚠️ ${e.message === "401" ? "Telegram orqali oching / Откройте через Telegram" : "Error " + esc(e.message)}</div>`; }
+  catch (e) { if (n !== RENDER_N) return; /* a newer screen is already drawn */ $("#view").innerHTML = `<div class="empty">⚠️ ${e.message === "401" ? "Telegram orqali oching / Откройте через Telegram" : "Error " + esc(e.message)}</div>`; }
 }
 async function reloadMe() {
   S.me = await api("/api/me"); S.lang = S.me.user.lang;
@@ -1593,9 +1595,10 @@ async function boot() {
   document.querySelectorAll("[data-i18n]").forEach((el) => el.textContent = L(el.dataset.i18n));
   applyTheme();
   if (S.me.locked) { showLock(); return; }
-  go(S.tab);
+  // ?open=goals|debts from a bot button: open that screen right away (not home first: two renders race)
+  if (OPEN === "goals" || OPEN === "debts") { const o = OPEN; OPEN = ""; go(o); }
+  else go(S.tab);
   if (OPEN === "pro") { OPEN = ""; openPro(); }
-  else if (OPEN === "goals" || OPEN === "debts") { const o = OPEN; OPEN = ""; go(o); }
 }
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { haptic(); go(b.dataset.tab); });
 $("#fab").onclick = () => { haptic("medium"); openEntrySheet(null, "expense"); };

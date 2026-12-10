@@ -137,14 +137,15 @@ def _hits(words: list[str], low: str) -> bool:
         if " " in w:
             if w in low:
                 return True
-        elif any(t.startswith(w) for t in tokens):
+        elif any(t.startswith(w) and (len(w) > 3 or len(t) <= len(w) + 2) for t in tokens):
             return True
     return False
 
 
 def match_subcategory(subs: list[Subcategory], category_id: int | None, text: str | None) -> int | None:
     """Subcategory of category_id named or hinted in the text ("Обед с другом" -> Кафе › Обед)."""
-    low = (text or "").lower()
+    from .texts import with_latin
+    low = with_latin((text or "").lower())
     if not low or not category_id:
         return None
     for sub in subs:

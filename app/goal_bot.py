@@ -13,17 +13,15 @@ LENT = re.compile(r"\b(дал\w*|одолжил\w*)\b.*\b(в )?(долг|зай�
                   r"|\b[qk]arz\w*\b.*\bberdi|\bberdi\w*\b.*\b[qk]arz|\b[qk]arz \w+(ga|ka|qa)\b|\b\w+(ga|ka|qa) [qk]arz\b(?!.*oldim)", re.I)
 OWE = re.compile(r"\bвзял\w*\b.*\b(в )?(долг|займ)\b|\b(в )?(долг|займ)\b.*\bвзял\w*|\bзанял\w*\b.*\bу\b|\bодолжил\w*\b.*\bу\b"
                  r"|\b[qk]arz\w*\b.*\boldi|\boldi\w*\b.*\b[qk]arz|\b[qk]arz \w+dan\b|\b\w+dan [qk]arz\b", re.I)
-DEBT_RU = re.compile(r"\bв долг\b", re.I)  # "в долг Алишеру 200к" without a verb: we lent
+DEBT_RU = re.compile(r"\bв долг\b|^\s*(долг|займ)\s+(?!у\b|от\b|за\b|по\b)\w+[уюе]\b", re.I)  # "в долг Алишеру", "Долг Азизу 28000": we lent
+OWE_RU = re.compile(r"^\s*(долг|займ)\s+(у|от)\b", re.I)  # "долг у Азиза 50к": we owe
 
-# Uzbek Cyrillic -> Latin, so "қарз Алишерга" matches the same patterns as "qarz Alisherga"
-_CYR = dict(zip("абвгдежзийклмнопрстуфхцчшъьэюяёўқғҳ",
-                ["a", "b", "v", "g", "d", "e", "j", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f",
-                 "x", "ts", "ch", "sh", "'", "", "e", "yu", "ya", "yo", "o'", "q", "g'", "h"]))
 _UZ_CYR = re.compile(r"[ўқғҳ]|\b[қк]арз|\b[qk]arz|бердим|олдим", re.I)
 
 
-def latin(text: str) -> str:
-    return "".join(_CYR.get(ch, ch) for ch in text.lower())
+def latin(text: str) -> str:  # "қарз Алишерга" -> "qarz alisherga"
+    from .texts import uz_latin
+    return uz_latin(text)
 GOT_BACK = re.compile(r"\bвернул\w* мне\b|\bмне вернул\w*|\bотдал\w* мне\b|qarzni qaytardi|\bqaytardi\b", re.I)
 PAID_BACK = re.compile(r"\b(вернул|вернула|отдал|отдала|погасил\w*)\b.*\bдолг|\bдолг\b.*\b(вернул|отдал)\w*|qarz(ni|imni)? (qaytardim|to'ladim|uzdim)", re.I)
 SAVE = re.compile(r"\bотложил\w*|\bв копилку\b|\bна цель\b|\bнакопил\w*|jamg'ardim|yig'dim|maqsadga", re.I)
@@ -85,6 +83,7 @@ async def handle(m, user) -> bool:
     lend_words = re.search(r"\bв долг\b", low) and not re.search(r"\bвернул|\bпогасил", low)  # "отдал в долг" = lent
     kind = ("got_back" if GOT_BACK.search(low) else "paid_back" if PAID_BACK.search(low) and not lend_words else
             "lent" if LENT.search(low) else "owe" if OWE.search(low) else "save" if SAVE.search(low) else
+            "owe" if OWE_RU.search(low) else
             "lent" if DEBT_RU.search(low) and not re.search(r"\bвзял|\bзанял", low) else
             "got_back" if re.search(r"\bвернул\w*\b|\bqaytardi\b", low) else None)  # "Алишер вернул 50к": only if such a debt exists
     if not kind:

@@ -378,15 +378,37 @@ _GUESS_EXTRA = {
 _INCOME_KEYS = {"salary", "business", "freelance", "gift_in", "debt_back"}
 
 
+def _guess(text: str, kind: str | None = None) -> tuple[str | None, int]:
+    """(category key, strength): the longest keyword found wins, so "nonushta" is breakfast, not "non" (bread).
+    Uzbek Cyrillic is matched through its Latin spelling."""
+    from .texts import SUBCATEGORIES, uz_latin
+    low = f" {(text or '').lower()} "
+    lat = uz_latin(low) if re.search(r"[а-яёўқғҳ]", low) else ""
+    toks = re.findall(r"[\w']+", low + " " + lat)
+    best: tuple[str | None, int] = (None, 0)
+
+    def hit(w: str) -> bool:
+        w = w.strip()
+        if " " in w:
+            return w in low or bool(lat and w in lat)
+        # short words need a near-exact token: "газ", "газа" but not "газета"; "osh" but not "ошибка"
+        return any(t.startswith(w) and (len(w) > 3 or len(t) <= len(w) + 2) for t in toks)
+
+    pools = [(cat, [w for _k, _u, _r, ws in subs for w in ws]) for cat, subs in SUBCATEGORIES.items()]
+    pools += list(_GUESS_EXTRA.items()) + list(_KEYWORDS.items())
+    for key, words in pools:
+        if kind and (key in _INCOME_KEYS) != (kind == "income"):
+            continue
+        for w in words:
+            n = len(w.strip())
+            if n > best[1] and hit(w):
+                best = (key, n)
+    return best
+
+
 def guess_category_key(text: str, kind: str = "expense") -> str | None:
     """Built-in category key for a free-text description, or None."""
-    low = f" {(text or '').lower()} "
-    for key, words in list(_GUESS_EXTRA.items()) + list(_KEYWORDS.items()):
-        if (key in _INCOME_KEYS) != (kind == "income"):
-            continue
-        if any(w in low for w in words):
-            return key
-    return None
+    return _guess(text, kind)[0]
 
 
 def _to_float(num: str, millions: bool = False) -> float:
@@ -439,8 +461,7 @@ def rule_parse(text: str, today: date, default_cur: str = "UZS") -> list[ParsedE
             desc = (chunk[: m.start()] + chunk[m.end():])
             desc = re.sub(r"[$€₽]|\b(usd|eur|rub|руб\w*|доллар\w*|dollar\w*|евро|euro|бакс\w*)\b", "", desc, flags=re.I)
             desc = re.sub(r"\s+", " ", desc).strip(" -+:.")
-            fcat = next((k for k, words in _KEYWORDS.items() if k != "salary" and any(w in chunk.lower() for w in words)),
-                        "other")
+            fcat = _guess(chunk, "expense")[0] or "other"
             out.append(ParsedEntry("expense", 0, fcat, desc[:1].upper() + desc[1:200], when, account, cur, orig))
             continue
         amount = _to_int(m.group(1), m.group(2))
@@ -452,13 +473,10 @@ def rule_parse(text: str, today: date, default_cur: str = "UZS") -> list[ParsedE
         desc = re.sub(r"\b(so'm|сум|sum|kecha|вчера|kartadan|karta bilan|naqd|картой|с карты|наличными)\b", "", desc, flags=re.I).strip()
         desc = re.sub(r"\s+", " ", desc)
         desc = desc[:1].upper() + desc[1:]
-        dlow = chunk.lower()
-        income = chunk.strip().startswith("+") or any(k in dlow for k in _KEYWORDS["salary"])
-        cat = "other_in" if income else "other"
-        for key, words in _KEYWORDS.items():
-            if any(w in dlow for w in words):
-                cat = key
-                break
+        inc_key, inc_n = _guess(chunk, "income")
+        exp_key, exp_n = _guess(chunk, "expense")
+        income = chunk.strip().startswith("+") or (inc_key in ("salary", "gift_in", "debt_back") and inc_n >= exp_n)
+        cat = (inc_key or "other_in") if income else (exp_key or "other")
         if income and cat not in ("salary",) and BUILTIN.get(cat) and cat not in [c[0] for c in INCOME_CATEGORIES]:
             cat = "other_in"
         out.append(ParsedEntry("income" if income else "expense", amount, cat, desc[:200], when, account))
