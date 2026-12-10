@@ -475,6 +475,8 @@ async def cmd_pro(m: Message):
     p = {x["id"]: x for x in pro.plans()}
     text = t("pro_info", user.lang, ai=settings.free_ai_daily, media=settings.free_media_daily,
              month=money(p["month"]["uzs"], "uz").rsplit(" ", 1)[0], year=money(p["year"]["uzs"], "uz").rsplit(" ", 1)[0])
+    if settings.pay_stars:
+        text += "\n\n⭐ " + ("Можно оплатить и через Telegram Stars." if user.lang == "ru" else "Telegram Stars orqali ham to'lash mumkin.")
     if pro.is_owner(user.id):
         text = t("pro_owner", user.lang) + "\n\n" + text
     elif pro.is_pro(user):

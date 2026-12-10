@@ -579,14 +579,15 @@ async def pro_status(user=Depends(current_user)):
             User.referred_by == user.id, User.ref_rewarded.is_(True))) or 0
     from . import multicard
     return {**pro.usage(user), "plans": pro.plans(), "online": multicard.enabled(),
-            "card": pro.manual_enabled() and not multicard.enabled(), "stars": False,
+            "card": pro.manual_enabled() and not multicard.enabled(), "stars": settings.pay_stars,
             "invited": invited, "rewarded": rewarded, "ref_days": pro.REF_BONUS_DAYS, "ref_entries": pro.REF_ENTRIES}
 
 
 @router.post("/pro/stars")
 async def pro_stars(body: PlanIn, user=Depends(current_user)):
     from . import pro
-    raise HTTPException(400, "stars payments are off")
+    if not settings.pay_stars:
+        raise HTTPException(400, "stars payments are off")
     bot = _bot()
     pay = await pro.new_payment(user.id, body.plan, "stars")
     ru = user.lang == "ru"

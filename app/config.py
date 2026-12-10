@@ -35,6 +35,7 @@ class Settings:
     pay_card: str = os.getenv("PAY_CARD", "")  # card number for transfers, e.g. "8600 1234 5678 9012"
     pay_card_name: str = os.getenv("PAY_CARD_NAME", "")  # card holder shown to the payer
     # Payment links (Click Business / Payme invoice links, no IP needed for self-employed). Shown instead of the card number.
+    pay_stars: bool = (os.getenv("PAY_STARS") or "").lower() in ("1", "true", "yes", "on")  # Telegram Stars
     pay_link: str = os.getenv("PAY_LINK", "")
     pay_link_month: str = os.getenv("PAY_LINK_MONTH", "")
     pay_link_year: str = os.getenv("PAY_LINK_YEAR", "")
