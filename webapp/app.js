@@ -39,7 +39,7 @@ const I18N = {
     reminders: "Eslatmalar", language: "Til", money: "Pul", budgets: "Budjetlar", accounts: "Hisoblar va balans",
     export: "Excel/CSV ga yuklash", delete_data: "Barcha ma'lumotlarni o'chirish",
     delete_confirm: "Barcha yozuvlar butunlay o'chiriladi. Davom etasizmi?", version: "Versiya",
-    add_category: "Kategoriya qo'shish", account: "Hisob", subcat: "Subkategoriya", subcats: "Subkategoriyalar", add_sub: "Qo'shish", sub_name: "Subkategoriya nomi", no_subs: "Hali subkategoriya yo'q", cash_group: "Naqd pul", cards_group: "Kartalar", tap_cat_hint: "Subkategoriyalarni sozlash uchun kategoriyani bosing", cat_name: "Nomi", emoji: "Emoji", limit_total: "Umumiy oylik limit",
+    add_category: "Kategoriya qo'shish", rates: "Valyuta kurslari", rates_src: "Manba: O'zbekiston Markaziy banki (cbu.uz)", show_sums: "Summalarni ko'rsatish", hide_sums: "Summalarni yashirish", account: "Hisob", subcat: "Subkategoriya", subcats: "Subkategoriyalar", add_sub: "Qo'shish", sub_name: "Subkategoriya nomi", no_subs: "Hali subkategoriya yo'q", cash_group: "Naqd pul", cards_group: "Kartalar", tap_cat_hint: "Subkategoriyalarni sozlash uchun kategoriyani bosing", cat_name: "Nomi", emoji: "Emoji", limit_total: "Umumiy oylik limit",
     limit: "Oylik limit", left: "qoldi", over: "oshib ketdi", start_balance: "Boshlang'ich balans",
     nothing_found: "Hech narsa topilmadi", ai_fail: "AI javob bermadi, qayta urinib ko'ring", not_found_amount: "Summa topilmadi",
     voice_hint: "Ovozli xabarni bot chatiga yuboring — men hisoblab yozib qo'yaman", reading: "Chek o'qilmoqda…",
@@ -94,7 +94,7 @@ const I18N = {
     reminders: "Напоминания", language: "Язык", money: "Деньги", budgets: "Бюджеты", accounts: "Счета и баланс",
     export: "Выгрузить в Excel/CSV", delete_data: "Удалить все данные",
     delete_confirm: "Все записи будут удалены навсегда. Продолжить?", version: "Версия",
-    add_category: "Добавить категорию", account: "Счёт", subcat: "Подкатегория", subcats: "Подкатегории", add_sub: "Добавить", sub_name: "Название подкатегории", no_subs: "Подкатегорий пока нет", cash_group: "Наличные", cards_group: "Карты", tap_cat_hint: "Нажмите на категорию, чтобы настроить подкатегории", cat_name: "Название", emoji: "Эмодзи", limit_total: "Общий лимит на месяц",
+    add_category: "Добавить категорию", rates: "Курсы валют", rates_src: "Источник: ЦБ Узбекистана (cbu.uz)", show_sums: "Показать суммы", hide_sums: "Скрыть суммы", account: "Счёт", subcat: "Подкатегория", subcats: "Подкатегории", add_sub: "Добавить", sub_name: "Название подкатегории", no_subs: "Подкатегорий пока нет", cash_group: "Наличные", cards_group: "Карты", tap_cat_hint: "Нажмите на категорию, чтобы настроить подкатегории", cat_name: "Название", emoji: "Эмодзи", limit_total: "Общий лимит на месяц",
     limit: "Лимит на месяц", left: "осталось", over: "перерасход", start_balance: "Начальный баланс",
     nothing_found: "Ничего не найдено", ai_fail: "AI не ответил, попробуйте ещё раз", not_found_amount: "Сумма не найдена",
     voice_hint: "Отправьте голосовое в чат бота — я посчитаю и запишу", reading: "Читаю чек…",
@@ -194,6 +194,11 @@ function accChip(a, on) {
   const c = cardColor(a);
   return `<button class="chip acc ${on ? "on" : ""}" data-a="${a.id}"><i class="mini" style="background:${c}">${a.kind === "cash" ? "💵" : ""}</i>${esc(a.name)}${a.currency && a.currency !== "UZS" ? ` <small>${a.currency}</small>` : ""}</button>`;
 }
+const MASK = "• • • •";
+function hidden() { return localStorage.getItem("hideSums") === "1"; }
+function hm(text) { return hidden() ? MASK : text; }  // amount or a mask when the eye is closed
+const EYE_OPEN = '<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 function catOf(id) { return S.cats[id] || { name: "—", icon: "📦", color: "#64748B" }; }
 function entryRow(e) {
   const c = catOf(e.category_id); const acc = S.accs[e.account_id];
@@ -204,7 +209,7 @@ function entryRow(e) {
   return `<div class="row link" data-entry="${e.id}">
     <div class="ico" style="background:${c.color}22">${c.icon}</div>
     <div class="grow"><div class="title">${esc(catLabel(c, e.subcategory_id))}<span class="badge">${src}</span></div><div class="sub">${esc(sub)}</div></div>
-    <div class="amt ${e.kind === "income" ? "pos" : ""}">${e.kind === "income" ? "+" : "−"}${fmt(e.amount)}</div></div>`;
+    <div class="amt ${e.kind === "income" ? "pos" : ""}">${hidden() ? MASK : `${e.kind === "income" ? "+" : "−"}${fmt(e.amount)}`}</div></div>`;
 }
 function bindEntryRows(root, list) {
   root.querySelectorAll("[data-entry]").forEach((el) => el.onclick = () => openEntrySheet(list.find((x) => x.id == el.dataset.entry)));
@@ -220,10 +225,11 @@ async function renderHome() {
   v.innerHTML = `
     <div class="hello"><div class="avatar">${esc(initials)}</div><div><small>${greet}</small><b>${esc(u.first_name || "")}</b></div></div>
     <div class="hero">
+      <button class="eye" id="eye" aria-label="${L(hidden() ? "show_sums" : "hide_sums")}">${hidden() ? EYE_OFF : EYE_OPEN}</button>
       <div class="label">${L("spent_today")}</div>
-      <div class="big">${fmt(sum.today_spent)}<small>${L("currency")}</small></div>
-      <div class="line"><span>${L("wallet")}</span><b>${fmt(sum.balance)}</b></div>
-      <div class="line" style="margin-top:4px;opacity:.85"><span>${L("this_month")}</span><span>+${short(sum.month_income)} · −${short(sum.month_expense)}</span></div>
+      <div class="big">${hm(fmt(sum.today_spent))}<small>${L("currency")}</small></div>
+      <div class="line"><span>${L("wallet")}</span><b>${hm(fmt(sum.balance))}</b></div>
+      <div class="line" style="margin-top:4px;opacity:.85"><span>${L("this_month")}</span><span>${hm(`+${short(sum.month_income)} · −${short(sum.month_expense)}`)}</span></div>
     </div>
     <form class="quick" id="quick">
       <button type="button" id="q-photo" aria-label="photo"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
@@ -237,8 +243,12 @@ async function renderHome() {
       <button class="action" data-act="cards"><div class="ico">💳</div>${L("cards")}</button>
     </div>
     <div class="section-title">${L("recent")} <button id="see-all">${L("see_all")}</button></div>
-    <div class="card" id="recent">${sum.recent.length ? sum.recent.map(entryRow).join("") : `<div class="empty">${L("no_entries")}</div>`}</div>`;
+    <div class="card" id="recent">${sum.recent.length ? sum.recent.map(entryRow).join("") : `<div class="empty">${L("no_entries")}</div>`}</div>
+    <div class="section-title">${L("rates")}</div>
+    <div class="card rates" id="rates"><div class="row"><div class="spinner"></div></div></div>`;
   bindEntryRows($("#recent"), sum.recent);
+  $("#eye").onclick = () => { localStorage.setItem("hideSums", hidden() ? "0" : "1"); haptic(); renderHome(); };
+  loadRates();
   $("#see-all").onclick = () => go("history");
   v.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => {
     const a = b.dataset.act;
@@ -532,6 +542,20 @@ function openEntrySheet(entry, kind = "expense") {
   openSheet("", draw);
 }
 
+const CCY_SIGN = { USD: "$", EUR: "€", RUB: "₽", GBP: "£", CNY: "¥", KZT: "₸" };
+async function loadRates() {
+  const box = $("#rates"); if (!box) return;
+  try {
+    const r = S.rates && Date.now() - S.ratesAt < 30 * 60e3 ? S.rates : await api("/api/rates");
+    S.rates = r; S.ratesAt = Date.now();
+    const num = (x) => x.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    box.innerHTML = r.rates.map((x) => `<div class="row rate"><div class="ccy-badge">${CCY_SIGN[x.ccy] || x.ccy[0]}</div>
+        <div class="grow"><b>${x.ccy}</b></div><div class="rate-val">${num(x.rate)} <small>UZS</small></div>
+        <div class="rate-diff ${x.diff > 0 ? "pos" : x.diff < 0 ? "neg" : "muted"}">${x.diff > 0 ? "▲ +" : x.diff < 0 ? "▼ −" : ""}${num(Math.abs(x.diff))}</div></div>`).join("")
+      + `<div class="rates-src">${L("rates_src")}${r.date ? " · " + esc(r.date) : ""}</div>`;
+  } catch (e) { box.closest(".card").previousElementSibling?.remove(); box.remove(); }
+}
+
 /* ---------------- Report ---------------- */
 async function renderReport() {
   const v = $("#view");
@@ -634,8 +658,7 @@ async function renderProfile() {
       <div class="pro-cta">${u.pro ? "✓" : L("pro_try")}</div></div>
     <div class="section-title">${L("categories")}</div>
     <div class="card">
-      <div class="row link" data-go="cats-expense"><div class="ico" style="background:#E5484D22">📉</div><div class="grow">${L("exp_cats")}</div><span class="muted">${nExp}</span>${chev}</div>
-      <div class="row link" data-go="cats-income"><div class="ico" style="background:#16A34A22">📈</div><div class="grow">${L("inc_cats")}</div><span class="muted">${nInc}</span>${chev}</div>
+      <div class="row link" data-go="cats-expense"><div class="ico" style="background:#6C47FF22">🗂</div><div class="grow"><div class="title">${L("categories")}</div><div class="sub">${L("expense")} ${nExp} · ${L("income")} ${nInc}</div></div>${chev}</div>
     </div>
     <div class="section-title">${L("settings")}</div>
     <div class="card">
@@ -851,10 +874,11 @@ function openPinSetup() {
   });
 }
 
-function openCategories(kind) {
+function openCategories(kind = "expense") {
   const render = (root) => {
     const cats = S.me.categories.filter((c) => c.kind === kind);
-    root.innerHTML = `<div class="sheet-title">${L(kind === "expense" ? "exp_cats" : "inc_cats")}</div>
+    root.innerHTML = `<div class="sheet-title">${L("categories")}</div>
+      <div class="seg" id="c-kind"><button data-k="expense" class="${kind === "expense" ? "on" : ""}">${L("expense")}</button><button data-k="income" class="${kind === "income" ? "on" : ""}">${L("income")}</button></div>
       <div class="muted" style="font-size:13px;margin:-4px 2px 8px">${L("tap_cat_hint")}</div>
       <div class="card">${cats.map((c) => { const n = subsOf(c.id); return `<div class="row link" data-open="${c.id}"><div class="ico" style="background:${c.color}22">${c.icon}</div><div class="grow"><div class="title">${esc(c.name)}</div>${n.length ? `<div class="sub">${esc(n.map((x) => x.name).join(", "))}</div>` : ""}</div>
         ${c.key === "other" || c.key === "other_in" ? "" : `<button data-del="${c.id}" class="neg" aria-label="delete">✕</button>`}</div>`; }).join("")}</div>
@@ -866,6 +890,7 @@ function openCategories(kind) {
       e.stopPropagation();
       await api(`/api/categories/${b.dataset.del}`, { method: "DELETE" }); await reloadMe(); render(root);
     });
+    $("#c-kind", root).onclick = (e) => { const b = e.target.closest("[data-k]"); if (b && b.dataset.k !== kind) { kind = b.dataset.k; haptic(); render(root); } };
     root.querySelectorAll("[data-open]").forEach((el) => el.onclick = () => openSubcategories(S.cats[el.dataset.open], () => openCategories(kind)));
     $("#c-add", root).onclick = async () => {
       const name = $("#c-name", root).value.trim(); if (!name) return;
@@ -887,7 +912,7 @@ function openSubcategories(cat, back) {
       <div class="card">${subs.length ? subs.map((x) => `<div class="row"><div class="grow">${esc(x.name)}</div><button data-del="${x.id}" class="neg" aria-label="delete">✕</button></div>`).join("") : `<div class="row"><div class="grow muted">${L("no_subs")}</div></div>`}</div>
       <div style="display:flex;gap:8px;margin-top:12px"><input class="field" id="s-name" placeholder="${L("sub_name")}" maxlength="40" style="margin:0">
         <button class="btn" id="s-add" style="width:auto;margin:0;padding:0 18px">${L("add_sub")}</button></div>
-      <button class="btn ghost" id="s-back" style="margin-top:14px">← ${L(cat.kind === "expense" ? "exp_cats" : "inc_cats")}</button>`;
+      <button class="btn ghost" id="s-back" style="margin-top:14px">← ${L("categories")}</button>`;
     root.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
       await api(`/api/subcategories/${b.dataset.del}`, { method: "DELETE" }); await reloadMe(); render(root);
     });
@@ -1005,14 +1030,14 @@ async function renderCards() {
     <div class="head-actions"><h1>${L("my_cards")}</h1>
       <div class="icons"><button class="icon-btn" id="c-add" aria-label="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
     <div class="total-big"><div class="muted">${L("total_balance")}</div>
-      <div class="big">${fmt(sum.balance)} <small class="muted" style="font-size:18px">${L("currency")}</small></div>
-      <div class="muted">${L("all_time")}: <span class="pos">+${fmt(sum.all_income)}</span> · −${fmt(sum.all_expense)}</div></div>
+      <div class="big">${hm(fmt(sum.balance))} <small class="muted" style="font-size:18px">${L("currency")}</small></div>
+      <div class="muted">${L("all_time")}: ${hidden() ? MASK : `<span class="pos">+${fmt(sum.all_income)}</span> · −${fmt(sum.all_expense)}`}</div></div>
     ${[["cash_group", sortAccounts(S.me.accounts.filter((a) => a.kind === "cash"))], ["cards_group", sortAccounts(S.me.accounts.filter((a) => a.kind !== "cash"))]].filter(([, l]) => l.length).map(([title, list], gi, arr) => `
-    <div class="section-title">${L(title)} <span class="muted" style="font-weight:500;letter-spacing:0">${fmt(list.reduce((t, a) => t + (sum.balances[a.id] ?? 0), 0))}</span></div>
+    <div class="section-title">${L(title)} <span class="muted" style="font-weight:500;letter-spacing:0">${hm(fmt(list.reduce((t, a) => t + (sum.balances[a.id] ?? 0), 0)))}</span></div>
     <div class="card">
       ${list.map((a) => `<div class="row link" data-acc="${a.id}">${cardIcon(a)}
         <div class="grow"><div class="title">${esc(a.name)}</div>${a.is_default ? `<div class="sub" style="color:var(--primary);font-weight:600">${L("main")}</div>` : (a.bank && bankById(a.bank) && !a.name.toLowerCase().startsWith(bankById(a.bank).name.toLowerCase().split(" ")[0]) ? `<div class="sub">${esc(bankById(a.bank).name)}</div>` : "")}</div>
-        <div style="text-align:right"><div class="amt">${fmt(sum.balances[a.id] ?? 0)}</div>${nativeLabel(a, sum)}</div>${chev}</div>`).join("")}
+        <div style="text-align:right"><div class="amt">${hm(fmt(sum.balances[a.id] ?? 0))}</div>${hidden() ? "" : nativeLabel(a, sum)}</div>${chev}</div>`).join("")}
       ${gi === arr.length - 1 ? `<div class="row link" id="c-new"><div class="ico" style="background:var(--line);color:var(--primary);font-size:22px">+</div><div class="grow" style="color:var(--primary);font-weight:600">${L("new_card")}</div></div>` : ""}
     </div>`).join("")}`;
   $("#c-add").onclick = $("#c-new").onclick = () => openCardSheet(null);

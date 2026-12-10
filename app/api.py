@@ -165,6 +165,15 @@ async def me(request: Request, user=Depends(current_user)):
     }
 
 
+@router.get("/rates")
+async def rates_board(user=Depends(current_user)):
+    from .rates import board
+    try:
+        return await board()
+    except Exception:
+        raise HTTPException(503, "rate")
+
+
 @router.get("/summary")
 async def summary(user=Depends(current_user)):
     today = svc.local_today()
