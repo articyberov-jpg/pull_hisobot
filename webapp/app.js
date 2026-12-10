@@ -259,16 +259,15 @@ async function renderHome() {
       <div class="line"><span>${L("wallet")}</span><b>${hm(fmt(sum.balance))}</b></div>
       <div class="line" style="margin-top:4px;opacity:.85"><span>${L("this_month")}</span><span>${hm(`+${short(sum.month_income)} · −${short(sum.month_expense)}`)}</span></div>
     </div>
-    <div class="overview" id="overview"></div>
     <form class="quick" id="quick">
       <button type="button" id="q-photo" aria-label="photo"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
       <input id="q-text" placeholder="${L("quick_ph")}" autocomplete="off" enterkeyhint="send">
       <button type="button" id="q-mic" aria-label="voice"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     </form>
     <div class="actions">
-      <button class="action" data-act="expense"><div class="ico" style="color:var(--red)">−</div>${L("expense")}</button>
-      <button class="action" data-act="income"><div class="ico" style="color:var(--green)">+</div>${L("income")}</button>
-      <button class="action" data-act="budget"><div class="ico">🎯</div>${L("budget")}</button>
+      <button class="action" data-act="goals"><div class="ico">🎯</div>${L("tab_goals")}<small class="act-val" id="ov-goals"></small></button>
+      <button class="action" data-act="debts"><div class="ico">🤝</div>${L("tab_debts")}<small class="act-val" id="ov-debts"></small></button>
+      <button class="action" data-act="budget"><div class="ico">📊</div>${L("budget")}</button>
       <button class="action" data-act="cards"><div class="ico">💳</div>${L("acc_title")}</button>
     </div>
     <div class="section-title">${L("recent")} <button id="see-all">${L("see_all")}</button></div>
@@ -281,7 +280,7 @@ async function renderHome() {
   $("#see-all").onclick = () => go("history");
   v.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => {
     const a = b.dataset.act;
-    if (a === "expense" || a === "income") openEntrySheet(null, a);
+    if (a === "goals" || a === "debts") { S.accTab = a; go("cards"); }
     else if (a === "budget") openBudgets();
     else go("cards");
   });
@@ -803,22 +802,17 @@ function openDebtDetail(x) {
   });
 }
 
-async function loadOverview() {
-  const box = $("#overview"); if (!box) return;
+async function loadOverview() {  // small values under the Goals / Debts buttons
   try {
     const o = await api("/api/goals/overview");
-    if (!o.goals && !o.debts) {  // nothing yet: show where goals and debts live
-      box.innerHTML = `<button data-to="goals"><span>🎯 ${L("tab_goals")}</span><b class="add-hint">＋ ${L("add_sub")}</b></button>
-        <button data-to="debts"><span>🤝 ${L("tab_debts")}</span><b class="add-hint">＋ ${L("add_sub")}</b></button>`;
-      box.querySelectorAll("[data-to]").forEach((b) => b.onclick = () => { S.accTab = b.dataset.to; haptic(); go("cards"); });
-      return;
+    const g = $("#ov-goals"), d = $("#ov-debts"); if (!g || !d) return;
+    if (o.goals) g.textContent = hidden() ? "•••" : (o.target ? Math.min(100, Math.round(o.saved / o.target * 100)) : 0) + "%";
+    if (o.owe || o.lent) {
+      const net = o.lent - o.owe;
+      d.textContent = hidden() ? "•••" : (net >= 0 ? "+" : "−") + short(Math.abs(net));
+      d.className = "act-val " + (net >= 0 ? "pos" : "neg");
     }
-    const pct = o.target ? Math.min(100, Math.round(o.saved / o.target * 100)) : 0;
-    box.innerHTML = [o.goals ? `<button data-to="goals"><span>🎯 ${L("overview_goals")}</span><b>${hidden() ? MASK : pct + "%"}</b><div class="goal-bar thin"><i style="width:${pct}%"></i></div></button>` : "",
-      o.owe ? `<button data-to="debts"><span>🔻 ${L("overview_owe")}</span><b class="neg">${hidden() ? MASK : short(o.owe)}</b></button>` : "",
-      o.lent ? `<button data-to="debts"><span>🔺 ${L("overview_lent")}</span><b class="pos">${hidden() ? MASK : short(o.lent)}</b></button>` : ""].join("");
-    box.querySelectorAll("[data-to]").forEach((b) => b.onclick = () => { S.accTab = b.dataset.to; haptic(); go("cards"); });
-  } catch (e) { box.remove(); }
+  } catch (e) {}
 }
 
 /* ---------------- Report ---------------- */
