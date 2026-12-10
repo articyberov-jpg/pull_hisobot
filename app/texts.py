@@ -113,7 +113,8 @@ T = {
             "✍️ <i>tushlik 45k</i>, <i>taksi 18 000</i>, <i>oylik 6 mln</i>\n"
             "🎙 ovozli xabar yuboring\n"
             "🧾 chek rasmini yuboring\n\n"
-            "Qolganini o'zim hisoblayman. Hisobot va statistika — pastdagi «Hisobot» tugmasida. Pro imkoniyatlari: /pro"
+            "Qolganini o'zim hisoblayman. Hisobot va statistika — pastdagi «Hisobot» tugmasida. Pro imkoniyatlari: /pro\n"
+            "🌐 Tilni o'zgartirish: /lang"
         ),
         "ru": (
             "Здравствуйте, {name}! 👋\n\n"
@@ -122,7 +123,8 @@ T = {
             "✍️ <i>обед 45к</i>, <i>такси 18 000</i>, <i>зарплата 6 млн</i>\n"
             "🎙 отправьте голосовое\n"
             "🧾 пришлите фото чека\n\n"
-            "Остальное посчитаю сам. Отчёты и статистика — по кнопке «Hisobot» внизу. Возможности Pro: /pro"
+            "Остальное посчитаю сам. Отчёты и статистика — по кнопке «Hisobot» внизу. Возможности Pro: /pro\n"
+            "🌐 Сменить язык: /lang"
         ),
     },
     "choose_lang": {"uz": "Tilni tanlang / Выберите язык", "ru": "Tilni tanlang / Выберите язык"},

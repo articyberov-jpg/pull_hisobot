@@ -137,9 +137,10 @@ async def cmd_start(m: Message):
     if created and arg.startswith("ref_") and arg[4:].isdigit() and int(arg[4:]) != u.id:
         ref_id = int(arg[4:])
         await svc.set_user(u.id, referred_by=ref_id)
+    if created:  # first the language, then the welcome in that language (cb_lang)
+        await m.answer("🇺🇿 Tilni tanlang\n🇷🇺 Выберите язык", reply_markup=lang_keyboard())
+        return
     await m.answer(t("welcome", user.lang, name=u.first_name or ""), reply_markup=main_keyboard(user.lang, user.id))
-    if created:
-        await m.answer(t("choose_lang", user.lang), reply_markup=lang_keyboard())
 
 
 async def cmd_resetpin(m: Message):
@@ -158,7 +159,7 @@ async def cb_lang(c: CallbackQuery):
     await _user(c)
     await svc.set_user(c.from_user.id, lang=lang)
     await c.message.edit_text(t("lang_set", lang))
-    await c.message.answer(t("help", lang), reply_markup=main_keyboard(lang, c.from_user.id))
+    await c.message.answer(t("welcome", lang, name=c.from_user.first_name or ""), reply_markup=main_keyboard(lang, c.from_user.id))
     await c.answer()
 
 
