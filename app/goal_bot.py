@@ -8,8 +8,21 @@ from . import apptoken, goals as G, services as svc
 from .ai import _AMOUNT_RE, _currency_of, _to_float, _to_int
 from .texts import money, t
 
-LENT = re.compile(r"\b(дал\w*|одолжил\w*)\b.*\bв долг\b|\bв долг\b.*\b(дал\w*|одолжил\w*)\b|qarzga berdim|qarz berdim", re.I)
-OWE = re.compile(r"\bвзял\w*\b.*\bв долг\b|\bв долг\b.*\bвзял\w*|\bзанял\w*\b.*\bу\b|qarz(ga)? oldim", re.I)
+LENT = re.compile(r"\b(дал\w*|одолжил\w*)\b.*\bв долг\b|\bв долг\b.*\b(дал\w*|одолжил\w*)\b|qarz(ga)? berdim|berdim qarz"
+                  r"|\bqarz \w+(ga|ka|qa)\b|\b\w+(ga|ka|qa) qarz\b(?! ?oldim)", re.I)
+OWE = re.compile(r"\bвзял\w*\b.*\bв долг\b|\bв долг\b.*\bвзял\w*|\bзанял\w*\b.*\bу\b|qarz(ga)? oldim|oldim qarz"
+                 r"|\bqarz \w+dan\b|\b\w+dan qarz\b", re.I)
+DEBT_RU = re.compile(r"\bв долг\b", re.I)  # "в долг Алишеру 200к" without a verb: we lent
+
+# Uzbek Cyrillic -> Latin, so "қарз Алишерга" matches the same patterns as "qarz Alisherga"
+_CYR = dict(zip("абвгдежзийклмнопрстуфхцчшъьэюяёўқғҳ",
+                ["a", "b", "v", "g", "d", "e", "j", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f",
+                 "x", "ts", "ch", "sh", "'", "", "e", "yu", "ya", "yo", "o'", "q", "g'", "h"]))
+_UZ_CYR = re.compile(r"[ўқғҳ]|\bқарз|\bqarz", re.I)
+
+
+def latin(text: str) -> str:
+    return "".join(_CYR.get(ch, ch) for ch in text.lower())
 GOT_BACK = re.compile(r"\bвернул\w* мне\b|\bмне вернул\w*|\bотдал\w* мне\b|qarzni qaytardi|\bqaytardi\b", re.I)
 PAID_BACK = re.compile(r"\b(вернул|вернула|отдал|отдала|погасил\w*)\b.*\bдолг|\bдолг\b.*\b(вернул|отдал)\w*|qarz(ni|imni)? (qaytardim|to'ladim|uzdim)", re.I)
 SAVE = re.compile(r"\bотложил\w*|\bв копилку\b|\bна цель\b|\bнакопил\w*|jamg'ardim|yig'dim|maqsadga", re.I)
@@ -36,7 +49,7 @@ def _amount(text: str) -> tuple[float, str, re.Match] | None:
 def _rest(text: str, m: re.Match) -> str:
     rest = (text[: m.start()] + " " + text[m.end():])
     rest = re.sub(r"[$€₽]|\b(usd|eur|rub|руб\w*|доллар\w*|dollar\w*|евро|euro|бакс\w*|k|к|тыс\w*|млн|mln|ming)\b", " ", rest, flags=re.I)
-    words = [w for w in re.findall(r"[\w'ʻ’-]+", rest) if w.lower() not in STOP]
+    words = [w for w in re.findall(r"[\w'ʻ’-]+", rest) if w.lower() not in STOP and latin(w) not in STOP]
     return " ".join(words).strip()
 
 
@@ -63,8 +76,12 @@ async def handle(m, user) -> bool:
     if len(text) > 200:
         return False
     low = text.lower()
+    uz = bool(_UZ_CYR.search(low)) or bool(re.search(r"[a-z]", low))
+    if _UZ_CYR.search(low):
+        low = low + "\n" + latin(low)  # Uzbek written in Cyrillic
     kind = ("got_back" if GOT_BACK.search(low) else "paid_back" if PAID_BACK.search(low) else
             "lent" if LENT.search(low) else "owe" if OWE.search(low) else "save" if SAVE.search(low) else
+            "lent" if DEBT_RU.search(low) and not re.search(r"\bвзял|\bзанял", low) else
             "got_back" if re.search(r"\bвернул\w*\b|\bqaytardi\b", low) else None)  # "Алишер вернул 50к": only if such a debt exists
     if not kind:
         return False
@@ -90,6 +107,8 @@ async def handle(m, user) -> bool:
                          saved=_fmt(info["saved"], g.currency, lang), target=_fmt(g.target, g.currency, lang),
                          pct=info["progress"]), reply_markup=_kb(user.id, lang, "goals"))
         return True
+    if uz:  # "Alisherga" / "Алишерга" / "Alisherdan" -> "Alisher"
+        rest = " ".join(re.sub(r"(?i)(ga|ka|qa|dan|га|ка|қа|дан)$", "", w) if len(w) > 4 else w for w in rest.split())
     person = rest[:64] or "—"
     if kind in ("lent", "owe"):
         await G.create_debt(user.id, direction=kind, person=person[:1].upper() + person[1:], amount=amount,
