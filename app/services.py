@@ -264,7 +264,8 @@ def strip_card_words(desc: str, accs: list[Account], name: str) -> str:
     words = [w for w in desc.split() if not any(_hits_card(f, w.lower()) for f in forms)]
     while words and words[0].lower() in ("с", "со", "через", "картой", "по", "карты", "kartadan", "karta", "bilan", "orqali", "from"):
         words.pop(0)
-    words = [w for w in words if w.lower() not in ("картой", "карты", "kartadan", "bilan", "orqali")]
+    words = [w for w in words if w.lower() not in ("картой", "карты", "карта", "с", "со", "через", "пластика", "пластик",
+                                                   "пластиком", "plastik", "plastikdan", "kartadan", "bilan", "orqali")]
     out = " ".join(words).strip(" ,.-")
     return out[:1].upper() + out[1:] if out else ""
 

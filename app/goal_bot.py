@@ -8,17 +8,18 @@ from . import apptoken, goals as G, services as svc
 from .ai import _AMOUNT_RE, _currency_of, _to_float, _to_int
 from .texts import money, t
 
-LENT = re.compile(r"\b(дал\w*|одолжил\w*)\b.*\bв долг\b|\bв долг\b.*\b(дал\w*|одолжил\w*)\b|qarz(ga)? berdim|berdim qarz"
-                  r"|\bqarz \w+(ga|ka|qa)\b|\b\w+(ga|ka|qa) qarz\b(?! ?oldim)", re.I)
-OWE = re.compile(r"\bвзял\w*\b.*\bв долг\b|\bв долг\b.*\bвзял\w*|\bзанял\w*\b.*\bу\b|qarz(ga)? oldim|oldim qarz"
-                 r"|\bqarz \w+dan\b|\b\w+dan qarz\b", re.I)
+LENT = re.compile(r"\b(дал\w*|одолжил\w*)\b.*\b(в )?(долг|займ)\b|\b(в )?(долг|займ)\b.*\b(дал\w*|одолжил\w*)\b"
+                  r"|\bодолжил\w*\b(?!.*\bу\b)|\bзайм\w* \w+(у|е|ю)\b"
+                  r"|\b[qk]arz\w*\b.*\bberdi|\bberdi\w*\b.*\b[qk]arz|\b[qk]arz \w+(ga|ka|qa)\b|\b\w+(ga|ka|qa) [qk]arz\b(?!.*oldim)", re.I)
+OWE = re.compile(r"\bвзял\w*\b.*\b(в )?(долг|займ)\b|\b(в )?(долг|займ)\b.*\bвзял\w*|\bзанял\w*\b.*\bу\b|\bодолжил\w*\b.*\bу\b"
+                 r"|\b[qk]arz\w*\b.*\boldi|\boldi\w*\b.*\b[qk]arz|\b[qk]arz \w+dan\b|\b\w+dan [qk]arz\b", re.I)
 DEBT_RU = re.compile(r"\bв долг\b", re.I)  # "в долг Алишеру 200к" without a verb: we lent
 
 # Uzbek Cyrillic -> Latin, so "қарз Алишерга" matches the same patterns as "qarz Alisherga"
 _CYR = dict(zip("абвгдежзийклмнопрстуфхцчшъьэюяёўқғҳ",
                 ["a", "b", "v", "g", "d", "e", "j", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f",
                  "x", "ts", "ch", "sh", "'", "", "e", "yu", "ya", "yo", "o'", "q", "g'", "h"]))
-_UZ_CYR = re.compile(r"[ўқғҳ]|\bқарз|\bqarz", re.I)
+_UZ_CYR = re.compile(r"[ўқғҳ]|\b[қк]арз|\b[qk]arz|бердим|олдим", re.I)
 
 
 def latin(text: str) -> str:
@@ -28,7 +29,8 @@ PAID_BACK = re.compile(r"\b(вернул|вернула|отдал|отдала|
 SAVE = re.compile(r"\bотложил\w*|\bв копилку\b|\bна цель\b|\bнакопил\w*|jamg'ardim|yig'dim|maqsadga", re.I)
 STOP = {"дал", "дала", "одолжил", "одолжила", "в", "долг", "взял", "взяла", "занял", "заняла", "у", "мне", "вернул",
         "вернула", "отдал", "отдала", "погасил", "погасила", "qarz", "qarzga", "berdim", "oldim", "qarzni", "qaytardi",
-        "qaytardim", "to'ladim", "uzdim", "qarzimni", "сум", "so'm", "som", "сумов", "и", "ga", "dan", "долга", "часть",
+        "qaytardim", "to'ladim", "uzdim", "qarzimni", "karz", "karzga", "займ", "займа", "пластика", "пластик",
+        "карты", "картой", "с", "со", "plastik", "plastikdan", "kartadan", "karta", "bilan", "дал", "долг", "сум", "so'm", "som", "сумов", "и", "ga", "dan", "долга", "часть",
         "отложил", "отложила", "на", "копилку", "цель", "накопил", "jamg'ardim", "yig'dim", "maqsadga", "uchun"}
 
 
@@ -72,14 +74,16 @@ async def _default_account(uid: int, text: str):
 
 async def handle(m, user) -> bool:
     """True when the message was a debt or a savings phrase and is handled here."""
-    text = (m.text or "").strip()
+    # "к,арз" -> "карз": a stray comma or dot inside a word is a typo
+    text = re.sub(r"(?<=[^\W\d_])[,.](?=[^\W\d_])", "", (m.text or "").strip())
     if len(text) > 200:
         return False
     low = text.lower()
     uz = bool(_UZ_CYR.search(low)) or bool(re.search(r"[a-z]", low))
     if _UZ_CYR.search(low):
         low = low + "\n" + latin(low)  # Uzbek written in Cyrillic
-    kind = ("got_back" if GOT_BACK.search(low) else "paid_back" if PAID_BACK.search(low) else
+    lend_words = re.search(r"\bв долг\b", low) and not re.search(r"\bвернул|\bпогасил", low)  # "отдал в долг" = lent
+    kind = ("got_back" if GOT_BACK.search(low) else "paid_back" if PAID_BACK.search(low) and not lend_words else
             "lent" if LENT.search(low) else "owe" if OWE.search(low) else "save" if SAVE.search(low) else
             "lent" if DEBT_RU.search(low) and not re.search(r"\bвзял|\bзанял", low) else
             "got_back" if re.search(r"\bвернул\w*\b|\bqaytardi\b", low) else None)  # "Алишер вернул 50к": only if such a debt exists
@@ -107,6 +111,8 @@ async def handle(m, user) -> bool:
                          saved=_fmt(info["saved"], g.currency, lang), target=_fmt(g.target, g.currency, lang),
                          pct=info["progress"]), reply_markup=_kb(user.id, lang, "goals"))
         return True
+    if acc and svc.account_hint([acc], text):  # "Амиру с пластика Uzum" -> "Амиру"
+        rest = svc.strip_card_words(rest, [acc], acc.name) or rest
     if uz:  # "Alisherga" / "Алишерга" / "Alisherdan" -> "Alisher"
         rest = " ".join(re.sub(r"(?i)(ga|ka|qa|dan|га|ка|қа|дан)$", "", w) if len(w) > 4 else w for w in rest.split())
     person = rest[:64] or "—"
