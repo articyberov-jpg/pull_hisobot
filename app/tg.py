@@ -144,7 +144,7 @@ async def poll(bot: Bot, handle):
     while True:
         try:
             updates = await bot.call("getUpdates", offset=offset, timeout=50,
-                                     allowed_updates=["message", "callback_query"])
+                                     allowed_updates=["message", "callback_query", "pre_checkout_query"])
         except asyncio.CancelledError:
             raise
         except Exception as e:

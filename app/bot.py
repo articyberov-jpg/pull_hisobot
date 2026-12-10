@@ -5,7 +5,7 @@ import io
 import logging
 from datetime import datetime, timedelta
 
-from . import admin, apptoken
+from . import admin, apptoken, pro
 from .rates import RateError, fmt_orig, fmt_rate
 from .tg import Bot, CallbackQuery, Message, inline, web_app
 
@@ -38,6 +38,10 @@ def main_keyboard(lang: str, user_id: int | None = None) -> dict:
     rows = [[{"text": t("btn_help", lang)}]]
     # The Mini App opens from the blue menu button and the inline buttons under records.
     return {"keyboard": rows, "resize_keyboard": True, "input_field_placeholder": "tushlik 45k"}
+
+
+def pro_keyboard(lang: str, user_id: int) -> dict:
+    return inline([[(t("pro_btn", lang), web_app(apptoken.link(user_id) + "&open=pro"))]])
 
 
 def lang_keyboard() -> dict:
@@ -102,18 +106,20 @@ async def custom_categories(uid: int):
     return [(c.kind, c.name) for c in await svc.categories(uid) if not c.key]
 
 
-async def _save_and_reply(m: Message, status: Message, user, items, source: str, text: str | None = None):
+async def _save_and_reply(m: Message, status: Message, user, items, source: str, text: str | None = None,
+                          note: str = ""):
     transcript = getattr(items, "transcript", "") if source == "voice" else ""
     if not items:
         heard = f"🎤 <i>{html.escape(transcript)}</i>\n\n" if transcript else ""
-        await status.edit_text(heard + t("not_understood", user.lang))
+        await status.edit_text(heard + t("not_understood", user.lang) + note,
+                               reply_markup=pro_keyboard(user.lang, user.id) if note else None)
         return
     try:
         entries = await svc.save_parsed(user.id, items, source, text or transcript or None)
     except RateError:
         await status.edit_text(t("rate_error", user.lang))
         return
-    await status.edit_text(await entries_text(user.id, entries, user.lang, transcript),
+    await status.edit_text(await entries_text(user.id, entries, user.lang, transcript) + note,
                            reply_markup=entry_keyboard(entries, user.lang))
 
 
@@ -309,8 +315,19 @@ async def cb_pay(c: CallbackQuery):
 async def on_text(m: Message):
     user = await _user(m)
     status = await m.answer(t("thinking", user.lang))
-    items = await parse_text(m.text, svc.local_today(), await custom_categories(user.id), user.lang, user.currency or "UZS")
-    await _save_and_reply(m, status, user, items, "text", m.text)
+    use_ai = await pro.consume(user.id, "ai")
+    items = await parse_text(m.text, svc.local_today(), await custom_categories(user.id), user.lang, user.currency or "UZS",
+                             use_ai=use_ai)
+    note = "" if use_ai else t("limit_ai", user.lang, limit=settings.free_ai_daily)
+    await _save_and_reply(m, status, user, items, "text", m.text, note)
+
+
+async def _media_allowed(m: Message, user) -> bool:
+    if await pro.consume(user.id, "media"):
+        return True
+    await m.answer(t("limit_media", user.lang, used=settings.free_media_daily, limit=settings.free_media_daily),
+                   reply_markup=pro_keyboard(user.lang, user.id))
+    return False
 
 
 async def on_voice(m: Message):
@@ -319,12 +336,15 @@ async def on_voice(m: Message):
     if media.file_size and media.file_size > MAX_FILE:
         await m.answer(t("photo_too_big", user.lang))
         return
+    if not await _media_allowed(m, user):
+        return
     status = await m.answer(t("thinking", user.lang))
     mime = "video/mp4" if m.video_note else (getattr(media, "mime_type", None) or "audio/ogg")
     try:
         items = await parse_media(await m._bot.download(media.file_id), mime, svc.local_today(),
                                   await custom_categories(user.id), "voice", user.lang, user.currency or "UZS")
     except AIError as e:
+        await pro.refund(user.id, "media")
         await status.edit_text(t("ai_error", user.lang, reason=html.escape(str(e))))
         return
     await _save_and_reply(m, status, user, items, "voice")
@@ -332,6 +352,12 @@ async def on_voice(m: Message):
 
 async def on_photo(m: Message):
     user = await _user(m)
+    reply = m._d.get("reply_to_message")
+    if reply and m.photo:
+        pay = await pro.payment_for_reply(user.id, reply.get("message_id"))
+        if pay:
+            await on_payment_proof(m, user, pay)
+            return
     if m.photo:
         file_id, mime = m.photo[-1].file_id, "image/jpeg"
     else:
@@ -339,11 +365,14 @@ async def on_photo(m: Message):
             await m.answer(t("photo_too_big", user.lang))
             return
         file_id, mime = m.document.file_id, m.document.mime_type
+    if not await _media_allowed(m, user):
+        return
     status = await m.answer(t("thinking", user.lang))
     try:
         items = await parse_media(await m._bot.download(file_id), mime, svc.local_today(),
                                   await custom_categories(user.id), "photo", user.lang, user.currency or "UZS")
     except AIError as e:
+        await pro.refund(user.id, "media")
         await status.edit_text(t("ai_error", user.lang, reason=html.escape(str(e))))
         return
     # A caption like "kartadan" or "kecha" refines the receipt.
@@ -401,7 +430,7 @@ async def setup_bot(bot: Bot):
         BOT_USERNAME_ANY = me.get("username")
     cmds = [("start", "Boshlash / Начать"), ("today", "Bugun / Сегодня"), ("week", "Hafta / Неделя"),
             ("month", "Oy / Месяц"), ("balance", "Balans / Баланс"), ("undo", "Bekor qilish / Отменить"),
-            ("lang", "Til / Язык"), ("aicheck", "AI tekshiruvi / Проверка AI"), ("help", "Yordam / Помощь")]
+            ("lang", "Til / Язык"), ("pro", "Pro"), ("aicheck", "AI tekshiruvi / Проверка AI"), ("help", "Yordam / Помощь")]
     await bot.call("setMyCommands", commands=[{"command": c, "description": d} for c, d in cmds])
     if settings.webapp_url:
         await bot.call("setChatMenuButton", menu_button={"type": "web_app", "text": "Hisobot",
@@ -439,15 +468,111 @@ async def on_group_message(bot: Bot, raw: dict):
         await admin.handle_command(bot, cmd, arg)
 
 
+# ---------- Pro ----------
+
+async def cmd_pro(m: Message):
+    user = await _user(m)
+    p = {x["id"]: x for x in pro.plans()}
+    text = t("pro_info", user.lang, ai=settings.free_ai_daily, media=settings.free_media_daily,
+             month=money(p["month"]["uzs"], "uz").rsplit(" ", 1)[0], year=money(p["year"]["uzs"], "uz").rsplit(" ", 1)[0])
+    if pro.is_pro(user):
+        text = t("pro_active", user.lang, until=pro.until_text(user.pro_until)) + "\n\n" + text
+    await m.answer(text, reply_markup=pro_keyboard(user.lang, user.id))
+
+
+async def send_card_request(bot: Bot, user, pay) -> None:
+    """Bot message with the card number; the payer answers it with a screenshot of the transfer."""
+    holder = f"\n{html.escape(settings.pay_card_name)}" if settings.pay_card_name else ""
+    msg = await bot.send_message(user.id, t("pay_card", user.lang, plan=t("plan_" + pay.plan, user.lang),
+                                            amount=money(pay.amount, user.lang), card=html.escape(settings.pay_card),
+                                            holder=holder),
+                                 reply_markup={"force_reply": True, "input_field_placeholder": "📎 скриншот / skrinshot"})
+    await pro.update_payment(pay.id, prompt_msg_id=msg.message_id)
+
+
+async def on_payment_proof(m: Message, user, pay):
+    await pro.update_payment(pay.id, status="proof")
+    await m.answer(t("pay_proof_got", user.lang))
+    if not admin.CHAT:
+        log.warning("payment %s has a receipt but ADMIN_CHAT_ID is not set", pay.id)
+        return
+    who = admin._who(user.first_name, user.username, user.id)
+    try:
+        await m._bot.call("copyMessage", chat_id=admin.CHAT, from_chat_id=m.chat_id, message_id=m.message_id)
+        await m._bot.send_message(
+            admin.CHAT, f"💳 <b>Оплата Pro переводом</b>\n\n👤 {who}\n🆔 <code>{user.id}</code>\n"
+                        f"📦 {t('plan_' + pay.plan, 'ru')} — {money(pay.amount, 'ru')}\n\nПроверьте поступление на карту.",
+            reply_markup=inline([[("✅ Подтвердить", f"pp:ok:{pay.id}"), ("✖️ Отклонить", f"pp:no:{pay.id}")]]))
+    except Exception as e:
+        log.warning("payment proof to admin failed: %s", e)
+
+
+async def cb_payment_review(c: CallbackQuery):
+    if c.message.chat_id != admin.CHAT:
+        await c.answer()
+        return
+    _, action, pid = (c.data.split(":") + ["", ""])[:3]
+    pay = await pro.get_payment(int(pid)) if pid.isdigit() else None
+    if not pay or pay.status in ("paid", "rejected"):
+        await c.answer("Уже обработано")
+        return
+    user = await svc.get_user(pay.user_id)
+    lang = user.lang if user else "ru"
+    by = html.escape(c.from_user.first_name or "")
+    if action == "ok":
+        until = await pro.complete(pay.id)
+        await c.message.edit_text(html.escape(c.message.text or "") + f"\n\n✅ Подтверждено ({by}). Pro до {pro.until_text(until)}.")
+        try:
+            await c._bot.send_message(pay.user_id, t("pay_ok", lang, until=pro.until_text(until)))
+        except Exception:
+            pass
+    else:
+        await pro.update_payment(pay.id, status="rejected")
+        await c.message.edit_text(html.escape(c.message.text or "") + f"\n\n✖️ Отклонено ({by}).")
+        try:
+            await c._bot.send_message(pay.user_id, t("pay_rejected", lang))
+        except Exception:
+            pass
+    await c.answer()
+
+
+async def on_pre_checkout(bot: Bot, q: dict):
+    payload = q.get("invoice_payload", "")
+    ok = payload.startswith("pro:") and q.get("currency") == "XTR"
+    pay = await pro.get_payment(int(payload.split(":")[1])) if ok and payload.split(":")[1].isdigit() else None
+    ok = bool(pay and pay.status == "pending" and pay.user_id == q["from"]["id"] and pay.amount == q.get("total_amount"))
+    await bot.call("answerPreCheckoutQuery", pre_checkout_query_id=q["id"], ok=ok,
+                   error_message=None if ok else "Payment expired, please try again")
+
+
+async def on_successful_payment(m: Message):
+    sp = m._d["successful_payment"]
+    payload = sp.get("invoice_payload", "")
+    user = await _user(m)
+    if not payload.startswith("pro:"):
+        return
+    pay_id = int(payload.split(":")[1])
+    until = await pro.complete(pay_id, sp.get("telegram_payment_charge_id"))
+    if until:
+        await m.answer(t("pay_ok", user.lang, until=pro.until_text(until)))
+        if admin.CHAT:
+            pay = await pro.get_payment(pay_id)
+            try:
+                await admin.send(m._bot, f"⭐ <b>Оплата Pro через Stars</b>\n\n👤 {admin._who(user.first_name, user.username, user.id)}\n"
+                                         f"📦 {t('plan_' + pay.plan, 'ru')} — {pay.amount} ⭐\nPro до {pro.until_text(until)}")
+            except Exception:
+                pass
+
+
 # ---------- routing ----------
 
 COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd_today, "week": cmd_week,
             "month": cmd_month, "balance": cmd_balance, "aicheck": cmd_aicheck, "undo": cmd_undo,
-            "resetpin": cmd_resetpin}
+            "resetpin": cmd_resetpin, "pro": cmd_pro}
 BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}
-CALLBACKS = [("bc:", admin.cb_broadcast), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
+CALLBACKS = [("bc:", admin.cb_broadcast), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
              ("cat:", cb_category_menu), ("setacc:", cb_set_account), ("acc:", cb_account_menu)]
 
 
@@ -461,7 +586,13 @@ async def handle_update(bot: Bot, update: dict):
                     return
             await c.answer()
             return
+        if "pre_checkout_query" in update:
+            await on_pre_checkout(bot, update["pre_checkout_query"])
+            return
         raw = update.get("message")
+        if raw and raw.get("successful_payment") and raw.get("chat", {}).get("type") == "private":
+            await on_successful_payment(Message(bot, raw))
+            return
         if raw and raw.get("chat", {}).get("type") in ("group", "supergroup"):
             await on_group_message(bot, raw)
             return

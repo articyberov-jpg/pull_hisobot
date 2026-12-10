@@ -264,8 +264,9 @@ async def check() -> str:
         return f"Ошибка / Xato: {e}"
 
 
-async def parse_text(text: str, today: date, custom=(), lang: str = "ru", default_cur: str = "UZS") -> list[ParsedEntry]:
-    if _gemini() is None:
+async def parse_text(text: str, today: date, custom=(), lang: str = "ru", default_cur: str = "UZS",
+                     use_ai: bool = True) -> list[ParsedEntry]:
+    if _gemini() is None or not use_ai:
         return rule_parse(text, today, default_cur)
     try:
         return await _ask([f"User message: {text}"], today, list(custom), "text", lang, default_cur)

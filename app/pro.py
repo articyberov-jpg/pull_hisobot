@@ -1,0 +1,174 @@
+"""Pull Hisobot Pro: plans, daily limits for free users, payments (Telegram Stars and card transfer)."""
+import html
+import logging
+from datetime import datetime, timedelta
+
+from sqlalchemy import func, select
+
+from . import services as svc
+from .config import settings
+from .db import Entry, Payment, Session, User, utcnow
+
+log = logging.getLogger(__name__)
+BOT = None  # set by setup(); used for notices that happen outside a chat update
+PLAN_DAYS = {"month": 30, "year": 365}
+REF_BONUS_DAYS = 7  # inviter gets this much Pro when the friend makes REF_ENTRIES records
+REF_ENTRIES = 3
+
+
+def plans() -> list[dict]:
+    return [
+        {"id": "month", "days": 30, "uzs": settings.pro_month_uzs, "stars": settings.pro_month_stars},
+        {"id": "year", "days": 365, "uzs": settings.pro_year_uzs, "stars": settings.pro_year_stars,
+         "per_month": round(settings.pro_year_uzs / 12 / 100) * 100},
+    ]
+
+
+def plan(pid: str) -> dict | None:
+    return next((p for p in plans() if p["id"] == pid), None)
+
+
+def is_pro(user: User) -> bool:
+    return bool(user.pro_until and svc.as_utc(user.pro_until) > utcnow())
+
+
+def usage(user: User) -> dict:
+    today = svc.local_today().isoformat()
+    fresh = user.usage_day != today
+    return {"pro": is_pro(user), "pro_until": svc.as_utc(user.pro_until).isoformat() if is_pro(user) else None,
+            "ai_used": 0 if fresh else (user.usage_ai or 0), "ai_limit": settings.free_ai_daily,
+            "media_used": 0 if fresh else (user.usage_media or 0), "media_limit": settings.free_media_daily}
+
+
+async def consume(uid: int, kind: str) -> bool:
+    """Count one AI use ("ai" text or "media" voice/photo). False when a free user is over today's limit."""
+    today = svc.local_today().isoformat()
+    async with Session() as s:
+        user = await s.get(User, uid)
+        if not user:
+            return True
+        if user.usage_day != today:
+            user.usage_day, user.usage_ai, user.usage_media = today, 0, 0
+        field, limit = ("usage_ai", settings.free_ai_daily) if kind == "ai" else ("usage_media", settings.free_media_daily)
+        used = getattr(user, field) or 0
+        if not is_pro(user) and used >= limit:
+            await s.commit()
+            return False
+        setattr(user, field, used + 1)
+        await s.commit()
+    return True
+
+
+async def refund(uid: int, kind: str) -> None:
+    """Give a use back when the AI failed."""
+    async with Session() as s:
+        user = await s.get(User, uid)
+        field = "usage_ai" if kind == "ai" else "usage_media"
+        if user and (getattr(user, field) or 0) > 0:
+            setattr(user, field, getattr(user, field) - 1)
+            await s.commit()
+
+
+async def grant(uid: int, days: int) -> datetime | None:
+    """Add days of Pro (on top of the current period). days <= 0 takes Pro away."""
+    async with Session() as s:
+        user = await s.get(User, uid)
+        if not user:
+            return None
+        if days <= 0:
+            user.pro_until = None
+        else:
+            start = max(svc.as_utc(user.pro_until), utcnow()) if user.pro_until else utcnow()
+            user.pro_until = start + timedelta(days=days)
+        await s.commit()
+        return user.pro_until
+
+
+async def pro_count() -> int:
+    async with Session() as s:
+        return await s.scalar(select(func.count()).select_from(User).where(User.pro_until > utcnow())) or 0
+
+
+def until_text(dt: datetime | None) -> str:
+    return svc.as_utc(dt).astimezone(settings.tz).strftime("%d.%m.%Y") if dt else "—"
+
+
+# ---------- payments ----------
+
+async def new_payment(uid: int, pid: str, method: str) -> Payment:
+    p = plan(pid)
+    async with Session() as s:
+        # one open card request per user: an older unpaid one is replaced
+        if method == "card":
+            for old in (await s.scalars(select(Payment).where(Payment.user_id == uid, Payment.method == "card",
+                                                              Payment.status == "pending"))).all():
+                old.status = "rejected"
+        pay = Payment(user_id=uid, plan=pid, method=method, amount=p["stars"] if method == "stars" else p["uzs"])
+        s.add(pay)
+        await s.commit()
+        return pay
+
+
+async def get_payment(pid: int) -> Payment | None:
+    async with Session() as s:
+        return await s.get(Payment, pid)
+
+
+async def update_payment(pid: int, **fields) -> None:
+    async with Session() as s:
+        pay = await s.get(Payment, pid)
+        if pay:
+            for k, v in fields.items():
+                setattr(pay, k, v)
+            await s.commit()
+
+
+async def payment_for_reply(uid: int, msg_id: int) -> Payment | None:
+    async with Session() as s:
+        return await s.scalar(select(Payment).where(Payment.user_id == uid, Payment.prompt_msg_id == msg_id,
+                                                    Payment.status == "pending"))
+
+
+async def complete(pay_id: int, charge_id: str | None = None) -> datetime | None:
+    """Mark paid and extend Pro. Safe to call twice."""
+    async with Session() as s:
+        pay = await s.get(Payment, pay_id)
+        if not pay or pay.status == "paid":
+            return None
+        pay.status, pay.paid_at, pay.charge_id = "paid", utcnow(), charge_id or pay.charge_id
+        uid, days = pay.user_id, PLAN_DAYS.get(pay.plan, 30)
+        await s.commit()
+    return await grant(uid, days)
+
+
+# ---------- invite bonus ----------
+
+async def check_referral(uid: int) -> None:
+    """When an invited user makes REF_ENTRIES records, the inviter gets REF_BONUS_DAYS of Pro (once per friend)."""
+    async with Session() as s:
+        user = await s.get(User, uid)
+        if not user or not user.referred_by or user.ref_rewarded:
+            return
+        n = await s.scalar(select(func.count()).select_from(Entry).where(Entry.user_id == uid, Entry.deleted_at.is_(None)))
+        if (n or 0) < REF_ENTRIES:
+            return
+        user.ref_rewarded = True
+        inviter = user.referred_by
+        friend = user.first_name or "…"
+        await s.commit()
+    until = await grant(inviter, REF_BONUS_DAYS)
+    if until and BOT:
+        inv = await svc.get_user(inviter)
+        ru = (inv.lang if inv else "uz") == "ru"
+        text = (f"🎁 Ваш друг {html.escape(friend)} начал вести учёт! Вам +{REF_BONUS_DAYS} дней Pro — до {until_text(until)}."
+                if ru else f"🎁 Do'stingiz {html.escape(friend)} hisob yuritishni boshladi! Sizga +{REF_BONUS_DAYS} kun Pro — {until_text(until)} gacha.")
+        try:
+            await BOT.send_message(inviter, text)
+        except Exception as e:
+            log.info("bonus notice failed: %s", e)
+
+
+def setup(bot) -> None:
+    global BOT
+    BOT = bot
+    svc.ENTRY_HOOKS.append(check_referral)

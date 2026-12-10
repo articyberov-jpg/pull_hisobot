@@ -25,6 +25,15 @@ class Settings:
     # Private Telegram group for admin notices (new users, weekly growth report). Empty = off.
     admin_chat_id: int | None = None  # filled below (tolerates spaces and quotes in .env)
     admin_report_time: str = os.getenv("ADMIN_REPORT_TIME", "10:00")  # weekly report, Mondays
+    # Pro plan. Prices in so'm (card transfer) and Telegram Stars; limits for free users per day.
+    pro_month_uzs: int = int(os.getenv("PRO_MONTH_UZS") or 24900)
+    pro_year_uzs: int = int(os.getenv("PRO_YEAR_UZS") or 199000)
+    pro_month_stars: int = int(os.getenv("PRO_MONTH_STARS") or 150)
+    pro_year_stars: int = int(os.getenv("PRO_YEAR_STARS") or 1200)
+    free_ai_daily: int = int(os.getenv("FREE_AI_DAILY") or 10)
+    free_media_daily: int = int(os.getenv("FREE_MEDIA_DAILY") or 2)
+    pay_card: str = os.getenv("PAY_CARD", "")  # card number for transfers, e.g. "8600 1234 5678 9012"
+    pay_card_name: str = os.getenv("PAY_CARD_NAME", "")  # card holder shown to the payer
     dev_user_id: int | None = int(os.getenv("DEV_USER_ID")) if os.getenv("DEV_USER_ID") else None
 
     @property

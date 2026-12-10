@@ -50,7 +50,7 @@ T = {
             "✍️ <i>tushlik 45k</i>, <i>taksi 18 000</i>, <i>oylik 6 mln</i>\n"
             "🎙 ovozli xabar yuboring\n"
             "🧾 chek rasmini yuboring\n\n"
-            "Qolganini o'zim hisoblayman. Hisobot va statistika — «Ochish» tugmasida."
+            "Qolganini o'zim hisoblayman. Hisobot va statistika — pastdagi «Hisobot» tugmasida. Pro imkoniyatlari: /pro"
         ),
         "ru": (
             "Здравствуйте, {name}! 👋\n\n"
@@ -59,7 +59,7 @@ T = {
             "✍️ <i>обед 45к</i>, <i>такси 18 000</i>, <i>зарплата 6 млн</i>\n"
             "🎙 отправьте голосовое\n"
             "🧾 пришлите фото чека\n\n"
-            "Остальное посчитаю сам. Отчёты и статистика — по кнопке «Открыть»."
+            "Остальное посчитаю сам. Отчёты и статистика — по кнопке «Hisobot» внизу. Возможности Pro: /pro"
         ),
     },
     "choose_lang": {"uz": "Tilni tanlang / Выберите язык", "ru": "Tilni tanlang / Выберите язык"},
@@ -199,6 +199,50 @@ T = {
     "photo_too_big": {"uz": "Rasm juda katta", "ru": "Фото слишком большое"},
 }
 
+
+T.update({
+    "pro_btn": {"uz": "👑 Pro", "ru": "👑 Pro"},
+    "limit_media": {
+        "uz": "🔒 Bugungi ovozli xabar va chek limiti tugadi ({used}/{limit}).\n\n👑 <b>Pro</b> bilan — cheklovsiz. Yoki ertaga davom eting, summani matn bilan ham yozishingiz mumkin.",
+        "ru": "🔒 Лимит голосовых и чеков на сегодня закончился ({used}/{limit}).\n\n👑 С <b>Pro</b> — без ограничений. Или продолжите завтра, а пока можно писать сумму текстом.",
+    },
+    "limit_ai": {
+        "uz": "\n\n<i>Bugungi AI limiti tugadi ({limit}/{limit}) — oddiy rejimda yozildi. 👑 Pro bilan AI cheklovsiz.</i>",
+        "ru": "\n\n<i>AI-лимит на сегодня закончился ({limit}/{limit}) — записал в простом режиме. 👑 С Pro AI без ограничений.</i>",
+    },
+    "pro_info": {
+        "uz": ("👑 <b>Pull Hisobot Pro</b>\n\n"
+               "• 🎙 Ovozli xabarlar va 🧾 cheklar — cheklovsiz\n"
+               "• 🤖 AI tahlil — cheklovsiz\n"
+               "• 📊 Excel'ga yuklab olish\n\n"
+               "Bepul: kuniga {ai} ta AI yozuv va {media} ta ovoz/chek.\n\n"
+               "💳 {month} so'm / oy yoki {year} so'm / yil\n⭐ yoki Telegram Stars bilan\n\n"
+               "🎁 Do'stingizni taklif qiling: u 3 ta yozuv qilsa — sizga +7 kun Pro."),
+        "ru": ("👑 <b>Pull Hisobot Pro</b>\n\n"
+               "• 🎙 Голосовые и 🧾 чеки — без ограничений\n"
+               "• 🤖 AI-разбор — без ограничений\n"
+               "• 📊 Выгрузка в Excel\n\n"
+               "Бесплатно: {ai} AI-записей и {media} голосовых/чеков в день.\n\n"
+               "💳 {month} сум / месяц или {year} сум / год\n⭐ или через Telegram Stars\n\n"
+               "🎁 Пригласите друга: когда он сделает 3 записи — вам +7 дней Pro."),
+    },
+    "pro_active": {"uz": "👑 Pro faol — {until} gacha.", "ru": "👑 Pro активен до {until}."},
+    "pay_card": {
+        "uz": ("💳 <b>Pro — {plan}</b>\n\nSumma: <b>{amount}</b>\nKarta: <code>{card}</code>{holder}\n\n"
+               "1. Shu kartaga summani o'tkazing.\n2. To'lov chekining skrinshotini <b>shu xabarga javob qilib</b> yuboring.\n\n"
+               "Tekshiruvdan so'ng Pro yoqiladi (odatda bir necha daqiqa)."),
+        "ru": ("💳 <b>Pro — {plan}</b>\n\nСумма: <b>{amount}</b>\nКарта: <code>{card}</code>{holder}\n\n"
+               "1. Переведите сумму на эту карту.\n2. Отправьте скриншот чека <b>ответом на это сообщение</b>.\n\n"
+               "После проверки Pro включится (обычно в течение нескольких минут)."),
+    },
+    "plan_month": {"uz": "1 oy", "ru": "1 месяц"},
+    "plan_year": {"uz": "1 yil", "ru": "1 год"},
+    "pay_proof_got": {"uz": "✅ Chek qabul qilindi. Tekshirib, Pro'ni yoqamiz.", "ru": "✅ Чек получен. Проверим и включим Pro."},
+    "pay_ok": {"uz": "🎉 Pro yoqildi — {until} gacha. Rahmat!", "ru": "🎉 Pro включён до {until}. Спасибо!"},
+    "pay_rejected": {"uz": "❌ To'lov tasdiqlanmadi. Savol bo'lsa, chekni qayta yuboring.",
+                     "ru": "❌ Оплата не подтверждена. Если это ошибка, отправьте чек ещё раз."},
+    "pay_card_off": {"uz": "Karta orqali to'lov hozircha yoqilmagan.", "ru": "Оплата переводом пока не подключена."},
+})
 
 def t(key: str, lang: str, **kw) -> str:
     s = T[key].get(lang) or T[key]["uz"]

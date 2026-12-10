@@ -31,6 +31,11 @@ class User(Base):
     currency: Mapped[str | None] = mapped_column(String(3), nullable=True)  # default currency of bare amounts
     pin_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     referred_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    pro_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    usage_day: Mapped[str | None] = mapped_column(String(10), nullable=True)  # local date of the counters below
+    usage_ai: Mapped[int | None] = mapped_column(Integer, nullable=True, default=0)  # AI text entries today
+    usage_media: Mapped[int | None] = mapped_column(Integer, nullable=True, default=0)  # voice + receipt photos today
+    ref_rewarded: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)  # inviter got the bonus
 
 
 class Account(Base):
@@ -44,6 +49,20 @@ class Account(Base):
     currency: Mapped[str | None] = mapped_column(String(3), nullable=True, default="UZS")  # start_balance currency
     bank: Mapped[str | None] = mapped_column(String(32), nullable=True)  # bank key, e.g. "kapital" (colour in the app)
     network: Mapped[str | None] = mapped_column(String(16), nullable=True)  # humo | uzcard | visa | mastercard | unionpay
+
+
+class Payment(Base):
+    __tablename__ = "payments"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    plan: Mapped[str] = mapped_column(String(16))  # month | year
+    method: Mapped[str] = mapped_column(String(16))  # stars | card | admin
+    amount: Mapped[int] = mapped_column(BigInteger, default=0)  # so'm, or stars for method=stars
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | proof | paid | rejected
+    prompt_msg_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # bot message the receipt replies to
+    charge_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Category(Base):
@@ -100,7 +119,10 @@ async def init_db() -> None:
         for table, cols in (("entries", (("orig_currency", "VARCHAR(3)"), ("orig_amount", "FLOAT"), ("fx_rate", "FLOAT"))),
                             ("accounts", (("currency", "VARCHAR(3)"), ("bank", "VARCHAR(32)"), ("network", "VARCHAR(16)"))),
                             ("users", (("report_time", "VARCHAR(5)"), ("theme", "VARCHAR(8)"), ("currency", "VARCHAR(3)"),
-                                       ("pin_hash", "VARCHAR(64)"), ("referred_by", "BIGINT")))):
+                                       ("pin_hash", "VARCHAR(64)"), ("referred_by", "BIGINT"),
+                                       ("pro_until", "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "DATETIME"),
+                                       ("usage_day", "VARCHAR(10)"), ("usage_ai", "INTEGER"), ("usage_media", "INTEGER"),
+                                       ("ref_rewarded", "BOOLEAN")))):
             existing = await conn.run_sync(lambda c, t=table: {col["name"] for col in inspect(c).get_columns(t)})
             for name, ddl in cols:
                 if name not in existing:

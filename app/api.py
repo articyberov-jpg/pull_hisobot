@@ -129,7 +129,9 @@ async def me(request: Request, user=Depends(current_user)):
     info = {"id": user.id, "first_name": user.first_name, "username": user.username, "lang": user.lang,
             "daily_report": user.daily_report, "weekly_report": user.weekly_report, "reminders": user.reminders,
             "report_time": user.report_time or settings.daily_report_time, "theme": user.theme or "auto",
-            "currency": user.currency or "UZS", "pin": bool(user.pin_hash)}
+            "currency": user.currency or "UZS", "pin": bool(user.pin_hash),
+            "pro": bool(user.pro_until and svc.as_utc(user.pro_until) > svc.utcnow()),
+            "pro_until": svc.as_utc(user.pro_until).isoformat() if user.pro_until else None}
     if not request.state.pin_ok:
         return {"locked": True, "user": info}
     cats = await svc.categories(user.id)
@@ -238,24 +240,31 @@ class ParseIn(BaseModel):
 
 @router.post("/parse")
 async def parse(body: ParseIn, user=Depends(current_user)):
-    items = await parse_text(body.text, svc.local_today(), await _custom(user.id), user.lang, user.currency or "UZS")
+    from . import pro
+    use_ai = await pro.consume(user.id, "ai")
+    items = await parse_text(body.text, svc.local_today(), await _custom(user.id), user.lang, user.currency or "UZS",
+                             use_ai=use_ai)
     try:
         saved = await svc.save_parsed(user.id, items, "app", body.text) if items else []
     except RateError:
         raise HTTPException(503, "rate")
-    return {"entries": [entry_json(e) for e in saved]}
+    return {"entries": [entry_json(e) for e in saved], "ai_limit": not use_ai}
 
 
 @router.post("/parse-media")
 async def parse_file(file: UploadFile = File(...), mode: str = Form("photo"), user=Depends(current_user)):
+    from . import pro
     data = await file.read()
     if len(data) > 20 * 1024 * 1024:
         raise HTTPException(413, "too big")
+    if not await pro.consume(user.id, "media"):
+        raise HTTPException(402, "limit")
     try:
         items = await parse_media(data, file.content_type or "image/jpeg", svc.local_today(), await _custom(user.id),
                                   "voice" if mode == "voice" else "photo", user.lang,
                                   user.currency or "UZS")
     except AIError:
+        await pro.refund(user.id, "media")
         raise HTTPException(503, "ai")
     try:
         saved = await svc.save_parsed(user.id, items, "voice" if mode == "voice" else "photo") if items else []
@@ -490,7 +499,9 @@ async def set_pin(body: PinSetIn, user=Depends(current_user)):
 
 @router.get("/export.xlsx")
 async def export_xlsx(user=Depends(current_user)):
-    from . import xlsx
+    from . import pro, xlsx
+    if not pro.is_pro(user):
+        raise HTTPException(402, "pro")
     from .texts import t as tr
     ru = user.lang == "ru"
     rows = await svc.list_entries(user.id, limit=10**6)
@@ -531,3 +542,55 @@ async def export_csv(user=Depends(current_user)):
 async def delete_data(user=Depends(current_user)):
     await svc.delete_all_data(user.id)
     return {"ok": True}
+
+
+# ---------- Pro ----------
+
+class PlanIn(BaseModel):
+    plan: str = Field(pattern="^(month|year)$")
+
+
+def _bot():
+    from main import STATE
+    bot = STATE.get("bot")
+    if not bot:
+        raise HTTPException(503, "bot")
+    return bot
+
+
+@router.get("/pro")
+async def pro_status(user=Depends(current_user)):
+    from sqlalchemy import func, select
+    from . import pro
+    from .db import User
+    async with Session() as s:
+        invited = await s.scalar(select(func.count()).select_from(User).where(User.referred_by == user.id)) or 0
+        rewarded = await s.scalar(select(func.count()).select_from(User).where(
+            User.referred_by == user.id, User.ref_rewarded.is_(True))) or 0
+    return {**pro.usage(user), "plans": pro.plans(), "card": bool(settings.pay_card), "stars": bool(settings.bot_token),
+            "invited": invited, "rewarded": rewarded, "ref_days": pro.REF_BONUS_DAYS, "ref_entries": pro.REF_ENTRIES}
+
+
+@router.post("/pro/stars")
+async def pro_stars(body: PlanIn, user=Depends(current_user)):
+    from . import pro
+    bot = _bot()
+    pay = await pro.new_payment(user.id, body.plan, "stars")
+    ru = user.lang == "ru"
+    title = "Pull Hisobot Pro — " + ({"month": "1 месяц", "year": "1 год"} if ru else {"month": "1 oy", "year": "1 yil"})[body.plan]
+    desc = ("Голосовые, чеки и AI без ограничений, выгрузка в Excel" if ru
+            else "Ovozli xabarlar, cheklar va AI cheklovsiz, Excel'ga yuklab olish")
+    link = await bot.call("createInvoiceLink", title=title, description=desc, payload=f"pro:{pay.id}",
+                          currency="XTR", prices=[{"label": title, "amount": pay.amount}])
+    return {"link": link}
+
+
+@router.post("/pro/card")
+async def pro_card(body: PlanIn, user=Depends(current_user)):
+    from . import pro
+    from .bot import send_card_request
+    if not settings.pay_card:
+        raise HTTPException(400, "card payments are off")
+    pay = await pro.new_payment(user.id, body.plan, "card")
+    await send_card_request(_bot(), user, pay)
+    return {"ok": True, "amount": pay.amount, "card": settings.pay_card, "holder": settings.pay_card_name}

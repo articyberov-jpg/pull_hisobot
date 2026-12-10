@@ -12,6 +12,7 @@ const INIT = (() => {
   return v;
 })();
 // Signed per-user token that the bot puts into every link (?t=...): works even when initData is missing.
+let OPEN = (() => { try { return new URLSearchParams(location.search).get("open") || ""; } catch (e) { return ""; } })();
 const LINK_TOKEN = (() => {
   let v = new URLSearchParams(location.search).get("t") || sessionStorage.getItem("ph_t") || "";
   if (v) sessionStorage.setItem("ph_t", v);
@@ -58,6 +59,17 @@ const I18N = {
     cards: "Kartalar", my_cards: "Mening kartalarim", total_balance: "Umumiy balans", all_time: "Butun davr",
     main: "Asosiy", new_card: "Yangi karta", add_card: "Karta qo'shish", card_name: "Karta nomi",
     card_name_ph: "masalan: Uzum Bank", initial_balance: "Boshlang'ich balans", currency_l: "Valyuta",
+    pro_pitch: "Ovoz, cheklar va AI — cheklovsiz", pro_try: "Sinash", pro_until: "Pro faol — {d} gacha",
+    pro_free_now: "Hozir: bepul tarif", today_usage: "Bugun ishlatildi", voice_photo: "Ovoz va cheklar",
+    pro_r_ai: "AI yozuvlar", pro_r_voice: "Ovozli xabarlar", pro_r_photo: "Chek rasmlari", pro_r_basic: "Oddiy yozuvlar va hisobotlar",
+    per_day: "{n} / kun", shared_limit: "ovoz bilan birga", plan_month: "1 oy", plan_year: "1 yil",
+    per_month_eq: "oyiga {n}", buy: "Sotib olish", extend: "Uzaytirish", free_pro: "Bepul Pro",
+    invite_friend: "Do'stni taklif qiling", ref_rule: "U {n} ta yozuv qilsa — sizga +{d} kun Pro", ref_got: "bonus olindi",
+    pro_note: "💜 Pro bilan siz Pull Hisobot rivojini qo'llab-quvvatlaysiz. Bepul qismi hamma uchun ochiq qoladi.",
+    pro_on: "Pro yoqildi 🎉", limit_media: "Bugungi ovoz/chek limiti tugadi", ai_limit_short: "AI limiti tugadi",
+    pay_by_card: "Karta orqali to'lov", plan: "Tarif", amount: "Summa", card_number: "Karta raqami", copied: "Nusxalandi",
+    cp_1: "Summani shu kartaga o'tkazing.", cp_2: "Bot chatida rekvizitlar bilan xabar keldi — unga chek skrinshotini javob qilib yuboring.",
+    cp_3: "Tekshiruvdan so'ng Pro yoqiladi va bot xabar beradi.", go_chat: "Bot chatiga o'tish",
     bank: "Bank", choose_bank: "Bankni tanlang", search_bank: "Bank qidirish", other_bank: "Boshqa bank",
     pay_system: "To'lov tizimi",
     make_main: "Asosiy qilish", add: "Qo'shish", delete_card: "Kartani o'chirish",
@@ -100,6 +112,17 @@ const I18N = {
     cards: "Карты", my_cards: "Мои карты", total_balance: "Общий баланс", all_time: "За всё время",
     main: "Основная", new_card: "Новая карта", add_card: "Новая карта", card_name: "Название",
     card_name_ph: "например: Uzum Bank", initial_balance: "Начальный баланс", currency_l: "Валюта",
+    pro_pitch: "Голос, чеки и AI — без ограничений", pro_try: "Попробовать", pro_until: "Pro активен до {d}",
+    pro_free_now: "Сейчас: бесплатный тариф", today_usage: "Использовано сегодня", voice_photo: "Голос и чеки",
+    pro_r_ai: "AI-записи", pro_r_voice: "Голосовые", pro_r_photo: "Фото чеков", pro_r_basic: "Простые записи и отчёты",
+    per_day: "{n} / день", shared_limit: "вместе с голосом", plan_month: "1 месяц", plan_year: "1 год",
+    per_month_eq: "{n} в месяц", buy: "Купить", extend: "Продлить", free_pro: "Pro бесплатно",
+    invite_friend: "Пригласите друга", ref_rule: "Когда он сделает {n} записи — вам +{d} дней Pro", ref_got: "бонусов получено",
+    pro_note: "💜 С Pro вы поддерживаете развитие Pull Hisobot. Бесплатная часть остаётся открытой для всех.",
+    pro_on: "Pro включён 🎉", limit_media: "Лимит голоса/чеков на сегодня закончился", ai_limit_short: "AI-лимит закончился",
+    pay_by_card: "Оплата картой", plan: "Тариф", amount: "Сумма", card_number: "Номер карты", copied: "Скопировано",
+    cp_1: "Переведите сумму на эту карту.", cp_2: "В чат с ботом пришло сообщение с реквизитами — ответьте на него скриншотом чека.",
+    cp_3: "После проверки Pro включится, бот сообщит.", go_chat: "Перейти в чат с ботом",
     bank: "Банк", choose_bank: "Выберите банк", search_bank: "Поиск банка", other_bank: "Другой банк",
     pay_system: "Платёжная система",
     make_main: "Сделать основной", add: "Добавить", delete_card: "Удалить карту",
@@ -219,7 +242,7 @@ async function renderHome() {
     try {
       const r = await api("/api/parse", { method: "POST", json: { text } });
       if (!r.entries.length) { toast(L("not_found_amount")); input.disabled = false; input.oninput(); return; }
-      haptic("medium"); toast(L("added_n", { n: r.entries.length })); renderHome();
+      haptic("medium"); toast(L("added_n", { n: r.entries.length }) + (r.ai_limit ? " · " + L("ai_limit_short") : "")); renderHome();
     } catch (e) { toast(L("ai_fail")); input.disabled = false; input.oninput(); }
   };
 }
@@ -232,7 +255,7 @@ $("#photo-input").onchange = async (ev) => {
     const r = await api("/api/parse-media", { method: "POST", body: fd });
     toast(r.entries.length ? L("added_n", { n: r.entries.length }) : L("not_found_amount"));
     haptic("medium"); render();
-  } catch (e) { toast(L("ai_fail")); }
+  } catch (e) { if (e.message.startsWith("402")) { toast(L("limit_media")); openPro(); } else toast(L("ai_fail")); }
 };
 
 /* ---------------- History ---------------- */
@@ -512,6 +535,9 @@ async function renderProfile() {
       <div class="stat"><b id="st-count">—</b><span>${L("entries_total")}</span></div>
       <div class="stat"><b id="st-streak">—</b><span>${L("streak")}</span></div>
     </div>
+    <div class="pro-banner${u.pro ? " on" : ""}" data-go="pro"><div class="pro-crown">👑</div>
+      <div class="grow"><b>Pull Hisobot Pro</b><span>${u.pro ? L("pro_until", { d: fmtDate(u.pro_until) }) : L("pro_pitch")}</span></div>
+      <div class="pro-cta">${u.pro ? "✓" : L("pro_try")}</div></div>
     <div class="section-title">${L("categories")}</div>
     <div class="card">
       <div class="row link" data-go="cats-expense"><div class="ico" style="background:#E5484D22">📉</div><div class="grow">${L("exp_cats")}</div><span class="muted">${nExp}</span>${chev}</div>
@@ -538,13 +564,13 @@ async function renderProfile() {
     <div class="card">
       <div class="row link" data-go="budgets"><div class="ico" style="background:#6C47FF22">🎯</div><div class="grow">${L("budgets")}</div>${chev}</div>
       <div class="row link" data-go="accounts"><div class="ico" style="background:#14B8A622">💳</div><div class="grow">${L("accounts")}</div>${chev}</div>
-      <div class="row link" data-go="export"><div class="ico" style="background:#16A34A22">📊</div><div class="grow">${L("export_xlsx")}</div>${chev}</div>
+      <div class="row link" data-go="export"><div class="ico" style="background:#16A34A22">📊</div><div class="grow">${L("export_xlsx")}</div>${u.pro ? "" : `<span class="pro-tag">PRO</span>`}${chev}</div>
     </div>
     <div class="card">
       <div class="row link" data-go="share"><div class="ico" style="background:#0EA5E922">🎁</div><div class="grow">${L("share")}<div class="sub" id="st-invited"></div></div>${chev}</div>
     </div>
     <div class="card"><div class="row link" data-go="delete"><div class="ico" style="background:#E5484D22">🗑</div><div class="grow neg">${L("delete_data")}</div>${chev}</div></div>
-    <div class="foot">Pull Hisobot · ${L("version")} 1.1.0</div>`;
+    <div class="foot">Pull Hisobot · ${L("version")} 1.2.0</div>`;
   api("/api/stats").then((st) => {
     if (!$("#st-since")) return;
     $("#st-since").textContent = st.since ? st.since.split("-").reverse().join(".") : "—";
@@ -576,7 +602,8 @@ async function renderProfile() {
     if (g === "lang") { const lang = S.lang === "uz" ? "ru" : "uz"; await api("/api/settings", { method: "PATCH", json: { lang } }); await boot(); }
     else if (g === "budgets") openBudgets();
     else if (g === "accounts") go("cards");
-    else if (g === "export") exportCsv();
+    else if (g === "export") u.pro ? exportCsv() : openPro();
+    else if (g === "pro") openPro();
     else if (g === "share") shareBot();
     else if (g === "delete") { if (await confirmDialog(L("delete_confirm"))) { await api("/api/data", { method: "DELETE" }); await boot(); } }
     else openCategories(g.split("-")[1]);
@@ -588,6 +615,78 @@ function shareBot() {
   const link = `https://t.me/${bot}?start=ref_${S.me.user.id}`;
   const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(L("share_text"))}`;
   if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url);
+}
+
+/* ---------------- Pro ---------------- */
+const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
+async function openPro() {
+  openSheet(`<div class="empty"><div class="spinner"></div></div>`);
+  let P;
+  try { P = await api("/api/pro"); } catch (e) { toast("Error " + e.message); closeSheet(); return; }
+  const bar = (used, limit) => P.pro ? `<b class="inf">∞</b>` :
+    `<div class="pbar"><i style="width:${Math.min(100, used / limit * 100)}%"></i></div><span class="muted">${used}/${limit}</span>`;
+  const cell = (v) => v === true ? "✓" : v === false ? "—" : v;
+  const rows = [["🤖", L("pro_r_ai"), L("per_day", { n: P.ai_limit }), "∞"], ["🎙", L("pro_r_voice"), L("per_day", { n: P.media_limit }), "∞"],
+    ["🧾", L("pro_r_photo"), L("shared_limit"), "∞"], ["📊", "Excel", false, true], ["✍️", L("pro_r_basic"), true, true]];
+  const price = (n) => fmt(n) + " " + L("currency");
+  const plan = (p) => `<div class="plan">
+      <div class="plan-head"><div><b>${L("plan_" + p.id)}</b>${p.per_month ? `<div class="sub">${L("per_month_eq", { n: price(p.per_month) })}</div>` : ""}</div>
+        ${p.per_month ? `<span class="save">−${Math.round(100 - p.per_month / P.plans[0].uzs * 100)}%</span>` : ""}</div>
+      <div class="plan-btns">
+        ${P.card ? `<button class="btn" data-card="${p.id}">💳 ${price(p.uzs)}</button>` : ""}
+        ${P.stars ? `<button class="btn ghost" data-stars="${p.id}">⭐ ${p.stars} Stars</button>` : ""}
+      </div></div>`;
+  $("#sheet-body").innerHTML = `
+    <div class="pro-hero"><div class="pro-crown big">👑</div><h2>Pull Hisobot Pro</h2>
+      <div class="muted">${P.pro ? L("pro_until", { d: fmtDate(P.pro_until) }) : L("pro_free_now")}</div></div>
+    <div class="section-title">${L("today_usage")}</div>
+    <div class="card">
+      <div class="row"><div class="grow">🤖 ${L("pro_r_ai")}</div>${bar(P.ai_used, P.ai_limit)}</div>
+      <div class="row"><div class="grow">🎙 ${L("voice_photo")}</div>${bar(P.media_used, P.media_limit)}</div>
+    </div>
+    <div class="pro-table">
+      <div class="pt-head"><span></span><span>Free</span><span>Pro</span></div>
+      ${rows.map(([i, n, f, p]) => `<div class="pt-row"><span>${i} ${n}</span><span>${cell(f)}</span><span class="pro-col">${cell(p)}</span></div>`).join("")}
+    </div>
+    <div class="section-title">${P.pro ? L("extend") : L("buy")}</div>
+    ${P.plans.map(plan).join("")}
+    <div class="section-title">${L("free_pro")}</div>
+    <div class="card"><div class="row link" id="pro-ref"><div class="ico" style="background:#16A34A22">🎁</div>
+      <div class="grow">${L("invite_friend")}<div class="sub">${L("ref_rule", { n: P.ref_entries, d: P.ref_days })}</div>
+      <div class="sub">${L("invited")}: ${P.invited} · ${L("ref_got")}: ${P.rewarded}</div></div>
+      <svg class="chev" viewBox="0 0 24 24" style="width:18px"><path d="M9 6l6 6-6 6"/></svg></div></div>
+    <div class="foot" style="margin-top:12px">${L("pro_note")}</div>`;
+  const body = $("#sheet-body");
+  $("#pro-ref", body).onclick = shareBot;
+  body.querySelectorAll("[data-stars]").forEach((b) => b.onclick = async () => {
+    haptic("medium");
+    try {
+      const { link } = await api("/api/pro/stars", { method: "POST", json: { plan: b.dataset.stars } });
+      if (tg?.openInvoice) tg.openInvoice(link, async (status) => {
+        if (status === "paid") { toast(L("pro_on")); await reloadMe(); closeSheet(); render(); }
+      }); else window.open(link);
+    } catch (e) { toast("Error " + e.message); }
+  });
+  body.querySelectorAll("[data-card]").forEach((b) => b.onclick = async () => {
+    haptic("medium");
+    try {
+      const r = await api("/api/pro/card", { method: "POST", json: { plan: b.dataset.card } });
+      openCardPay(r, b.dataset.card);
+    } catch (e) { toast("Error " + e.message); }
+  });
+}
+function openCardPay(r, planId) {
+  openSheet(`<div class="sheet-title" style="text-align:center">💳 ${L("pay_by_card")}</div>
+    <div class="card">
+      <div class="row"><div class="grow">${L("plan")}</div><b>${L("plan_" + planId)}</b></div>
+      <div class="row"><div class="grow">${L("amount")}</div><b>${fmt(r.amount)} ${L("currency")}</b></div>
+      <div class="row link" id="cp-copy"><div class="grow">${L("card_number")}<div class="sub">${esc(r.holder || "")}</div></div><b>${esc(r.card)}</b><span class="muted" style="margin-left:6px">⧉</span></div>
+    </div>
+    <ol class="steps"><li>${L("cp_1")}</li><li>${L("cp_2")}</li><li>${L("cp_3")}</li></ol>
+    <button class="btn" id="cp-chat">${L("go_chat")}</button>`, (root) => {
+    $("#cp-copy", root).onclick = () => { navigator.clipboard?.writeText(r.card.replace(/\s/g, "")); haptic(); toast(L("copied")); };
+    $("#cp-chat", root).onclick = () => tg?.close ? tg.close() : closeSheet();
+  });
 }
 
 /* ---------------- Theme & PIN ---------------- */
@@ -903,6 +1002,7 @@ async function boot() {
   applyTheme();
   if (S.me.locked) { showLock(); return; }
   go(S.tab);
+  if (OPEN === "pro") { OPEN = ""; openPro(); }
 }
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { haptic(); go(b.dataset.tab); });
 $("#fab").onclick = () => { haptic("medium"); openEntrySheet(null, "expense"); };

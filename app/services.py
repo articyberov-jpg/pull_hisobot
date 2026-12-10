@@ -13,7 +13,8 @@ from .db import Account, Budget, Category, Entry, Session, User, utcnow
 from .texts import EXPENSE_CATEGORIES, INCOME_CATEGORIES, category_name
 
 TZ = settings.tz
-NEW_USER_HOOKS: list = []  # async fn(uid) run in background when a user is created (admin notice)
+NEW_USER_HOOKS: list = []
+ENTRY_HOOKS: list = []  # async fn(uid) run in background after records are added (invite bonus)
 _BG: set = set()
 
 
@@ -198,6 +199,8 @@ async def save_parsed(uid: int, items: list[ParsedEntry], source: str, text: str
             s.add(e)
             out.append(e)
         await s.commit()
+    for hook in ENTRY_HOOKS:
+        _bg(hook(uid))
     return out
 
 
@@ -215,7 +218,9 @@ async def create_entry(uid: int, kind: str, amount: int, category_id: int | None
                   batch=secrets.token_hex(6))
         s.add(e)
         await s.commit()
-        return e
+    for hook in ENTRY_HOOKS:
+        _bg(hook(uid))
+    return e
 
 
 async def get_entry(uid: int, entry_id: int) -> Entry | None:

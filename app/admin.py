@@ -82,7 +82,13 @@ async def weekly_text() -> str:
         f"✍️ Активных (делали записи): <b>{s['active']}</b>",
         f"🧾 Записей за неделю: <b>{s['entries']}</b>", "",
         f"👥 Всего пользователей: <b>{s['total']}</b>",
+        f"👑 С Pro сейчас: <b>{await pro_count()}</b>",
     ])
+
+
+async def pro_count() -> int:
+    from .pro import pro_count as n
+    return await n()
 
 
 async def weekly_loop(bot: Bot) -> None:
@@ -115,11 +121,13 @@ HELP = ("🛠 <b>Команды админ-группы</b>\n\n"
         "/top — самые активные за 7 дней\n"
         "/user 123456 или /user @username — карточка пользователя\n"
         "/broadcast текст — рассылка всем пользователям (с подтверждением)\n"
+        "/givepro @username 30 — выдать Pro на N дней\n"
+        "/takepro @username — забрать Pro\n"
         "/chatid — ID этой группы\n"
         "/admin — этот список")
 ADMIN_COMMANDS = [("stats", "Итоги за 7 дней"), ("today", "За сегодня"), ("month", "За 30 дней"),
                   ("users", "Новые пользователи"), ("top", "Самые активные"), ("user", "Карточка пользователя"),
-                  ("broadcast", "Рассылка всем"), ("chatid", "ID группы"), ("admin", "Список команд")]
+                  ("broadcast", "Рассылка всем"), ("givepro", "Выдать Pro"), ("takepro", "Забрать Pro"), ("chatid", "ID группы"), ("admin", "Список команд")]
 _pending: dict[str, str] = {}  # broadcast key -> text waiting for confirmation
 
 
@@ -138,6 +146,7 @@ async def period_text(title: str, **kw) -> str:
         f"✍️ Активных: <b>{s['active']}</b>",
         f"🧾 Записей: <b>{s['entries']}</b>", "",
         f"👥 Всего пользователей: <b>{s['total']}</b>",
+        f"👑 С Pro сейчас: <b>{await pro_count()}</b>",
     ])
 
 
@@ -193,6 +202,26 @@ async def handle_command(bot: Bot, cmd: str, arg: str) -> bool:
             ref = await svc.get_user(u.referred_by)
             lines.append("➡️ Пришёл по ссылке: " + (_who(ref.first_name, ref.username, ref.id) if ref else str(u.referred_by)))
         await say("\n".join(lines))
+    elif cmd in ("givepro", "takepro"):
+        from . import pro
+        parts = arg.split()
+        u = await svc.find_user(parts[0]) if parts else None
+        if not u:
+            await say("Напишите так: <code>/givepro @username 30</code> или <code>/takepro 123456789</code>")
+            return True
+        if cmd == "takepro":
+            await pro.grant(u.id, 0)
+            await say(f"👑 Pro снят: {_who(u.first_name, u.username, u.id)}")
+            return True
+        days = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 30
+        until = await pro.grant(u.id, days)
+        await say(f"👑 {_who(u.first_name, u.username, u.id)}: +{days} дн. Pro, до {pro.until_text(until)}")
+        try:
+            ru = u.lang == "ru"
+            await bot.send_message(u.id, (f"🎁 Вам подарили Pro на {days} дн. — до {pro.until_text(until)}!" if ru
+                                          else f"🎁 Sizga {days} kunlik Pro sovg'a qilindi — {pro.until_text(until)} gacha!"))
+        except Exception:
+            pass
     elif cmd == "broadcast":
         if not arg:
             await say("Напишите так: <code>/broadcast Текст сообщения</code>\nБот покажет его и спросит подтверждение.")

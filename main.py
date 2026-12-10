@@ -39,7 +39,7 @@ async def lifespan(app: FastAPI):
         if settings.bot_mode == "webhook" and settings.webapp_url:
             try:
                 await bot.call("setWebhook", url=f"{settings.webapp_url}/tg/{WEBHOOK_SECRET}",
-                               secret_token=WEBHOOK_SECRET, allowed_updates=["message", "callback_query"])
+                               secret_token=WEBHOOK_SECRET, allowed_updates=["message", "callback_query", "pre_checkout_query"])
                 log.info("Bot webhook set to %s/tg/…", settings.webapp_url)
             except Exception:
                 log.exception("setWebhook failed")
@@ -53,6 +53,8 @@ async def lifespan(app: FastAPI):
         tasks.append(asyncio.create_task(report_loop(bot)))
         from app import admin
         admin.setup(bot)
+        from app import pro
+        pro.setup(bot)
         tasks.append(asyncio.create_task(admin.setup_commands(bot)))
         tasks.append(asyncio.create_task(admin.startup_ping(bot)))
         tasks.append(asyncio.create_task(admin.weekly_loop(bot)))
