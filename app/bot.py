@@ -35,8 +35,7 @@ def open_app_action(user_id: int) -> dict:
 
 
 def main_keyboard(lang: str, user_id: int | None = None) -> dict:
-    rows = [[{"text": t("btn_today", lang)}, {"text": t("btn_month", lang)}],
-            [{"text": t("btn_balance", lang)}, {"text": t("btn_help", lang)}]]
+    rows = [[{"text": t("btn_help", lang)}]]
     # The Mini App opens from the blue menu button and the inline buttons under records.
     return {"keyboard": rows, "resize_keyboard": True, "input_field_placeholder": "tushlik 45k"}
 
