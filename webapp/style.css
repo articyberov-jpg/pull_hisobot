@@ -128,7 +128,7 @@ h1 { font-size: 28px; margin: 4px 0 14px; letter-spacing: -.02em; }
   background: var(--bg); border-radius: 26px 26px 0 0; transform: translateY(105%); transition: transform .28s cubic-bezier(.2, .8, .2, 1); z-index: 21;
   padding: 8px 16px calc(16px + var(--safe-b)); visibility: hidden; }
 body.sheet-open #sheet { transform: none; visibility: visible; }
-.entry-foot { position: sticky; bottom: 0; margin: 10px -16px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+.entry-foot { position: static; bottom: 0; margin: 10px -16px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
   background: var(--bg); border-top: 1px solid var(--line); box-shadow: 0 -8px 20px rgba(0, 0, 0, .06); z-index: 2; }
 .amount-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 4px 6px; }
 .amt-cat { color: var(--hint); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -247,3 +247,10 @@ body { min-height: 100vh; }
 .steps { padding-left: 20px; line-height: 1.5; font-size: 14px; }
 .steps li { margin-bottom: 6px; }
 body.sheet-open #toast { bottom: auto; top: calc(16px + env(safe-area-inset-top)); }
+
+/* description being typed: hide keypad, keep the amount line and Save */
+.typing .entry-foot .keypad { display: none; }
+.typing .entry-foot { position: static; box-shadow: none; }
+#e-desc { scroll-margin: 80px; }
+@media (min-height: 560px) { .entry-foot { position: sticky; } }
+@media (max-height: 559px) { .entry-foot { box-shadow: none; border-top: 0; } }

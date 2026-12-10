@@ -422,6 +422,10 @@ function openEntrySheet(entry, kind = "expense") {
     $("#e-date", root).onchange = (e) => { if (e.target.value) { st.date = e.target.value; draw(root); } };
     const keepDesc = (e) => { st.description = e.target.value; };
     ["input", "change", "keyup", "compositionend", "blur"].forEach((ev) => $("#e-desc", root).addEventListener(ev, keepDesc));
+    // While the phone keyboard is open, fold the amount keypad so the description field stays visible.
+    $("#e-desc", root).addEventListener("focus", (e) => { root.classList.add("typing"); setTimeout(() => e.target.scrollIntoView({ block: "center", behavior: "smooth" }), 250); });
+    $("#e-desc", root).addEventListener("blur", () => setTimeout(() => root.classList.remove("typing"), 150));
+    $("#e-desc", root).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
     $("#e-acc", root).onclick = (e) => { const b = e.target.closest("[data-a]"); if (b) { st.account_id = +b.dataset.a; draw(root); } };
     $("#e-cats", root).onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { st.category_id = +b.dataset.c; haptic(); draw(root); } };
     const press = (p) => {
