@@ -44,6 +44,9 @@ const I18N = {
     voice_hint: "Ovozli xabarni bot chatiga yuboring — men hisoblab yozib qo'yaman", reading: "Chek o'qilmoqda…",
     added_n: "{n} ta yozuv qo'shildi", cash: "Naqd", card: "Karta", no_tip: "Maslahat uchun yetarli ma'lumot yo'q",
     all: "Hammasi", currency: "so'm", no_budgets: "Budjet qo'yilmagan", set_limit: "Limit qo'yish",
+    f_category: "Kategoriya", f_period: "Davr", p_all: "Butun davr", p_today: "Bugun", p_yesterday: "Kecha",
+    p_week: "So'nggi 7 kun", p_month: "Shu oy", p_prev_month: "O'tgan oy", p_custom: "Boshqa davr", p_from: "Dan", p_to: "Gacha",
+    apply: "Qo'llash", reset: "Tozalash",
     cards: "Kartalar", my_cards: "Mening kartalarim", total_balance: "Umumiy balans", all_time: "Butun davr",
     main: "Asosiy", new_card: "Yangi karta", add_card: "Karta qo'shish", card_name: "Karta nomi",
     card_name_ph: "masalan: Uzum Bank", initial_balance: "Boshlang'ich balans", currency_l: "Valyuta",
@@ -73,6 +76,9 @@ const I18N = {
     voice_hint: "Отправьте голосовое в чат бота — я посчитаю и запишу", reading: "Читаю чек…",
     added_n: "Добавлено записей: {n}", cash: "Наличные", card: "Карта", no_tip: "Пока мало данных для совета",
     all: "Все", currency: "сум", no_budgets: "Бюджеты не заданы", set_limit: "Задать лимит",
+    f_category: "Категория", f_period: "Период", p_all: "Всё время", p_today: "Сегодня", p_yesterday: "Вчера",
+    p_week: "Последние 7 дней", p_month: "Этот месяц", p_prev_month: "Прошлый месяц", p_custom: "Свой период", p_from: "С", p_to: "По",
+    apply: "Применить", reset: "Сбросить",
     cards: "Карты", my_cards: "Мои карты", total_balance: "Общий баланс", all_time: "За всё время",
     main: "Основная", new_card: "Новая карта", add_card: "Новая карта", card_name: "Название",
     card_name_ph: "например: Uzum Bank", initial_balance: "Начальный баланс", currency_l: "Валюта",
@@ -208,8 +214,30 @@ $("#photo-input").onchange = async (ev) => {
 };
 
 /* ---------------- History ---------------- */
+const HF = { kind: "", q: "", cat: null, period: "all", from: null, to: null };  // history filters
+
+function periodRange(p) {
+  const d = new Date(); const iso = localISO;
+  const day = (n) => { const x = new Date(d); x.setDate(x.getDate() + n); return iso(x); };
+  if (p === "today") return [iso(d), iso(d)];
+  if (p === "yesterday") return [day(-1), day(-1)];
+  if (p === "week") return [day(-6), iso(d)];
+  if (p === "month") return [iso(new Date(d.getFullYear(), d.getMonth(), 1)), iso(d)];
+  if (p === "prev_month") return [iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)), iso(new Date(d.getFullYear(), d.getMonth(), 0))];
+  if (p === "custom") return [HF.from, HF.to];
+  return [null, null];
+}
+function periodLabel() {
+  if (HF.period === "custom") {
+    const f = (x) => x ? x.split("-").reverse().slice(0, 2).join(".") : "…";
+    return `${f(HF.from)} – ${f(HF.to)}`;
+  }
+  return L("p_" + HF.period);
+}
+
 async function renderHistory() {
   const v = $("#view");
+  const cat = HF.cat ? catOf(HF.cat) : null;
   v.innerHTML = `
     <div class="head-actions"><h1>${S.historyDeleted ? L("deleted") : L("history")}</h1>
       <div class="icons">
@@ -217,20 +245,28 @@ async function renderHistory() {
         `<button class="icon-btn" id="h-export" aria-label="export"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
          <button class="icon-btn" id="h-deleted" aria-label="deleted"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}
       </div></div>
-    <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="h-q" placeholder="${L("search")}"></div>
+    <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="h-q" placeholder="${L("search")}" value="${esc(HF.q)}"></div>
     <div class="chips" id="h-kind">
-      <button class="chip on" data-k="">${L("all")}</button><button class="chip" data-k="expense">${L("expense")}</button><button class="chip" data-k="income">${L("income")}</button>
+      ${[["", "all"], ["expense", "expense"], ["income", "income"]].map(([k, l]) => `<button class="chip ${HF.kind === k ? "on" : ""}" data-k="${k}">${L(l)}</button>`).join("")}
+    </div>
+    <div class="chips filter-row">
+      <button class="chip filter ${cat ? "on" : ""}" id="h-cat">${cat ? `${cat.icon} ${esc(cat.name)}` : `🗂 ${L("f_category")}`}
+        ${cat ? `<span class="x" data-clear="cat">✕</span>` : `<span class="caret">▾</span>`}</button>
+      <button class="chip filter ${HF.period !== "all" ? "on" : ""}" id="h-period">📅 ${HF.period !== "all" ? esc(periodLabel()) : L("f_period")}
+        ${HF.period !== "all" ? `<span class="x" data-clear="period">✕</span>` : `<span class="caret">▾</span>`}</button>
     </div>
     <div class="muted" id="h-count" style="margin:4px 4px 0;font-size:14px"></div>
     <div id="h-list"></div>`;
-  let kind = "", q = "";
   const load = async () => {
-    const params = new URLSearchParams({ limit: 500 }); if (q) params.set("q", q); if (kind) params.set("kind", kind);
+    const params = new URLSearchParams({ limit: 1000 });
+    if (HF.q) params.set("q", HF.q); if (HF.kind) params.set("kind", HF.kind); if (HF.cat) params.set("category_id", HF.cat);
+    const [a, b] = periodRange(HF.period); if (a) params.set("start", a); if (b) params.set("end", b);
     if (S.historyDeleted) params.set("deleted", "true");
     const { entries } = await api("/api/entries?" + params);
     const total = entries.reduce((s, e) => s + (e.kind === "income" ? e.amount : -e.amount), 0);
     $("#h-count").textContent = `${entries.length} ${L("entries_n")} · ${total >= 0 ? "+" : "−"}${fmt(Math.abs(total))}`;
-    if (!entries.length) { $("#h-list").innerHTML = `<div class="empty">${q ? L("nothing_found") : L("no_entries")}</div>`; return; }
+    const filtered = HF.q || HF.cat || HF.period !== "all" || HF.kind;
+    if (!entries.length) { $("#h-list").innerHTML = `<div class="empty">${filtered ? L("nothing_found") : L("no_entries")}</div>`; return; }
     const groups = {};
     entries.forEach((e) => (groups[e.date] ||= []).push(e));
     $("#h-list").innerHTML = Object.entries(groups).map(([d, list]) => {
@@ -239,14 +275,60 @@ async function renderHistory() {
     }).join("");
     bindEntryRows($("#h-list"), entries);
   };
-  let timer; $("#h-q").oninput = (e) => { clearTimeout(timer); timer = setTimeout(() => { q = e.target.value.trim(); load(); }, 250); };
-  $("#h-kind").onclick = (e) => { const b = e.target.closest("[data-k]"); if (!b) return; kind = b.dataset.k; $("#h-kind").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b)); load(); };
+  let timer; $("#h-q").oninput = (e) => { clearTimeout(timer); timer = setTimeout(() => { HF.q = e.target.value.trim(); load(); }, 250); };
+  $("#h-kind").onclick = (e) => {
+    const b = e.target.closest("[data-k]"); if (!b) return; HF.kind = b.dataset.k;
+    if (HF.cat && HF.kind && catOf(HF.cat).kind !== HF.kind) HF.cat = null;
+    renderHistory();
+  };
+  $("#h-cat").onclick = (e) => { if (e.target.dataset.clear) { HF.cat = null; renderHistory(); } else openCategoryFilter(); };
+  $("#h-period").onclick = (e) => { if (e.target.dataset.clear) { HF.period = "all"; renderHistory(); } else openPeriodFilter(); };
   if (S.historyDeleted) $("#h-back").onclick = () => { S.historyDeleted = false; renderHistory(); };
   else {
     $("#h-deleted").onclick = () => { S.historyDeleted = true; renderHistory(); };
     $("#h-export").onclick = exportCsv;
   }
   await load();
+}
+
+function openCategoryFilter() {
+  const kinds = HF.kind ? [HF.kind] : ["expense", "income"];
+  openSheet("", (root) => {
+    root.innerHTML = `<div class="sheet-title">${L("f_category")}</div>
+      <div class="card"><div class="row link" data-c=""><div class="ico" style="background:var(--primary-soft)">🗂</div><div class="grow">${L("all")}</div>${!HF.cat ? "✓" : ""}</div></div>
+      ${kinds.map((k) => `<div class="section-title">${L(k)}</div><div class="card">${S.me.categories.filter((c) => c.kind === k).map((c) =>
+        `<div class="row link" data-c="${c.id}"><div class="ico" style="background:${c.color}22">${c.icon}</div><div class="grow">${esc(c.name)}</div>${HF.cat === c.id ? `<b style="color:var(--primary)">✓</b>` : ""}</div>`).join("")}</div>`).join("")}`;
+    root.querySelectorAll("[data-c]").forEach((el) => el.onclick = () => {
+      HF.cat = el.dataset.c ? +el.dataset.c : null; haptic(); closeSheet(); renderHistory();
+    });
+  });
+}
+
+function openPeriodFilter() {
+  const opts = ["all", "today", "yesterday", "week", "month", "prev_month", "custom"];
+  openSheet("", (root) => {
+    const today = localISO(new Date());
+    root.innerHTML = `<div class="sheet-title">${L("f_period")}</div>
+      <div class="card">${opts.map((p) => `<div class="row link" data-p="${p}"><div class="grow">${L("p_" + p)}</div>${HF.period === p ? `<b style="color:var(--primary)">✓</b>` : ""}</div>`).join("")}</div>
+      <div id="p-custom" class="${HF.period === "custom" ? "" : "hidden"}">
+        <div style="display:flex;gap:8px">
+          <label style="flex:1"><span class="muted" style="font-size:13px">${L("p_from")}</span><input type="date" class="field" id="p-from" max="${today}" value="${HF.from || ""}"></label>
+          <label style="flex:1"><span class="muted" style="font-size:13px">${L("p_to")}</span><input type="date" class="field" id="p-to" max="${today}" value="${HF.to || today}"></label>
+        </div>
+        <button class="btn" id="p-apply">${L("apply")}</button>
+      </div>`;
+    root.querySelectorAll("[data-p]").forEach((el) => el.onclick = () => {
+      const p = el.dataset.p; haptic();
+      if (p === "custom") { $("#p-custom", root).classList.remove("hidden"); return; }
+      HF.period = p; closeSheet(); renderHistory();
+    });
+    $("#p-apply", root).onclick = () => {
+      let a = $("#p-from", root).value, b = $("#p-to", root).value;
+      if (!a && !b) return;
+      if (a && b && a > b) [a, b] = [b, a];
+      HF.period = "custom"; HF.from = a || null; HF.to = b || null; closeSheet(); renderHistory();
+    };
+  });
 }
 
 function exportCsv() {

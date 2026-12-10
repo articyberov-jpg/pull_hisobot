@@ -155,3 +155,9 @@ body.sheet-open #sheet-backdrop { opacity: 1; pointer-events: auto; }
 .cardchip span { position: absolute; left: 6px; top: 8px; width: 9px; height: 7px; border-radius: 2px; background: rgba(255, 255, 255, .75); }
 .cardchip::after { content: ""; position: absolute; right: -10px; bottom: -12px; width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, .18); }
 .inline-input { border: 0; outline: 0; background: transparent; text-align: right; width: 55%; padding: 4px 0; color: var(--text); }
+
+/* History filters */
+.filter-row { margin-top: 0; }
+.chip.filter { font-weight: 500; max-width: 100%; }
+.chip.filter .caret { color: var(--hint); font-size: 12px; }
+.chip.filter .x { margin-left: 2px; opacity: .85; padding: 0 2px; }
