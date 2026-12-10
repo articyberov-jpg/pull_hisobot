@@ -274,6 +274,17 @@ async def remove_entry(entry_id: int, user=Depends(current_user)):
     return {"deleted": await svc.delete_entries(user.id, [entry_id])}
 
 
+class BulkIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=1000)
+    restore: bool = False
+
+
+@router.post("/entries/bulk-delete")
+async def bulk_delete(body: BulkIn, user=Depends(current_user)):
+    """Delete (or restore) many entries at once: the selection in History."""
+    return {"count": await svc.delete_entries(user.id, body.ids, restore=body.restore)}
+
+
 @router.post("/entries/{entry_id}/restore")
 async def restore_entry(entry_id: int, user=Depends(current_user)):
     return {"restored": await svc.delete_entries(user.id, [entry_id], restore=True)}

@@ -39,7 +39,7 @@ const I18N = {
     reminders: "Eslatmalar", language: "Til", money: "Pul", budgets: "Budjetlar", accounts: "Hisoblar va balans",
     export: "Excel/CSV ga yuklash", delete_data: "Barcha ma'lumotlarni o'chirish",
     delete_confirm: "Barcha yozuvlar butunlay o'chiriladi. Davom etasizmi?", version: "Versiya",
-    acc_title: "Hisoblar", per_day_a: "kuniga ≈ {a}", days_left: "{n} kun qoldi", budget_hint: "Oylik limit qo'ying va yana qancha sarflash mumkinligini kuzating", edit_limit: "Limitni o'zgartirish", total_short: "Umumiy", remove_limit: "Limitni olib tashlash", card_color: "Karta rangi", tab_cards: "Kartalar", tab_goals: "Maqsadlar", tab_debts: "Qarzlar",
+    acc_title: "Hisoblar", select_all: "Hammasi", selected_n: "Tanlandi: {n}", delete_n_confirm: "{n} ta yozuv o'chirilsinmi? Ularni «O'chirilganlar» bo'limidan qaytarish mumkin.", per_day_a: "kuniga ≈ {a}", days_left: "{n} kun qoldi", budget_hint: "Oylik limit qo'ying va yana qancha sarflash mumkinligini kuzating", edit_limit: "Limitni o'zgartirish", total_short: "Umumiy", remove_limit: "Limitni olib tashlash", card_color: "Karta rangi", tab_cards: "Kartalar", tab_goals: "Maqsadlar", tab_debts: "Qarzlar",
     new_goal: "Yangi jamg'arma maqsadi", goal_icon: "Belgi", goal_emoji_ph: "Istalgan emojini kiriting...", goal_name: "Maqsad nomi",
     goal_name_ph: "Masalan, yangi iPhone, Dubayga sayohat", goal_target: "Maqsad summasi", goal_currency: "Valyuta", goal_date: "Maqsad sanasi",
     goal_color: "Karta rangi", goal_create: "Maqsad yaratish", goal_edit: "Maqsadni tahrirlash", goals_empty: "Hali maqsad yo'q. Nimaga pul yig'yapsiz?",
@@ -108,7 +108,7 @@ const I18N = {
     reminders: "Напоминания", language: "Язык", money: "Деньги", budgets: "Бюджеты", accounts: "Счета и баланс",
     export: "Выгрузить в Excel/CSV", delete_data: "Удалить все данные",
     delete_confirm: "Все записи будут удалены навсегда. Продолжить?", version: "Версия",
-    acc_title: "Счета", per_day_a: "≈ {a} в день", days_left: "{n} дн. до конца месяца", budget_hint: "Задайте лимит на месяц и следите, сколько ещё можно тратить", edit_limit: "Изменить лимит", total_short: "Общий", remove_limit: "Убрать лимит", card_color: "Цвет карты", tab_cards: "Карты", tab_goals: "Цели", tab_debts: "Долги",
+    acc_title: "Счета", select_all: "Все", selected_n: "Выбрано: {n}", delete_n_confirm: "Удалить записей: {n}? Их можно вернуть из раздела «Удалённые».", per_day_a: "≈ {a} в день", days_left: "{n} дн. до конца месяца", budget_hint: "Задайте лимит на месяц и следите, сколько ещё можно тратить", edit_limit: "Изменить лимит", total_short: "Общий", remove_limit: "Убрать лимит", card_color: "Цвет карты", tab_cards: "Карты", tab_goals: "Цели", tab_debts: "Долги",
     new_goal: "Новая цель накопления", goal_icon: "Иконка", goal_emoji_ph: "Введите любой эмодзи...", goal_name: "Название цели",
     goal_name_ph: "Например, новый iPhone, поездка в Дубай", goal_target: "Целевая сумма", goal_currency: "Валюта", goal_date: "Дата цели",
     goal_color: "Цвет карточки", goal_create: "Создать цель", goal_edit: "Изменить цель", goals_empty: "Целей пока нет. На что копите?",
@@ -239,8 +239,62 @@ function entryRow(e) {
     <div class="grow"><div class="title">${esc(catLabel(c, e.subcategory_id))}<span class="badge">${src}</span></div><div class="sub">${esc(sub)}</div></div>
     <div class="amt ${e.kind === "income" ? "pos" : ""}">${hidden() ? MASK : `${e.kind === "income" ? "+" : "−"}${fmt(e.amount)}`}</div></div>`;
 }
+// Long press (or right click) on a record starts selection; then taps add/remove records; the bar at the bottom deletes them.
+const SEL = { on: false, ids: new Set(), root: null };
 function bindEntryRows(root, list) {
-  root.querySelectorAll("[data-entry]").forEach((el) => el.onclick = () => openEntrySheet(list.find((x) => x.id == el.dataset.entry)));
+  root.querySelectorAll("[data-entry]").forEach((el) => {
+    let timer = null, long = false, y0 = 0;
+    const cancel = () => clearTimeout(timer);
+    el.addEventListener("pointerdown", (e) => {
+      long = false; y0 = e.clientY; cancel();
+      timer = setTimeout(() => { long = true; haptic("medium"); if (!SEL.on) startSelect(root); toggleSel(el); }, 450);
+    });
+    el.addEventListener("pointermove", (e) => { if (Math.abs(e.clientY - y0) > 8) cancel(); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, cancel));
+    el.addEventListener("contextmenu", (e) => { e.preventDefault(); cancel(); if (long) return; long = true; if (!SEL.on) startSelect(root); toggleSel(el); });
+    el.onclick = () => {
+      if (long) { long = false; return; }
+      if (SEL.on) toggleSel(el); else openEntrySheet(list.find((x) => x.id == el.dataset.entry));
+    };
+  });
+}
+function startSelect(root) {
+  SEL.on = true; SEL.ids.clear(); SEL.root = root; document.body.classList.add("selecting");
+  let bar = $("#selbar");
+  if (!bar) { bar = document.createElement("div"); bar.id = "selbar"; document.body.appendChild(bar); }
+  bar.innerHTML = `<button id="sel-x" aria-label="cancel">✕</button><span id="sel-n"></span><button id="sel-all">${L("select_all")}</button>
+    <button id="sel-do" class="${S.historyDeleted ? "restore" : "del"}">${S.historyDeleted ? "↩ " + L("restore") : "🗑 " + L("delete")}</button>`;
+  $("#sel-x").onclick = exitSelect;
+  $("#sel-all").onclick = () => {
+    const rows = [...SEL.root.querySelectorAll("[data-entry]")];
+    const all = rows.every((r) => SEL.ids.has(+r.dataset.entry));
+    rows.forEach((r) => { const id = +r.dataset.entry; if (all) SEL.ids.delete(id); else SEL.ids.add(id); r.classList.toggle("sel", !all); });
+    haptic(); selCount();
+  };
+  $("#sel-do").onclick = async () => {
+    const ids = [...SEL.ids]; if (!ids.length) return;
+    const restore = !!S.historyDeleted;
+    if (!restore && !(await confirmDialog(L("delete_n_confirm", { n: ids.length })))) return;
+    try {
+      const r = await api("/api/entries/bulk-delete", { method: "POST", json: { ids, restore } });
+      tg?.HapticFeedback?.notificationOccurred?.("success");
+      toast((restore ? L("restored") : L("removed")) + ` · ${r.count}`);
+    } catch (e) { toast("Error"); }
+    exitSelect(); render();
+  };
+  selCount();
+}
+function toggleSel(el) {
+  const id = +el.dataset.entry;
+  if (SEL.ids.has(id)) SEL.ids.delete(id); else SEL.ids.add(id);
+  el.classList.toggle("sel", SEL.ids.has(id)); haptic(); selCount();
+  if (!SEL.ids.size) exitSelect();
+}
+function selCount() { const n = $("#sel-n"); if (n) n.textContent = L("selected_n", { n: SEL.ids.size }); }
+function exitSelect() {
+  SEL.on = false; SEL.ids.clear(); document.body.classList.remove("selecting");
+  document.querySelectorAll("[data-entry].sel").forEach((r) => r.classList.remove("sel"));
+  $("#selbar")?.remove();
 }
 
 /* ---------------- Home ---------------- */
@@ -1444,6 +1498,7 @@ function openBankPicker(st, back) {
 /* ---------------- Navigation ---------------- */
 const VIEWS = { home: renderHome, history: renderHistory, report: renderReport, profile: renderProfile, cards: renderCards, goals: renderGoalsView, debts: renderDebtsView };
 function go(tab) {
+  exitSelect();
   S.tab = tab; S.historyDeleted = false; window.scrollTo(0, 0);
   document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   tab === "home" ? tg?.BackButton?.hide() : tg?.BackButton?.show();

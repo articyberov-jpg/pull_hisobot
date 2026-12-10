@@ -389,3 +389,20 @@ details.closed summary { color: var(--hint); font-size: 14px; padding: 6px 4px; 
 .budget-item .grow { flex: 1; min-width: 0; }
 .plastic { min-height: 118px; }
 .pl-bal { margin-top: 10px; }
+
+/* selecting records (long press) */
+[data-entry] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.selecting [data-entry] .ico { position: relative; }
+body.selecting [data-entry] .ico::after { content: ""; position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%; background: var(--card); border: 2px solid var(--line); }
+[data-entry].sel { background: var(--primary-soft); }
+body.selecting [data-entry].sel .ico::after { content: "✓"; background: var(--primary); border-color: var(--primary); color: #fff; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+body.selecting #tabbar, body.selecting #fab { display: none; }
+#selbar { position: fixed; left: 12px; right: 12px; bottom: calc(10px + var(--safe-b)); max-width: 536px; margin: 0 auto; z-index: 15; display: flex; align-items: center; gap: 8px;
+  background: var(--card); border-radius: 22px; padding: 10px 10px 10px 12px; box-shadow: 0 8px 30px rgba(20, 10, 60, .18); animation: selin .18s ease-out; }
+@keyframes selin { from { transform: translateY(20px); opacity: 0; } }
+#selbar span { flex: 1; font-weight: 700; }
+#selbar button { padding: 10px 14px; border-radius: 14px; font-weight: 700; }
+#sel-x { background: var(--line); width: 40px; padding: 10px 0 !important; }
+#sel-all { color: var(--primary); }
+#sel-do.del { background: var(--red); color: #fff; }
+#sel-do.restore { background: var(--primary); color: #fff; }
