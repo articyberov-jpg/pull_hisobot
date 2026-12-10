@@ -30,6 +30,14 @@ class Settings:
     pro_year_uzs: int = int(os.getenv("PRO_YEAR_UZS") or 199000)
     pro_month_stars: int = int(os.getenv("PRO_MONTH_STARS") or 150)
     pro_year_stars: int = int(os.getenv("PRO_YEAR_STARS") or 1200)
+    pro_3m_uzs: int = int(os.getenv("PRO_3M_UZS") or 64900)
+    pro_6m_uzs: int = int(os.getenv("PRO_6M_UZS") or 119000)
+    pro_3m_stars: int = int(os.getenv("PRO_3M_STARS") or 390)
+    pro_6m_stars: int = int(os.getenv("PRO_6M_STARS") or 690)
+    # Optional free plan limits on how many things a user can create (0 = no limit, the default). Pro has no limits.
+    free_accounts: int = int(os.getenv("FREE_ACCOUNTS") or 0)
+    free_goals: int = int(os.getenv("FREE_GOALS") or 0)
+    free_cat_budgets: bool = (os.getenv("FREE_CAT_BUDGETS") or "1").lower() in ("1", "true", "yes", "on")
     free_ai_daily: int = int(os.getenv("FREE_AI_DAILY") or 10)
     free_media_daily: int = int(os.getenv("FREE_MEDIA_DAILY") or 2)
     pay_card: str = os.getenv("PAY_CARD", "")  # card number for transfers, e.g. "8600 1234 5678 9012"

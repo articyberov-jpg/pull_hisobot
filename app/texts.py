@@ -308,18 +308,20 @@ T.update({
     },
     "pro_info": {
         "uz": ("👑 <b>Pulim Hisobot Pro</b>\n\n"
+               "• 🤖 AI yozuvlar — cheklovsiz\n"
                "• 🎙 Ovozli xabarlar va 🧾 cheklar — cheklovsiz\n"
-               "• 🤖 AI tahlil — cheklovsiz\n"
-               "• 📊 Excel'ga yuklab olish\n\n"
-               "Bepul: kuniga {ai} ta AI yozuv va {media} ta ovoz/chek.\n\n"
-               "💳 {month} so'm / oy yoki {year} so'm / yil\n\n"
+               "• 📥 Excel'ga yuklab olish\n"
+               "• 💜 Loyiha rivojiga yordam\n\n"
+               "Bepul: kuniga {ai} ta AI yozuv va {media} ta ovoz/chek{limits}.\n\n"
+               "💳 Tariflar:\n{prices}\n\n"
                "🎁 Do'stingizni taklif qiling: u 3 ta yozuv qilsa — sizga +7 kun Pro."),
         "ru": ("👑 <b>Pulim Hisobot Pro</b>\n\n"
+               "• 🤖 AI-записи — без ограничений\n"
                "• 🎙 Голосовые и 🧾 чеки — без ограничений\n"
-               "• 🤖 AI-разбор — без ограничений\n"
-               "• 📊 Выгрузка в Excel\n\n"
-               "Бесплатно: {ai} AI-записей и {media} голосовых/чеков в день.\n\n"
-               "💳 {month} сум / месяц или {year} сум / год\n\n"
+               "• 📥 Выгрузка в Excel\n"
+               "• 💜 Поддержка развития проекта\n\n"
+               "Бесплатно: {ai} AI-записей и {media} голосовых/чеков в день{limits}.\n\n"
+               "💳 Тарифы:\n{prices}\n\n"
                "🎁 Пригласите друга: когда он сделает 3 записи — вам +7 дней Pro."),
     },
     "pro_owner": {"uz": "👑 Pro faol — asoschi sifatida, muddatsiz.", "ru": "👑 Pro активен навсегда — вы основатель."},
@@ -343,6 +345,8 @@ T.update({
     },
     "plan_month": {"uz": "1 oy", "ru": "1 месяц"},
     "plan_year": {"uz": "1 yil", "ru": "1 год"},
+    "plan_m3": {"uz": "3 oy", "ru": "3 месяца"},
+    "plan_m6": {"uz": "6 oy", "ru": "6 месяцев"},
     "pay_proof_got": {"uz": "✅ Chek qabul qilindi. Tekshirib, Pro'ni yoqamiz.", "ru": "✅ Чек получен. Проверим и включим Pro."},
     "pay_ok": {"uz": "🎉 Pro yoqildi — {until} gacha. Rahmat!", "ru": "🎉 Pro включён до {until}. Спасибо!"},
     "pay_rejected": {"uz": "❌ To'lov tasdiqlanmadi. Savol bo'lsa, chekni qayta yuboring.",

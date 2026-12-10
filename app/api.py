@@ -471,7 +471,10 @@ async def goals_overview(user=Depends(current_user)):
 
 @router.post("/goals")
 async def add_goal(body: GoalIn, user=Depends(current_user)):
-    from . import goals as G
+    from . import goals as G, pro
+    lim = pro.limits()["goals"]
+    if lim and not pro.is_pro(user) and len([x for x in await G.goals(user.id) if not x.get("archived")]) >= lim:
+        raise HTTPException(402, "pro")
     g = await G.save_goal(user.id, None, **_goal_fields(body))
     return G.goal_json(g, 0)
 
@@ -576,6 +579,10 @@ class BudgetIn(BaseModel):
 @router.put("/budgets")
 async def put_budget(body: BudgetIn, user=Depends(current_user)):
     await _check_refs(user.id, body.category_id, None)
+    from . import pro
+    if body.category_id and body.limit > 0 and not pro.limits()["cat_budgets"] and not pro.is_pro(user) and not any(
+            b.category_id == body.category_id for b in await svc.get_budgets(user.id)):
+        raise HTTPException(402, "pro")  # a category budget is Pro; editing one made earlier still works
     await svc.set_budget(user.id, body.category_id, body.limit)
     return {"ok": True}
 
@@ -604,8 +611,12 @@ class NewAccountIn(BaseModel):
 @router.post("/accounts")
 async def add_account(body: NewAccountIn, user=Depends(current_user)):
     from .db import Account
-    if len(await svc.accounts(user.id)) >= 30:
+    from . import pro
+    n = len(await svc.accounts(user.id))
+    if n >= 30:
         raise HTTPException(400, "too many")
+    if pro.limits()["accounts"] and n >= pro.limits()["accounts"] and not pro.is_pro(user):
+        raise HTTPException(402, "pro")
     async with Session() as s:
         a = Account(user_id=user.id, name=body.name.strip(), kind=body.kind, start_balance=body.start_balance,
                     currency=body.currency, is_default=False, bank=body.bank or None, network=body.network or None,
@@ -769,7 +780,7 @@ async def delete_data(user=Depends(current_user)):
 # ---------- Pro ----------
 
 class PlanIn(BaseModel):
-    plan: str = Field(pattern="^(month|year)$")
+    plan: str = Field(pattern="^(month|m3|m6|year)$")
 
 
 def _bot():
@@ -790,7 +801,7 @@ async def pro_status(user=Depends(current_user)):
         rewarded = await s.scalar(select(func.count()).select_from(User).where(
             User.referred_by == user.id, User.ref_rewarded.is_(True))) or 0
     from . import multicard
-    return {**pro.usage(user), "plans": pro.plans(), "online": multicard.enabled(),
+    return {**pro.usage(user), "plans": pro.plans(), "limits": pro.limits(), "online": multicard.enabled(),
             "card": pro.manual_enabled() and not multicard.enabled(), "stars": settings.pay_stars,
             "invited": invited, "rewarded": rewarded, "ref_days": pro.REF_BONUS_DAYS, "ref_entries": pro.REF_ENTRIES}
 
@@ -803,7 +814,8 @@ async def pro_stars(body: PlanIn, user=Depends(current_user)):
     bot = _bot()
     pay = await pro.new_payment(user.id, body.plan, "stars")
     ru = user.lang == "ru"
-    title = "Pulim Hisobot Pro — " + ({"month": "1 месяц", "year": "1 год"} if ru else {"month": "1 oy", "year": "1 yil"})[body.plan]
+    from .texts import t as tr
+    title = "Pulim Hisobot Pro — " + tr("plan_" + body.plan, user.lang)
     desc = ("Голосовые, чеки и AI без ограничений, выгрузка в Excel" if ru
             else "Ovozli xabarlar, cheklar va AI cheklovsiz, Excel'ga yuklab olish")
     link = await bot.call("createInvoiceLink", title=title, description=desc, payload=f"pro:{pay.id}",
@@ -832,7 +844,8 @@ async def pro_online(body: PlanIn, user=Depends(current_user)):
     if not multicard.enabled():
         raise HTTPException(400, "online payments are off")
     pay = await pro.new_payment(user.id, body.plan, "multicard")
-    title = "Pulim Hisobot Pro — " + ({"month": "1 месяц", "year": "1 год"} if user.lang == "ru" else {"month": "1 oy", "year": "1 yil"})[body.plan]
+    from .texts import t as tr
+    title = "Pulim Hisobot Pro — " + tr("plan_" + body.plan, user.lang)
     try:
         inv = await multicard.create_invoice(f"ph{pay.id}", pay.amount, title, user.lang,
                                              f"{settings.webapp_url}/api/pay/multicard",

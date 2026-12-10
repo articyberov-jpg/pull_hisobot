@@ -11,17 +11,28 @@ from .db import Entry, Payment, Session, User, utcnow
 
 log = logging.getLogger(__name__)
 BOT = None  # set by setup(); used for notices that happen outside a chat update
-PLAN_DAYS = {"month": 30, "year": 365}
+PLAN_DAYS = {"month": 30, "m3": 90, "m6": 180, "year": 365}
 REF_BONUS_DAYS = 7  # inviter gets this much Pro when the friend makes REF_ENTRIES records
 REF_ENTRIES = 3
 
 
 def plans() -> list[dict]:
-    return [
-        {"id": "month", "days": 30, "uzs": settings.pro_month_uzs, "stars": settings.pro_month_stars},
-        {"id": "year", "days": 365, "uzs": settings.pro_year_uzs, "stars": settings.pro_year_stars,
-         "per_month": round(settings.pro_year_uzs / 12 / 100) * 100},
-    ]
+    base = settings.pro_month_uzs
+    out = []
+    for pid, months, uzs, stars in (("month", 1, settings.pro_month_uzs, settings.pro_month_stars),
+                                    ("m3", 3, settings.pro_3m_uzs, settings.pro_3m_stars),
+                                    ("m6", 6, settings.pro_6m_uzs, settings.pro_6m_stars),
+                                    ("year", 12, settings.pro_year_uzs, settings.pro_year_stars)):
+        per = round(uzs / months / 100) * 100
+        out.append({"id": pid, "months": months, "days": PLAN_DAYS[pid], "uzs": uzs, "stars": stars, "per_month": per,
+                    "save": max(0, round(100 - uzs / (base * months) * 100)) if base else 0})
+    return out
+
+
+def limits() -> dict:
+    """What a free user may create; None = unlimited."""
+    return {"accounts": settings.free_accounts or None, "goals": settings.free_goals or None,
+            "cat_budgets": settings.free_cat_budgets}
 
 
 def plan(pid: str) -> dict | None:
@@ -221,7 +232,7 @@ async def notify_paid(pay_id: int, until, detail: str = "") -> None:
 
 
 def pay_link(pid: str) -> str:
-    return (settings.pay_link_month if pid == "month" else settings.pay_link_year) or settings.pay_link
+    return {"month": settings.pay_link_month, "year": settings.pay_link_year}.get(pid) or settings.pay_link
 
 
 def manual_enabled() -> bool:

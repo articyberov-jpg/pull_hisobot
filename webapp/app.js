@@ -76,7 +76,12 @@ const I18N = {
     pro_pitch: "Ovoz, cheklar va AI — cheklovsiz", pro_try: "Sinash", pro_until: "Pro faol — {d} gacha",
     pro_free_now: "Hozir: bepul tarif", today_usage: "Bugun ishlatildi", voice_photo: "Ovoz va cheklar",
     pro_r_ai: "AI yozuvlar", pro_r_voice: "Ovozli xabarlar", pro_r_photo: "Chek rasmlari", pro_r_basic: "Oddiy yozuvlar va hisobotlar",
-    per_day: "{n} / kun", shared_limit: "ovoz bilan birga", plan_month: "1 oy", plan_year: "1 yil",
+    per_day: "{n} / kun", shared_limit: "ovoz bilan birga", plan_month: "1 oy", plan_year: "1 yil", plan_m3: "3 oy", plan_m6: "6 oy",
+    pz_need: "Bu Pro imkoniyati", pz_title: "Pro bilan ko'proq imkoniyat", pz_sub: "AI, ovoz va cheklar — cheklovsiz", pz_choose: "Tarifni tanlang", pz_best: "ENG FOYDALI", pz_mo: "oy",
+    pz_buy: "{p} ga sotib olish", pz_extend: "{p} ga uzaytirish", pz_once: "Bir martalik to'lov. Avtomatik yechib olinmaydi.",
+    pz_f_ai: "AI yozuvlar cheklovsiz", pz_free_n: "Bepul: kuniga {n} ta", pz_f_voice: "Ovozli xabarlar cheklovsiz",
+    pz_f_photo: "Chek rasmlari cheklovsiz", pz_f_photo_s: "Bepul: ovoz bilan umumiy limit", pz_f_excel: "Excel'ga yuklab olish",
+    pz_f_excel_s: "Barcha yozuvlar jadvalda", pz_f_support: "Loyiha rivojiga yordam", pz_f_support_s: "Bepul qismi hamma uchun ochiq qoladi",
     per_month_eq: "oyiga {n}", buy: "Sotib olish", extend: "Uzaytirish", free_pro: "Bepul Pro",
     invite_friend: "Do'stni taklif qiling", ref_rule: "U {n} ta yozuv qilsa — sizga +{d} kun Pro", ref_got: "bonus olindi",
     pro_note: "💜 Pro bilan siz Pulim Hisobot rivojini qo'llab-quvvatlaysiz. Bepul qismi hamma uchun ochiq qoladi.",
@@ -145,7 +150,12 @@ const I18N = {
     pro_pitch: "Голос, чеки и AI — без ограничений", pro_try: "Попробовать", pro_until: "Pro активен до {d}",
     pro_free_now: "Сейчас: бесплатный тариф", today_usage: "Использовано сегодня", voice_photo: "Голос и чеки",
     pro_r_ai: "AI-записи", pro_r_voice: "Голосовые", pro_r_photo: "Фото чеков", pro_r_basic: "Простые записи и отчёты",
-    per_day: "{n} / день", shared_limit: "вместе с голосом", plan_month: "1 месяц", plan_year: "1 год",
+    per_day: "{n} / день", shared_limit: "вместе с голосом", plan_month: "1 месяц", plan_year: "1 год", plan_m3: "3 месяца", plan_m6: "6 месяцев",
+    pz_need: "Это возможность Pro", pz_title: "Получите больше с Pro", pz_sub: "AI, голос и чеки — без ограничений", pz_choose: "Выберите тариф", pz_best: "ВЫГОДНЕЕ ВСЕГО", pz_mo: "мес",
+    pz_buy: "Купить за {p}", pz_extend: "Продлить за {p}", pz_once: "Разовая оплата. Автоматического продления нет.",
+    pz_f_ai: "AI-записи без ограничений", pz_free_n: "Бесплатно: {n} в день", pz_f_voice: "Голосовые без ограничений",
+    pz_f_photo: "Фото чеков без ограничений", pz_f_photo_s: "Бесплатно: общий лимит с голосом", pz_f_excel: "Выгрузка в Excel",
+    pz_f_excel_s: "Все записи в таблицу", pz_f_support: "Поддержка проекта", pz_f_support_s: "Бесплатная часть остаётся открытой для всех",
     per_month_eq: "{n} в месяц", buy: "Купить", extend: "Продлить", free_pro: "Pro бесплатно",
     invite_friend: "Пригласите друга", ref_rule: "Когда он сделает {n} записи — вам +{d} дней Pro", ref_got: "бонусов получено",
     pro_note: "💜 С Pro вы поддерживаете развитие Pulim Hisobot. Бесплатная часть остаётся открытой для всех.",
@@ -191,6 +201,7 @@ async function api(path, opts = {}) {
   if (r.status === 423 && !path.startsWith("/api/me")) { sessionStorage.removeItem("ph_pin"); boot(); throw new Error("423"); }
   if (!r.ok) {
     let detail = ""; try { detail = (await r.json()).detail || ""; } catch (e) {}
+    if (r.status === 402 && detail === "pro") { toast(L("pz_need")); setTimeout(openPro, 50); }
     throw new Error(r.status + (detail ? " " + detail : ""));
   }
   return r.json();
@@ -1105,69 +1116,66 @@ async function openPro() {
   openSheet(`<div class="empty"><div class="spinner"></div></div>`);
   let P;
   try { P = await api("/api/pro"); } catch (e) { toast("Error " + e.message); closeSheet(); return; }
-  const bar = (used, limit) => P.pro ? `<b class="inf">∞</b>` :
-    `<div class="pbar"><i style="width:${Math.min(100, used / limit * 100)}%"></i></div><span class="muted">${used}/${limit}</span>`;
-  const cell = (v) => v === true ? "✓" : v === false ? "—" : v;
-  const rows = [["🤖", L("pro_r_ai"), L("per_day", { n: P.ai_limit }), "∞"], ["🎙", L("pro_r_voice"), L("per_day", { n: P.media_limit }), "∞"],
-    ["🧾", L("pro_r_photo"), L("shared_limit"), "∞"], ["📊", "Excel", false, true], ["✍️", L("pro_r_basic"), true, true]];
   const price = (n) => fmt(n) + " " + L("currency");
-  const plan = (p) => `<div class="plan">
-      <div class="plan-head"><div><b>${L("plan_" + p.id)}</b>${p.per_month ? `<div class="sub">${L("per_month_eq", { n: price(p.per_month) })}</div>` : ""}</div>
-        ${p.per_month ? `<span class="save">−${Math.round(100 - p.per_month / P.plans[0].uzs * 100)}%</span>` : ""}</div>
-      <div class="plan-btns">
-        ${P.online ? `<button class="btn" data-online="${p.id}">💳 ${price(p.uzs)}</button>` : ""}
-        ${P.card ? `<button class="btn" data-card="${p.id}">💳 ${price(p.uzs)}</button>` : ""}
-        ${P.stars ? `<button class="btn ghost" data-stars="${p.id}">⭐ ${p.stars} Stars</button>` : ""}
-        ${!P.card && !P.stars && !P.online ? `<div class="muted" style="grid-column:span 2;text-align:center">${L("pay_soon")}</div>` : ""}
-      </div></div>`;
-  $("#sheet-body").innerHTML = `
-    <div class="pro-hero"><div class="pro-crown big">👑</div><h2>Pulim Hisobot Pro</h2>
-      <div class="muted">${P.owner ? L("pro_forever") : P.pro ? L("pro_until", { d: fmtDate(P.pro_until) }) : L("pro_free_now")}</div></div>
-    <div class="section-title">${L("today_usage")}</div>
-    <div class="card">
-      <div class="row"><div class="grow">🤖 ${L("pro_r_ai")}</div>${bar(P.ai_used, P.ai_limit)}</div>
-      <div class="row"><div class="grow">🎙 ${L("voice_photo")}</div>${bar(P.media_used, P.media_limit)}</div>
-    </div>
-    <div class="pro-table">
-      <div class="pt-head"><span></span><span>Free</span><span>Pro</span></div>
-      ${rows.map(([i, n, f, p]) => `<div class="pt-row"><span>${i} ${n}</span><span>${cell(f)}</span><span class="pro-col">${cell(p)}</span></div>`).join("")}
-    </div>
-    ${P.owner ? "" : `<div class="section-title">${P.pro ? L("extend") : L("buy")}</div>
-    ${P.plans.map(plan).join("")}`}
-    ${P.online ? `<div class="muted" style="text-align:center;font-size:13px;margin:-2px 0 6px">Payme · Click · Uzum · Humo · Uzcard · Visa</div>` : ""}
-    <div class="section-title">${L("free_pro")}</div>
+  let sel = P.plans.find((p) => p.id === "year") ? "year" : P.plans[P.plans.length - 1].id;
+  const best = P.plans.reduce((a, b) => (b.save > a.save ? b : a), P.plans[0]).id;
+  const canPay = P.online || P.card;
+  const meter = (used, limit) => `<span class="pz-meter"><i style="width:${Math.min(100, used / limit * 100)}%"></i></span><b>${used}/${limit}</b>`;
+  const feats = [["✨", L("pz_f_ai"), L("pz_free_n", { n: P.ai_limit })], ["🎙", L("pz_f_voice"), L("pz_free_n", { n: P.media_limit })],
+    ["🧾", L("pz_f_photo"), L("pz_f_photo_s")], ["📥", L("pz_f_excel"), L("pz_f_excel_s")], ["💜", L("pz_f_support"), L("pz_f_support_s")]];
+  $("#sheet-body").innerHTML = `<div class="pz">
+    <div class="pz-hero"><div class="pz-star">★</div><h2>${L("pz_title")}</h2>
+      <div>${P.owner ? L("pro_forever") : P.pro ? L("pro_until", { d: fmtDate(P.pro_until) }) : L("pz_sub")}</div></div>
+    ${P.pro ? "" : `<div class="pz-usage"><div>🤖 ${L("pro_r_ai")}${meter(P.ai_used, P.ai_limit)}</div>
+      <div>🎙 ${L("voice_photo")}${meter(P.media_used, P.media_limit)}</div><div class="pz-usage-t">${L("today_usage")}</div></div>`}
+    ${P.owner ? "" : `<div class="pz-h">${L("pz_choose")}</div>
+    <div class="pz-plans">${P.plans.map((p) => `<button class="pz-plan${p.id === sel ? " on" : ""}" data-plan="${p.id}">
+        ${p.id === best && p.save ? `<span class="pz-badge">${L("pz_best")}</span>` : p.save ? `<span class="pz-save">−${p.save}%</span>` : ""}
+        <span class="pz-name">${L("plan_" + p.id)}</span><b>${price(p.uzs)}</b>
+        <span class="pz-per">${price(p.per_month)} / ${L("pz_mo")}</span></button>`).join("")}</div>`}
+    <div class="pz-feats">${feats.map(([i, n, sub]) => `<div class="pz-feat"><div class="pz-ico">${i}</div><div><b>${n}</b><span>${sub}</span></div></div>`).join("")}</div>
     <div class="card"><div class="row link" id="pro-ref"><div class="ico" style="background:#16A34A22">🎁</div>
       <div class="grow">${L("invite_friend")}<div class="sub">${L("ref_rule", { n: P.ref_entries, d: P.ref_days })}</div>
       <div class="sub">${L("invited")}: ${P.invited} · ${L("ref_got")}: ${P.rewarded}</div></div>
       <svg class="chev" viewBox="0 0 24 24" style="width:18px"><path d="M9 6l6 6-6 6"/></svg></div></div>
-    <div class="foot" style="margin-top:12px">${L("pro_note")}</div>`;
+    ${P.owner ? "" : `<div class="pz-note">${L("pz_once")}${P.online ? "<br>Payme · Click · Uzum · Humo · Uzcard · Visa" : ""}</div>
+    <div class="pz-buy">
+      <button class="btn" id="pz-pay" ${canPay ? "" : "disabled"}></button>
+      ${P.stars ? `<button class="btn ghost" id="pz-stars"></button>` : ""}
+    </div>`}</div>`;
   const body = $("#sheet-body");
+  const paint = () => {
+    const p = P.plans.find((x) => x.id === sel);
+    body.querySelectorAll(".pz-plan").forEach((b) => b.classList.toggle("on", b.dataset.plan === sel));
+    if ($("#pz-pay", body)) $("#pz-pay", body).innerHTML = canPay ? `✨ ${L(P.pro ? "pz_extend" : "pz_buy", { p: price(p.uzs) })}` : L("pay_soon");
+    if ($("#pz-stars", body)) $("#pz-stars", body).textContent = `⭐ ${p.stars} Telegram Stars`;
+  };
+  paint();
   $("#pro-ref", body).onclick = shareBot;
-  body.querySelectorAll("[data-stars]").forEach((b) => b.onclick = async () => {
+  body.querySelectorAll(".pz-plan").forEach((b) => b.onclick = () => { haptic(); sel = b.dataset.plan; paint(); });
+  if ($("#pz-stars", body)) $("#pz-stars", body).onclick = async () => {
     haptic("medium");
     try {
-      const { link } = await api("/api/pro/stars", { method: "POST", json: { plan: b.dataset.stars } });
+      const { link } = await api("/api/pro/stars", { method: "POST", json: { plan: sel } });
       if (tg?.openInvoice) tg.openInvoice(link, async (status) => {
         if (status === "paid") { toast(L("pro_on")); await reloadMe(); closeSheet(); render(); }
       }); else window.open(link);
     } catch (e) { toast("Error " + e.message); }
-  });
-  body.querySelectorAll("[data-online]").forEach((b) => b.onclick = async () => {
-    haptic("medium"); b.disabled = true;
+  };
+  if ($("#pz-pay", body) && canPay) $("#pz-pay", body).onclick = async (ev) => {
+    const b = ev.currentTarget; haptic("medium"); b.disabled = true;
     try {
-      const { url } = await api("/api/pro/online", { method: "POST", json: { plan: b.dataset.online } });
-      if (tg?.openLink) tg.openLink(url); else window.open(url);
-      toast(L("pay_opened"));
-    } catch (e) { toast(L("pay_unavailable")); }
+      if (P.online) {
+        const { url } = await api("/api/pro/online", { method: "POST", json: { plan: sel } });
+        if (tg?.openLink) tg.openLink(url); else window.open(url);
+        toast(L("pay_opened"));
+      } else {
+        const r = await api("/api/pro/card", { method: "POST", json: { plan: sel } });
+        openCardPay(r, sel);
+      }
+    } catch (e) { toast(P.online ? L("pay_unavailable") : "Error " + e.message); }
     b.disabled = false;
-  });
-  body.querySelectorAll("[data-card]").forEach((b) => b.onclick = async () => {
-    haptic("medium");
-    try {
-      const r = await api("/api/pro/card", { method: "POST", json: { plan: b.dataset.card } });
-      openCardPay(r, b.dataset.card);
-    } catch (e) { toast("Error " + e.message); }
-  });
+  };
 }
 function openCardPay(r, planId) {
   openSheet(`<div class="sheet-title" style="text-align:center">💳 ${r.link ? L("payment") : L("pay_by_card")}</div>

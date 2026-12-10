@@ -595,9 +595,14 @@ async def on_group_message(bot: Bot, raw: dict):
 
 async def cmd_pro(m: Message):
     user = await _user(m)
-    p = {x["id"]: x for x in pro.plans()}
-    text = t("pro_info", user.lang, ai=settings.free_ai_daily, media=settings.free_media_daily,
-             month=money(p["month"]["uzs"], "uz").rsplit(" ", 1)[0], year=money(p["year"]["uzs"], "uz").rsplit(" ", 1)[0])
+    ru = user.lang == "ru"
+    prices = "\n".join(f"• {t('plan_' + p['id'], user.lang)} — {money(p['uzs'], user.lang)}"
+                       + (f" ({money(p['per_month'], user.lang)} / {'мес' if ru else 'oy'}, −{p['save']}%)" if p["save"] else "")
+                       for p in pro.plans())
+    lim = pro.limits()
+    extra = (f", {lim['accounts']} {'счёта' if ru else 'ta hisob'}" if lim["accounts"] else "") + \
+            (f", {lim['goals']} {'цель' if ru else 'ta maqsad'}" if lim["goals"] else "")
+    text = t("pro_info", user.lang, ai=settings.free_ai_daily, media=settings.free_media_daily, prices=prices, limits=extra)
     if settings.pay_stars:
         text += "\n\n⭐ " + ("Можно оплатить и через Telegram Stars." if user.lang == "ru" else "Telegram Stars orqali ham to'lash mumkin.")
     if pro.is_owner(user.id):
