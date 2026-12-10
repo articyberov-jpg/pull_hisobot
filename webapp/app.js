@@ -402,6 +402,7 @@ function openEntrySheet(entry, kind = "expense") {
     const cats = S.me.categories.filter((c) => c.kind === st.kind);
     if (!cats.some((c) => c.id === st.category_id)) st.category_id = null;
     const sheetEl = $("#sheet"); const keepScroll = sheetEl ? sheetEl.scrollTop : 0;
+    const descEl = root.querySelector("#e-desc"); if (descEl) st.description = descEl.value;  // keep text typed with any keyboard/IME
     root.innerHTML = `
       <div class="seg" id="e-kind"><button data-k="expense" class="${st.kind === "expense" ? "on" : ""}">${L("expense")}</button><button data-k="income" class="${st.kind === "income" ? "on" : ""}">${L("income")}</button></div>
       <div style="text-align:center"><label class="chip" style="position:relative">📅 <span>${dayLabel(st.date)}</span>
@@ -419,7 +420,8 @@ function openEntrySheet(entry, kind = "expense") {
     if (sheetEl) sheetEl.scrollTop = keepScroll;
     $("#e-kind", root).onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) { st.kind = b.dataset.k; draw(root); } };
     $("#e-date", root).onchange = (e) => { if (e.target.value) { st.date = e.target.value; draw(root); } };
-    $("#e-desc", root).oninput = (e) => st.description = e.target.value;
+    const keepDesc = (e) => { st.description = e.target.value; };
+    ["input", "change", "keyup", "compositionend", "blur"].forEach((ev) => $("#e-desc", root).addEventListener(ev, keepDesc));
     $("#e-acc", root).onclick = (e) => { const b = e.target.closest("[data-a]"); if (b) { st.account_id = +b.dataset.a; draw(root); } };
     $("#e-cats", root).onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { st.category_id = +b.dataset.c; haptic(); draw(root); } };
     const press = (p) => {
@@ -431,7 +433,7 @@ function openEntrySheet(entry, kind = "expense") {
     // physical keyboard (Telegram Desktop): digits, Backspace, Enter
     document.onkeydown = (e) => {
       if (!document.body.classList.contains("sheet-open") || !$("#e-pad")) { document.onkeydown = null; return; }
-      if (e.target.closest && e.target.closest("input")) return;
+      const tag = (e.target && e.target.tagName) || ""; if (tag === "INPUT" || tag === "TEXTAREA" || e.target.isContentEditable) return;
       if (/^[0-9]$/.test(e.key)) { press(e.key); e.preventDefault(); }
       else if (e.key === "Backspace") { press("⌫"); e.preventDefault(); }
       else if (e.key === "Enter") { $("#e-save", root).click(); e.preventDefault(); }
@@ -440,6 +442,7 @@ function openEntrySheet(entry, kind = "expense") {
       const amount = +amountStr; if (!amount) { toast(L("enter_amount")); $("#e-amt", root).classList.add("shake"); setTimeout(() => $("#e-amt", root)?.classList.remove("shake"), 500); return; }
       const btn = $("#e-save", root); if (btn.disabled) return; btn.disabled = true;
       const cat = st.category_id || S.me.categories.find((c) => c.kind === st.kind && (c.key === "other" || c.key === "other_in"))?.id;
+      st.description = $("#e-desc", root)?.value ?? st.description;
       const body = { kind: st.kind, amount, category_id: cat, account_id: st.account_id, description: st.description, date: st.date };
       try {
         await api(entry ? `/api/entries/${entry.id}` : "/api/entries", { method: entry ? "PUT" : "POST", json: body });
