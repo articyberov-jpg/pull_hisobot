@@ -417,6 +417,28 @@ function openSheet(html, onReady) {
 }
 function closeSheet() { document.body.classList.remove("sheet-open"); if (S.tab === "home") tg?.BackButton?.hide(); }
 $("#sheet-backdrop").onclick = closeSheet;
+// The grabber on top of every sheet: tap closes, dragging it (or the sheet scrolled to the top) down closes.
+(() => {
+  const sheet = $("#sheet"), grab = $("#grab");
+  grab.onclick = () => { haptic(); closeSheet(); };
+  let y0 = null, dy = 0, fromGrab = false;
+  sheet.addEventListener("touchstart", (e) => {
+    fromGrab = !!e.target.closest("#grab");
+    if (!fromGrab && sheet.scrollTop > 0) { y0 = null; return; }
+    y0 = e.touches[0].clientY; dy = 0;
+  }, { passive: true });
+  sheet.addEventListener("touchmove", (e) => {
+    if (y0 === null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy > 0 && (fromGrab || sheet.scrollTop <= 0)) { sheet.style.transition = "none"; sheet.style.transform = `translateY(${dy}px)`; }
+  }, { passive: true });
+  sheet.addEventListener("touchend", () => {
+    if (y0 === null) return;
+    sheet.style.transition = ""; sheet.style.transform = "";
+    if (dy > 90) { haptic(); closeSheet(); }
+    y0 = null; dy = 0;
+  });
+})();
 tg?.BackButton?.onClick(() => document.body.classList.contains("sheet-open") ? closeSheet() : go("home"));
 
 function openEntrySheet(entry, kind = "expense") {

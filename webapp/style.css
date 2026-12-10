@@ -144,7 +144,9 @@ body.sheet-open #sheet { transform: none; visibility: visible; }
 .entry-foot .keypad button { padding: 8px 0; font-size: 20px; }
 #e-save { box-shadow: 0 6px 18px rgba(108, 71, 255, .35); }
 body.sheet-open #sheet-backdrop { opacity: 1; pointer-events: auto; }
-.grabber { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 12px; }
+.grab-zone { position: sticky; top: -8px; z-index: 5; margin: -8px -16px 6px; padding: 10px 0 12px; cursor: pointer; background: var(--bg); border-radius: 26px 26px 0 0; touch-action: none; }
+.grabber { width: 44px; height: 5px; border-radius: 3px; background: var(--hint); opacity: .45; margin: 0 auto; transition: opacity .15s, width .15s; }
+.grab-zone:hover .grabber, .grab-zone:active .grabber { opacity: .8; width: 56px; }
 .amount-display { text-align: center; font-size: 44px; font-weight: 800; letter-spacing: -.03em; margin: 6px 0 4px; }
 .amount-display small { font-size: 18px; color: var(--hint); font-weight: 600; margin-left: 6px; }
 .amount-display.income { color: var(--green); }
