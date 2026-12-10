@@ -172,3 +172,25 @@ def setup(bot) -> None:
     global BOT
     BOT = bot
     svc.ENTRY_HOOKS.append(check_referral)
+
+
+async def notify_paid(pay_id: int, until, detail: str = "") -> None:
+    """Tell the payer and the admin group about an online payment."""
+    if not BOT or not until:
+        return
+    from . import admin
+    from .texts import money, t
+    pay = await get_payment(pay_id)
+    user = await svc.get_user(pay.user_id)
+    lang = user.lang if user else "ru"
+    try:
+        await BOT.send_message(pay.user_id, t("pay_ok", lang, until=until_text(until)))
+    except Exception as e:
+        log.info("pay notice failed: %s", e)
+    if admin.CHAT and user:
+        try:
+            await admin.send(BOT, f"💳 <b>Онлайн-оплата Pro</b>\n\n👤 {admin._who(user.first_name, user.username, user.id)}\n"
+                                  f"📦 {t('plan_' + pay.plan, 'ru')} — {money(pay.amount, 'ru')}\n"
+                                  + (f"🏦 {html.escape(detail)}\n" if detail else "") + f"Pro до {until_text(until)}")
+        except Exception as e:
+            log.info("admin pay notice failed: %s", e)

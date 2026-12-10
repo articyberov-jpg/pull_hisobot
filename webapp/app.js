@@ -67,7 +67,8 @@ const I18N = {
     invite_friend: "Do'stni taklif qiling", ref_rule: "U {n} ta yozuv qilsa — sizga +{d} kun Pro", ref_got: "bonus olindi",
     pro_note: "💜 Pro bilan siz Pull Hisobot rivojini qo'llab-quvvatlaysiz. Bepul qismi hamma uchun ochiq qoladi.",
     pro_on: "Pro yoqildi 🎉", limit_media: "Bugungi ovoz/chek limiti tugadi", ai_limit_short: "AI limiti tugadi",
-    pay_soon: "To'lov tez orada ulanadi", pay_by_card: "Karta orqali to'lov", plan: "Tarif", amount: "Summa", card_number: "Karta raqami", copied: "Nusxalandi",
+    pay_soon: "To'lov tez orada ulanadi", pay_opened: "To'lov sahifasi ochildi. To'lovdan so'ng bot xabar beradi",
+    pay_unavailable: "To'lov sahifasi hozir ishlamayapti, keyinroq urinib ko'ring", pay_by_card: "Karta orqali to'lov", plan: "Tarif", amount: "Summa", card_number: "Karta raqami", copied: "Nusxalandi",
     cp_1: "Summani shu kartaga o'tkazing.", cp_2: "Bot chatida rekvizitlar bilan xabar keldi — unga chek skrinshotini javob qilib yuboring.",
     cp_3: "Tekshiruvdan so'ng Pro yoqiladi va bot xabar beradi.", go_chat: "Bot chatiga o'tish",
     bank: "Bank", choose_bank: "Bankni tanlang", search_bank: "Bank qidirish", other_bank: "Boshqa bank",
@@ -120,7 +121,8 @@ const I18N = {
     invite_friend: "Пригласите друга", ref_rule: "Когда он сделает {n} записи — вам +{d} дней Pro", ref_got: "бонусов получено",
     pro_note: "💜 С Pro вы поддерживаете развитие Pull Hisobot. Бесплатная часть остаётся открытой для всех.",
     pro_on: "Pro включён 🎉", limit_media: "Лимит голоса/чеков на сегодня закончился", ai_limit_short: "AI-лимит закончился",
-    pay_soon: "Оплата скоро будет подключена", pay_by_card: "Оплата картой", plan: "Тариф", amount: "Сумма", card_number: "Номер карты", copied: "Скопировано",
+    pay_soon: "Оплата скоро будет подключена", pay_opened: "Открыта страница оплаты. После оплаты бот пришлёт подтверждение",
+    pay_unavailable: "Страница оплаты сейчас недоступна, попробуйте позже", pay_by_card: "Оплата картой", plan: "Тариф", amount: "Сумма", card_number: "Номер карты", copied: "Скопировано",
     cp_1: "Переведите сумму на эту карту.", cp_2: "В чат с ботом пришло сообщение с реквизитами — ответьте на него скриншотом чека.",
     cp_3: "После проверки Pro включится, бот сообщит.", go_chat: "Перейти в чат с ботом",
     bank: "Банк", choose_bank: "Выберите банк", search_bank: "Поиск банка", other_bank: "Другой банк",
@@ -633,9 +635,10 @@ async function openPro() {
       <div class="plan-head"><div><b>${L("plan_" + p.id)}</b>${p.per_month ? `<div class="sub">${L("per_month_eq", { n: price(p.per_month) })}</div>` : ""}</div>
         ${p.per_month ? `<span class="save">−${Math.round(100 - p.per_month / P.plans[0].uzs * 100)}%</span>` : ""}</div>
       <div class="plan-btns">
+        ${P.online ? `<button class="btn" data-online="${p.id}">💳 ${price(p.uzs)}</button>` : ""}
         ${P.card ? `<button class="btn" data-card="${p.id}">💳 ${price(p.uzs)}</button>` : ""}
         ${P.stars ? `<button class="btn ghost" data-stars="${p.id}">⭐ ${p.stars} Stars</button>` : ""}
-        ${!P.card && !P.stars ? `<div class="muted" style="grid-column:span 2;text-align:center">${L("pay_soon")}</div>` : ""}
+        ${!P.card && !P.stars && !P.online ? `<div class="muted" style="grid-column:span 2;text-align:center">${L("pay_soon")}</div>` : ""}
       </div></div>`;
   $("#sheet-body").innerHTML = `
     <div class="pro-hero"><div class="pro-crown big">👑</div><h2>Pull Hisobot Pro</h2>
@@ -651,6 +654,7 @@ async function openPro() {
     </div>
     <div class="section-title">${P.pro ? L("extend") : L("buy")}</div>
     ${P.plans.map(plan).join("")}
+    ${P.online ? `<div class="muted" style="text-align:center;font-size:13px;margin:-2px 0 6px">Payme · Click · Uzum · Humo · Uzcard · Visa</div>` : ""}
     <div class="section-title">${L("free_pro")}</div>
     <div class="card"><div class="row link" id="pro-ref"><div class="ico" style="background:#16A34A22">🎁</div>
       <div class="grow">${L("invite_friend")}<div class="sub">${L("ref_rule", { n: P.ref_entries, d: P.ref_days })}</div>
@@ -667,6 +671,15 @@ async function openPro() {
         if (status === "paid") { toast(L("pro_on")); await reloadMe(); closeSheet(); render(); }
       }); else window.open(link);
     } catch (e) { toast("Error " + e.message); }
+  });
+  body.querySelectorAll("[data-online]").forEach((b) => b.onclick = async () => {
+    haptic("medium"); b.disabled = true;
+    try {
+      const { url } = await api("/api/pro/online", { method: "POST", json: { plan: b.dataset.online } });
+      if (tg?.openLink) tg.openLink(url); else window.open(url);
+      toast(L("pay_opened"));
+    } catch (e) { toast(L("pay_unavailable")); }
+    b.disabled = false;
   });
   body.querySelectorAll("[data-card]").forEach((b) => b.onclick = async () => {
     haptic("medium");

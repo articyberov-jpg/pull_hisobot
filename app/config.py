@@ -34,6 +34,13 @@ class Settings:
     free_media_daily: int = int(os.getenv("FREE_MEDIA_DAILY") or 2)
     pay_card: str = os.getenv("PAY_CARD", "")  # card number for transfers, e.g. "8600 1234 5678 9012"
     pay_card_name: str = os.getenv("PAY_CARD_NAME", "")  # card holder shown to the payer
+    # Multicard (Rahmat / TayyorPay) payment page: Payme, Click, Uzum, Humo, Uzcard... Empty = off.
+    multicard_app_id: str = os.getenv("MULTICARD_APP_ID", "")
+    multicard_secret: str = os.getenv("MULTICARD_SECRET", "")
+    multicard_store_id: str = os.getenv("MULTICARD_STORE_ID", "")
+    multicard_url: str = (os.getenv("MULTICARD_URL") or "https://mesh.multicard.uz").rstrip("/")
+    multicard_mxik: str = os.getenv("MULTICARD_MXIK", "")  # IKPU code for the fiscal receipt, if Multicard asks for it
+    multicard_package_code: str = os.getenv("MULTICARD_PACKAGE_CODE", "")
     dev_user_id: int | None = int(os.getenv("DEV_USER_ID")) if os.getenv("DEV_USER_ID") else None
 
     @property

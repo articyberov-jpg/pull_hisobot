@@ -567,7 +567,9 @@ async def pro_status(user=Depends(current_user)):
         invited = await s.scalar(select(func.count()).select_from(User).where(User.referred_by == user.id)) or 0
         rewarded = await s.scalar(select(func.count()).select_from(User).where(
             User.referred_by == user.id, User.ref_rewarded.is_(True))) or 0
-    return {**pro.usage(user), "plans": pro.plans(), "card": bool(settings.pay_card), "stars": False,
+    from . import multicard
+    return {**pro.usage(user), "plans": pro.plans(), "online": multicard.enabled(),
+            "card": bool(settings.pay_card) and not multicard.enabled(), "stars": False,
             "invited": invited, "rewarded": rewarded, "ref_days": pro.REF_BONUS_DAYS, "ref_entries": pro.REF_ENTRIES}
 
 
@@ -595,3 +597,47 @@ async def pro_card(body: PlanIn, user=Depends(current_user)):
     pay = await pro.new_payment(user.id, body.plan, "card")
     await send_card_request(_bot(), user, pay)
     return {"ok": True, "amount": pay.amount, "card": settings.pay_card, "holder": settings.pay_card_name}
+
+
+@router.post("/pro/online")
+async def pro_online(body: PlanIn, user=Depends(current_user)):
+    """Multicard checkout page (Payme, Click, Uzum, cards). Pro turns on from Multicard's callback."""
+    from . import multicard, pro
+    from .bot import BOT_USERNAME_ANY
+    if not multicard.enabled():
+        raise HTTPException(400, "online payments are off")
+    pay = await pro.new_payment(user.id, body.plan, "multicard")
+    title = "Pull Hisobot Pro — " + ({"month": "1 месяц", "year": "1 год"} if user.lang == "ru" else {"month": "1 oy", "year": "1 yil"})[body.plan]
+    try:
+        inv = await multicard.create_invoice(f"ph{pay.id}", pay.amount, title, user.lang,
+                                             f"{settings.webapp_url}/api/pay/multicard",
+                                             f"https://t.me/{BOT_USERNAME_ANY}" if BOT_USERNAME_ANY else settings.webapp_url)
+    except Exception as e:
+        log_err = str(e)[:300]
+        import logging
+        logging.getLogger(__name__).warning("multicard: %s", log_err)
+        raise HTTPException(502, "payment page is unavailable")
+    await pro.update_payment(pay.id, charge_id=inv.get("uuid"))
+    return {"url": inv["checkout_url"]}
+
+
+@router.post("/pay/multicard")
+async def multicard_callback(request: Request):
+    """Called by Multicard after a successful payment. Must answer {"success": true} or the payment is refunded."""
+    from . import multicard, pro
+    try:
+        body = await request.json()
+    except Exception:
+        return {"success": False, "message": "bad request"}
+    if not multicard.check_sign(body):
+        return {"success": False, "message": "bad sign"}
+    inv = str(body.get("invoice_id", ""))
+    pay = await pro.get_payment(int(inv[2:])) if inv.startswith("ph") and inv[2:].isdigit() else None
+    if not pay or pay.method != "multicard":
+        return {"success": False, "message": "Не найден инвойс"}
+    if int(body.get("amount") or 0) != pay.amount * 100:
+        return {"success": False, "message": "Неверная сумма"}
+    if pay.status != "paid":
+        until = await pro.complete(pay.id, str(body.get("uuid") or pay.charge_id or ""))
+        await pro.notify_paid(pay.id, until, f"{body.get('ps') or ''} {body.get('card_pan') or ''}".strip())
+    return {"success": True, "message": "ok"}
