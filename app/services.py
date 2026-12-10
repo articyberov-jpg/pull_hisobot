@@ -210,16 +210,63 @@ def match_account(accs: list[Account], hint: str | None) -> Account | None:
     return main
 
 
+# Card words as people write them, Latin and Cyrillic: "с хумо 50к", "uzcard bilan", "капиталбанк картой"
+CARD_ALIASES = {
+    "humo": ("humo", "хумо", "ҳумо"), "uzcard": ("uzcard", "uzkard", "узкард", "узcard"), "visa": ("visa", "виза"),
+    "mastercard": ("mastercard", "master", "мастеркард", "мастер"), "unionpay": ("unionpay", "юнионпей"),
+    "uzum": ("uzum", "узум"), "kapital": ("kapital", "капитал"), "tbc": ("tbc", "тбс", "тбц"), "anor": ("anor", "анор"),
+    "hamkor": ("hamkor", "хамкор", "ҳамкор"), "ipak": ("ipak", "ипак"), "agro": ("agro", "агро"), "xalq": ("xalq", "халк", "халқ"),
+    "sqb": ("sqb", "сқб", "скб"), "davr": ("davr", "давр"), "infin": ("infin", "инфин"), "aloqa": ("aloqa", "алока", "алоқа"),
+    "trast": ("trast", "траст"), "orient": ("orient", "ориент"), "asaka": ("asaka", "асака"), "ipoteka": ("ipoteka", "ипотека"),
+    "turon": ("turon", "турон"), "kdb": ("kdb",), "click": ("click", "клик"), "payme": ("payme", "пейми"),
+    "paynet": ("paynet", "пайнет"), "apelsin": ("apelsin", "апельсин"),
+}
+
+
+def _card_words(a: Account) -> set[str]:
+    words = {w for w in re.split(r"\W+", (a.name or "").lower()) if len(w) >= 3 and w not in ("bank", "card", "karta", "карта")}
+    words |= {w for w in ((a.bank or "").lower(), (a.network or "").lower()) if w}
+    out = set(words)
+    for w in words:
+        for key, forms in CARD_ALIASES.items():
+            if w.startswith(key) or key.startswith(w[:4]):
+                out |= set(forms)
+    return out
+
+
+def _hits_card(word: str, low: str) -> re.Match | None:
+    if len(word) >= 6:  # long names: a prefix is enough ("kapitalbank" in "kapitalbankdan")
+        return re.search(r"(?<![\w])" + re.escape(word[:6]), low)
+    return re.search(r"(?<![\w])" + re.escape(word) + r"\w{0,3}(?![\w])", low)  # "humo", "humodan", but not "визажист"
+
+
 def account_hint(accs: list[Account], text: str | None) -> str | None:
-    """Name of a user's card mentioned in free text ("uzum 50k" -> "Uzum Bank")."""
+    """Name of a user's card mentioned in free text ("uzum 50k" -> "Uzum Bank", "с хумо 50к" -> "Kapitalbank Humo")."""
     low = (text or "").lower()
+    best = None
     for a in accs:
         if not a.name:
             continue
-        words = [w for w in re.split(r"\W+", a.name.lower()) if len(w) >= 3 and w not in ("bank", "card", "karta", "карта")]
-        if a.name.lower() in low or any(re.search(r"\b" + re.escape(w[:4]), low) for w in words):
+        if a.name.lower() in low:
             return a.name
-    return None
+        n = sum(1 for w in _card_words(a) if _hits_card(w, low))
+        if n and (best is None or n > best[0]):
+            best = (n, a.name)
+    return best[1] if best else None
+
+
+def strip_card_words(desc: str, accs: list[Account], name: str) -> str:
+    """"С хумо коммуналка" -> "Коммуналка": the card is already in the account field."""
+    a = next((x for x in accs if x.name == name), None)
+    if not a or not desc:
+        return desc
+    forms = _card_words(a) | {w for w in re.split(r"\W+", name.lower()) if w}
+    words = [w for w in desc.split() if not any(_hits_card(f, w.lower()) for f in forms)]
+    while words and words[0].lower() in ("с", "со", "через", "картой", "по", "карты", "kartadan", "karta", "bilan", "orqali", "from"):
+        words.pop(0)
+    words = [w for w in words if w.lower() not in ("картой", "карты", "kartadan", "bilan", "orqali")]
+    out = " ".join(words).strip(" ,.-")
+    return out[:1].upper() + out[1:] if out else ""
 
 
 async def set_main_account(uid: int, acc_id: int) -> None:
@@ -246,6 +293,8 @@ async def save_parsed(uid: int, items: list[ParsedEntry], source: str, text: str
             words = {w for w in re.split(r"\W+", hint.lower()) if w}
             if it.description and set(re.split(r"\W+", it.description.lower())) - {""} <= words | {"kartadan", "karta", "bilan"}:
                 it.description = ""
+            elif it.description and it.account == hint:
+                it.description = strip_card_words(it.description, accs, hint)
     from .rates import rate as cbu_rate
 
     fx: dict[str, float] = {}
