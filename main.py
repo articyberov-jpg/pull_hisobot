@@ -53,6 +53,7 @@ async def lifespan(app: FastAPI):
         tasks.append(asyncio.create_task(report_loop(bot)))
         from app import admin
         admin.setup(bot)
+        tasks.append(asyncio.create_task(admin.setup_commands(bot)))
         tasks.append(asyncio.create_task(admin.startup_ping(bot)))
         tasks.append(asyncio.create_task(admin.weekly_loop(bot)))
     else:

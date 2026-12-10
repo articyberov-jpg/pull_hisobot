@@ -103,3 +103,135 @@ async def weekly_loop(bot: Bot) -> None:
             except Exception as e:
                 log.warning("admin weekly report failed: %s", e)
         await asyncio.sleep(60)
+
+
+# ---------- commands in the admin group ----------
+
+HELP = ("🛠 <b>Команды админ-группы</b>\n\n"
+        "/stats — итоги за 7 дней\n"
+        "/today — за сегодня\n"
+        "/month — за 30 дней\n"
+        "/users — последние 10 новых пользователей\n"
+        "/top — самые активные за 7 дней\n"
+        "/user 123456 или /user @username — карточка пользователя\n"
+        "/broadcast текст — рассылка всем пользователям (с подтверждением)\n"
+        "/chatid — ID этой группы\n"
+        "/admin — этот список")
+ADMIN_COMMANDS = [("stats", "Итоги за 7 дней"), ("today", "За сегодня"), ("month", "За 30 дней"),
+                  ("users", "Новые пользователи"), ("top", "Самые активные"), ("user", "Карточка пользователя"),
+                  ("broadcast", "Рассылка всем"), ("chatid", "ID группы"), ("admin", "Список команд")]
+_pending: dict[str, str] = {}  # broadcast key -> text waiting for confirmation
+
+
+def _fmt_dt(dt) -> str:
+    if not dt:
+        return "—"
+    return svc.as_utc(dt).astimezone(settings.tz).strftime("%d.%m.%Y %H:%M")
+
+
+async def period_text(title: str, **kw) -> str:
+    s = await svc.user_stats(**kw)
+    return "\n".join([
+        f"📊 <b>{title}</b>", "",
+        f"🆕 Новых пользователей: <b>{s['new']}</b>",
+        f"🎁 Из них по приглашению: <b>{s['invited']}</b>",
+        f"✍️ Активных: <b>{s['active']}</b>",
+        f"🧾 Записей: <b>{s['entries']}</b>", "",
+        f"👥 Всего пользователей: <b>{s['total']}</b>",
+    ])
+
+
+async def setup_commands(bot: Bot) -> None:
+    """Show the admin commands in the "/" menu of the admin group only."""
+    if not CHAT:
+        return
+    try:
+        await bot.call("setMyCommands", commands=[{"command": c, "description": d} for c, d in ADMIN_COMMANDS],
+                       scope={"type": "chat", "chat_id": CHAT})
+    except Exception as e:
+        log.info("admin commands menu not set: %s", e)
+
+
+async def handle_command(bot: Bot, cmd: str, arg: str) -> bool:
+    """Commands typed in the admin group. Returns False when the command is unknown."""
+    say = lambda text: send(bot, text)
+    if cmd in ("admin", "help", "start"):
+        await say(HELP)
+    elif cmd == "stats":
+        await say(await weekly_text())
+    elif cmd == "today":
+        midnight = svc.local_now().replace(hour=0, minute=0, second=0, microsecond=0)
+        await say(await period_text(f"Сегодня, {midnight:%d.%m}", since=midnight))
+    elif cmd == "month":
+        await say(await period_text("За 30 дней", days=30))
+    elif cmd == "users":
+        users = await svc.new_users(10)
+        lines = ["🆕 <b>Последние новые пользователи</b>", ""] + [
+            f"{i}. {_who(u.first_name, u.username, u.id)} · {_fmt_dt(u.created_at)}" + (" · 🎁" if u.referred_by else "")
+            for i, u in enumerate(users, 1)]
+        await say("\n".join(lines) if users else "Пока нет пользователей.")
+    elif cmd == "top":
+        rows = await svc.top_users(7, 10)
+        lines = ["🏆 <b>Самые активные за 7 дней</b>", ""] + [
+            f"{i}. {_who(u.first_name, u.username, u.id)} — {n} зап." for i, (u, n) in enumerate(rows, 1)]
+        await say("\n".join(lines) if rows else "За неделю записей не было.")
+    elif cmd == "user":
+        if not arg:
+            await say("Напишите так: <code>/user 123456789</code> или <code>/user @username</code>")
+            return True
+        u = await svc.find_user(arg)
+        if not u:
+            await say("Пользователь не найден.")
+            return True
+        info = await svc.user_info(u.id)
+        lines = [f"👤 {_who(u.first_name, u.username, u.id)}", f"🆔 <code>{u.id}</code>",
+                 f"🌐 Язык: {LANGS.get(u.lang, u.lang)}",
+                 f"📅 С нами с: {_fmt_dt(u.created_at)}",
+                 f"🧾 Записей: {info['count']}", f"🕐 Последняя запись: {_fmt_dt(info['last'])}",
+                 f"💳 Счетов и карт: {info['accounts']}", f"🎁 Пригласил: {info['invited']}"]
+        if u.referred_by:
+            ref = await svc.get_user(u.referred_by)
+            lines.append("➡️ Пришёл по ссылке: " + (_who(ref.first_name, ref.username, ref.id) if ref else str(u.referred_by)))
+        await say("\n".join(lines))
+    elif cmd == "broadcast":
+        if not arg:
+            await say("Напишите так: <code>/broadcast Текст сообщения</code>\nБот покажет его и спросит подтверждение.")
+            return True
+        import secrets
+        key = secrets.token_hex(4)
+        _pending.clear()
+        _pending[key] = arg
+        n = len(await svc.all_user_ids())
+        await bot.send_message(CHAT, f"📣 <b>Рассылка для {n} пользователей:</b>\n\n{html.escape(arg)}",
+                               reply_markup={"inline_keyboard": [[{"text": "✅ Отправить", "callback_data": f"bc:y:{key}"},
+                                                                  {"text": "✖️ Отмена", "callback_data": f"bc:n:{key}"}]]})
+    else:
+        return False
+    return True
+
+
+async def cb_broadcast(c) -> None:
+    if c.message.chat_id != CHAT:
+        await c.answer()
+        return
+    _, action, key = (c.data.split(":") + ["", ""])[:3]
+    text = _pending.pop(key, None)
+    if action != "y" or text is None:
+        await c.message.edit_text("✖️ Рассылка отменена." if action == "n" else "Эта рассылка уже неактуальна.")
+        await c.answer()
+        return
+    await c.message.edit_text(f"⏳ Рассылка запущена…\n\n{html.escape(text)}")
+    await c.answer()
+    ok = fail = 0
+    for uid in await svc.all_user_ids():
+        try:
+            await bot_send_plain(c._bot, uid, text)
+            ok += 1
+        except Exception:
+            fail += 1
+        await asyncio.sleep(0.05)  # stay under Telegram's ~30 messages/second
+    await send(c._bot, f"📣 Рассылка завершена.\n✅ Доставлено: {ok}\n🚫 Не доставлено: {fail} (заблокировали бота)")
+
+
+async def bot_send_plain(bot: Bot, chat_id: int, text: str) -> None:
+    await bot.call("sendMessage", chat_id=chat_id, text=text, link_preview_options={"is_disabled": True})

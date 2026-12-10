@@ -434,8 +434,9 @@ async def on_group_message(bot: Bot, raw: dict):
         else:
             await bot.send_message(chat_id, "🆔 ID этой группы:\n<code>ADMIN_CHAT_ID=%s</code>\n\n"
                                             "Скопируйте эту строку в файл .env на сервере и перезапустите бота." % chat_id)
-    elif cmd == "stats" and chat_id == admin.CHAT:
-        await bot.send_message(chat_id, await admin.weekly_text())
+    elif cmd and chat_id == admin.CHAT:
+        arg = text.split(maxsplit=1)[1].strip() if len(text.split(maxsplit=1)) > 1 else ""
+        await admin.handle_command(bot, cmd, arg)
 
 
 # ---------- routing ----------
@@ -446,7 +447,7 @@ COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd
 BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}
-CALLBACKS = [("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
+CALLBACKS = [("bc:", admin.cb_broadcast), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
              ("cat:", cb_category_menu), ("setacc:", cb_set_account), ("acc:", cb_account_menu)]
 
 

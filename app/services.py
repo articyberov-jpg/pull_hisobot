@@ -441,9 +441,9 @@ async def all_users() -> list[User]:
         return list((await s.scalars(select(User))).all())
 
 
-async def user_stats(days: int = 7) -> dict:
+async def user_stats(days: int = 7, since: datetime | None = None) -> dict:
     """Growth numbers for the admin report."""
-    since = utcnow() - timedelta(days=days)
+    since = since or (utcnow() - timedelta(days=days))
     async with Session() as s:
         total = await s.scalar(select(func.count()).select_from(User)) or 0
         new = await s.scalar(select(func.count()).select_from(User).where(User.created_at >= since)) or 0
@@ -459,3 +459,41 @@ async def user_stats(days: int = 7) -> dict:
 async def get_user(uid: int) -> User | None:
     async with Session() as s:
         return await s.get(User, uid)
+
+
+async def new_users(limit: int = 10) -> list[User]:
+    async with Session() as s:
+        return list((await s.scalars(select(User).order_by(User.created_at.desc()).limit(limit))).all())
+
+
+async def top_users(days: int = 7, limit: int = 10) -> list[tuple[User, int]]:
+    since = utcnow() - timedelta(days=days)
+    async with Session() as s:
+        n = func.count(Entry.id).label("n")
+        rows = (await s.execute(select(User, n).join(Entry, Entry.user_id == User.id)
+                                .where(Entry.created_at >= since, Entry.deleted_at.is_(None))
+                                .group_by(User.id).order_by(n.desc()).limit(limit))).all()
+    return [(u, c) for u, c in rows]
+
+
+async def find_user(q: str) -> User | None:
+    q = q.strip().lstrip("@")
+    async with Session() as s:
+        if q.isdigit():
+            return await s.get(User, int(q))
+        return await s.scalar(select(User).where(func.lower(User.username) == q.lower()))
+
+
+async def user_info(uid: int) -> dict:
+    async with Session() as s:
+        base = (Entry.user_id == uid, Entry.deleted_at.is_(None))
+        count = await s.scalar(select(func.count()).select_from(Entry).where(*base)) or 0
+        last = await s.scalar(select(func.max(Entry.created_at)).where(*base))
+        invited = await s.scalar(select(func.count()).select_from(User).where(User.referred_by == uid)) or 0
+        cards = await s.scalar(select(func.count()).select_from(Account).where(Account.user_id == uid)) or 0
+    return {"count": count, "last": last, "invited": invited, "accounts": cards}
+
+
+async def all_user_ids() -> list[int]:
+    async with Session() as s:
+        return list((await s.scalars(select(User.id))).all())
