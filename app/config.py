@@ -41,6 +41,7 @@ class Settings:
     multicard_url: str = (os.getenv("MULTICARD_URL") or "https://mesh.multicard.uz").rstrip("/")
     multicard_mxik: str = os.getenv("MULTICARD_MXIK", "")  # IKPU code for the fiscal receipt, if Multicard asks for it
     multicard_package_code: str = os.getenv("MULTICARD_PACKAGE_CODE", "")
+    owner_ids: str = os.getenv("OWNER_IDS", "")  # comma-separated Telegram ids that are always Pro
     dev_user_id: int | None = int(os.getenv("DEV_USER_ID")) if os.getenv("DEV_USER_ID") else None
 
     @property

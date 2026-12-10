@@ -226,6 +226,7 @@ T.update({
                "💳 {month} сум / месяц или {year} сум / год\n\n"
                "🎁 Пригласите друга: когда он сделает 3 записи — вам +7 дней Pro."),
     },
+    "pro_owner": {"uz": "👑 Pro faol — asoschi sifatida, muddatsiz.", "ru": "👑 Pro активен навсегда — вы основатель."},
     "pro_active": {"uz": "👑 Pro faol — {until} gacha.", "ru": "👑 Pro активен до {until}."},
     "pay_card": {
         "uz": ("💳 <b>Pro — {plan}</b>\n\nSumma: <b>{amount}</b>\nKarta: <code>{card}</code>{holder}\n\n"

@@ -117,6 +117,16 @@ def entry_json(e) -> dict:
             "fx_rate": e.fx_rate}
 
 
+def _is_pro(user) -> bool:
+    from . import pro
+    return pro.is_pro(user)
+
+
+def _is_owner(uid: int) -> bool:
+    from . import pro
+    return pro.is_owner(uid)
+
+
 @router.get("/bot")
 async def bot_info():
     """Public: the bot's username, for the "open in Telegram" fallback button."""
@@ -130,7 +140,7 @@ async def me(request: Request, user=Depends(current_user)):
             "daily_report": user.daily_report, "weekly_report": user.weekly_report, "reminders": user.reminders,
             "report_time": user.report_time or settings.daily_report_time, "theme": user.theme or "auto",
             "currency": user.currency or "UZS", "pin": bool(user.pin_hash),
-            "pro": bool(user.pro_until and svc.as_utc(user.pro_until) > svc.utcnow()),
+            "pro": _is_pro(user), "owner": _is_owner(user.id),
             "pro_until": svc.as_utc(user.pro_until).isoformat() if user.pro_until else None}
     if not request.state.pin_ok:
         return {"locked": True, "user": info}

@@ -67,7 +67,7 @@ const I18N = {
     invite_friend: "Do'stni taklif qiling", ref_rule: "U {n} ta yozuv qilsa — sizga +{d} kun Pro", ref_got: "bonus olindi",
     pro_note: "💜 Pro bilan siz Pull Hisobot rivojini qo'llab-quvvatlaysiz. Bepul qismi hamma uchun ochiq qoladi.",
     pro_on: "Pro yoqildi 🎉", limit_media: "Bugungi ovoz/chek limiti tugadi", ai_limit_short: "AI limiti tugadi",
-    pay_soon: "To'lov tez orada ulanadi", pay_opened: "To'lov sahifasi ochildi. To'lovdan so'ng bot xabar beradi",
+    pro_forever: "Asoschi — Pro muddatsiz", pay_soon: "To'lov tez orada ulanadi", pay_opened: "To'lov sahifasi ochildi. To'lovdan so'ng bot xabar beradi",
     pay_unavailable: "To'lov sahifasi hozir ishlamayapti, keyinroq urinib ko'ring", pay_by_card: "Karta orqali to'lov", plan: "Tarif", amount: "Summa", card_number: "Karta raqami", copied: "Nusxalandi",
     cp_1: "Summani shu kartaga o'tkazing.", cp_2: "Bot chatida rekvizitlar bilan xabar keldi — unga chek skrinshotini javob qilib yuboring.",
     cp_3: "Tekshiruvdan so'ng Pro yoqiladi va bot xabar beradi.", go_chat: "Bot chatiga o'tish",
@@ -121,7 +121,7 @@ const I18N = {
     invite_friend: "Пригласите друга", ref_rule: "Когда он сделает {n} записи — вам +{d} дней Pro", ref_got: "бонусов получено",
     pro_note: "💜 С Pro вы поддерживаете развитие Pull Hisobot. Бесплатная часть остаётся открытой для всех.",
     pro_on: "Pro включён 🎉", limit_media: "Лимит голоса/чеков на сегодня закончился", ai_limit_short: "AI-лимит закончился",
-    pay_soon: "Оплата скоро будет подключена", pay_opened: "Открыта страница оплаты. После оплаты бот пришлёт подтверждение",
+    pro_forever: "Основатель — Pro навсегда", pay_soon: "Оплата скоро будет подключена", pay_opened: "Открыта страница оплаты. После оплаты бот пришлёт подтверждение",
     pay_unavailable: "Страница оплаты сейчас недоступна, попробуйте позже", pay_by_card: "Оплата картой", plan: "Тариф", amount: "Сумма", card_number: "Номер карты", copied: "Скопировано",
     cp_1: "Переведите сумму на эту карту.", cp_2: "В чат с ботом пришло сообщение с реквизитами — ответьте на него скриншотом чека.",
     cp_3: "После проверки Pro включится, бот сообщит.", go_chat: "Перейти в чат с ботом",
@@ -538,7 +538,7 @@ async function renderProfile() {
       <div class="stat"><b id="st-streak">—</b><span>${L("streak")}</span></div>
     </div>
     <div class="pro-banner${u.pro ? " on" : ""}" data-go="pro"><div class="pro-crown">👑</div>
-      <div class="grow"><b>Pull Hisobot Pro</b><span>${u.pro ? L("pro_until", { d: fmtDate(u.pro_until) }) : L("pro_pitch")}</span></div>
+      <div class="grow"><b>Pull Hisobot Pro</b><span>${u.owner ? L("pro_forever") : u.pro ? L("pro_until", { d: fmtDate(u.pro_until) }) : L("pro_pitch")}</span></div>
       <div class="pro-cta">${u.pro ? "✓" : L("pro_try")}</div></div>
     <div class="section-title">${L("categories")}</div>
     <div class="card">
@@ -642,7 +642,7 @@ async function openPro() {
       </div></div>`;
   $("#sheet-body").innerHTML = `
     <div class="pro-hero"><div class="pro-crown big">👑</div><h2>Pull Hisobot Pro</h2>
-      <div class="muted">${P.pro ? L("pro_until", { d: fmtDate(P.pro_until) }) : L("pro_free_now")}</div></div>
+      <div class="muted">${P.owner ? L("pro_forever") : P.pro ? L("pro_until", { d: fmtDate(P.pro_until) }) : L("pro_free_now")}</div></div>
     <div class="section-title">${L("today_usage")}</div>
     <div class="card">
       <div class="row"><div class="grow">🤖 ${L("pro_r_ai")}</div>${bar(P.ai_used, P.ai_limit)}</div>
@@ -652,8 +652,8 @@ async function openPro() {
       <div class="pt-head"><span></span><span>Free</span><span>Pro</span></div>
       ${rows.map(([i, n, f, p]) => `<div class="pt-row"><span>${i} ${n}</span><span>${cell(f)}</span><span class="pro-col">${cell(p)}</span></div>`).join("")}
     </div>
-    <div class="section-title">${P.pro ? L("extend") : L("buy")}</div>
-    ${P.plans.map(plan).join("")}
+    ${P.owner ? "" : `<div class="section-title">${P.pro ? L("extend") : L("buy")}</div>
+    ${P.plans.map(plan).join("")}`}
     ${P.online ? `<div class="muted" style="text-align:center;font-size:13px;margin:-2px 0 6px">Payme · Click · Uzum · Humo · Uzcard · Visa</div>` : ""}
     <div class="section-title">${L("free_pro")}</div>
     <div class="card"><div class="row link" id="pro-ref"><div class="ico" style="background:#16A34A22">🎁</div>

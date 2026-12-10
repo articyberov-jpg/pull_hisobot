@@ -28,14 +28,38 @@ def plan(pid: str) -> dict | None:
     return next((p for p in plans() if p["id"] == pid), None)
 
 
+# Founders are always Pro: OWNER_IDS from .env plus every admin of the admin group (refreshed hourly).
+OWNERS: set[int] = {int(x) for x in settings.owner_ids.replace(" ", "").split(",") if x.lstrip("-").isdigit()}
+_group_admins: set[int] = set()
+
+
+def is_owner(uid: int) -> bool:
+    return uid in OWNERS or uid in _group_admins
+
+
 def is_pro(user: User) -> bool:
-    return bool(user.pro_until and svc.as_utc(user.pro_until) > utcnow())
+    return is_owner(user.id) or bool(user.pro_until and svc.as_utc(user.pro_until) > utcnow())
+
+
+async def owners_loop(bot) -> None:
+    import asyncio
+    from . import admin
+    while True:
+        if admin.CHAT:
+            try:
+                res = await bot.call("getChatAdministrators", chat_id=admin.CHAT)
+                _group_admins.clear()
+                _group_admins.update(m["user"]["id"] for m in res or [] if not m["user"].get("is_bot"))
+            except Exception as e:
+                log.info("admin list not loaded: %s", e)
+        await asyncio.sleep(3600)
 
 
 def usage(user: User) -> dict:
     today = svc.local_today().isoformat()
     fresh = user.usage_day != today
-    return {"pro": is_pro(user), "pro_until": svc.as_utc(user.pro_until).isoformat() if is_pro(user) else None,
+    return {"pro": is_pro(user), "owner": is_owner(user.id),
+            "pro_until": svc.as_utc(user.pro_until).isoformat() if is_pro(user) and user.pro_until else None,
             "ai_used": 0 if fresh else (user.usage_ai or 0), "ai_limit": settings.free_ai_daily,
             "media_used": 0 if fresh else (user.usage_media or 0), "media_limit": settings.free_media_daily}
 

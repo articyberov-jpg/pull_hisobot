@@ -475,7 +475,9 @@ async def cmd_pro(m: Message):
     p = {x["id"]: x for x in pro.plans()}
     text = t("pro_info", user.lang, ai=settings.free_ai_daily, media=settings.free_media_daily,
              month=money(p["month"]["uzs"], "uz").rsplit(" ", 1)[0], year=money(p["year"]["uzs"], "uz").rsplit(" ", 1)[0])
-    if pro.is_pro(user):
+    if pro.is_owner(user.id):
+        text = t("pro_owner", user.lang) + "\n\n" + text
+    elif pro.is_pro(user):
         text = t("pro_active", user.lang, until=pro.until_text(user.pro_until)) + "\n\n" + text
     await m.answer(text, reply_markup=pro_keyboard(user.lang, user.id))
 
