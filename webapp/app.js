@@ -67,6 +67,7 @@ const I18N = {
     invite_friend: "Do'stni taklif qiling", ref_rule: "U {n} ta yozuv qilsa — sizga +{d} kun Pro", ref_got: "bonus olindi",
     pro_note: "💜 Pro bilan siz Pull Hisobot rivojini qo'llab-quvvatlaysiz. Bepul qismi hamma uchun ochiq qoladi.",
     pro_on: "Pro yoqildi 🎉", limit_media: "Bugungi ovoz/chek limiti tugadi", ai_limit_short: "AI limiti tugadi",
+    payment: "To'lov", pay_now: "To'lash", cl_1: "«To'lash» tugmasini bosing va Click, Payme yoki karta orqali to'lang.",
     pro_forever: "Asoschi — Pro muddatsiz", pay_soon: "To'lov tez orada ulanadi", pay_opened: "To'lov sahifasi ochildi. To'lovdan so'ng bot xabar beradi",
     pay_unavailable: "To'lov sahifasi hozir ishlamayapti, keyinroq urinib ko'ring", pay_by_card: "Karta orqali to'lov", plan: "Tarif", amount: "Summa", card_number: "Karta raqami", copied: "Nusxalandi",
     cp_1: "Summani shu kartaga o'tkazing.", cp_2: "Bot chatida rekvizitlar bilan xabar keldi — unga chek skrinshotini javob qilib yuboring.",
@@ -121,6 +122,7 @@ const I18N = {
     invite_friend: "Пригласите друга", ref_rule: "Когда он сделает {n} записи — вам +{d} дней Pro", ref_got: "бонусов получено",
     pro_note: "💜 С Pro вы поддерживаете развитие Pull Hisobot. Бесплатная часть остаётся открытой для всех.",
     pro_on: "Pro включён 🎉", limit_media: "Лимит голоса/чеков на сегодня закончился", ai_limit_short: "AI-лимит закончился",
+    payment: "Оплата", pay_now: "Оплатить", cl_1: "Нажмите «Оплатить» и оплатите через Click, Payme или картой.",
     pro_forever: "Основатель — Pro навсегда", pay_soon: "Оплата скоро будет подключена", pay_opened: "Открыта страница оплаты. После оплаты бот пришлёт подтверждение",
     pay_unavailable: "Страница оплаты сейчас недоступна, попробуйте позже", pay_by_card: "Оплата картой", plan: "Тариф", amount: "Сумма", card_number: "Номер карты", copied: "Скопировано",
     cp_1: "Переведите сумму на эту карту.", cp_2: "В чат с ботом пришло сообщение с реквизитами — ответьте на него скриншотом чека.",
@@ -690,15 +692,17 @@ async function openPro() {
   });
 }
 function openCardPay(r, planId) {
-  openSheet(`<div class="sheet-title" style="text-align:center">💳 ${L("pay_by_card")}</div>
+  openSheet(`<div class="sheet-title" style="text-align:center">💳 ${r.link ? L("payment") : L("pay_by_card")}</div>
     <div class="card">
       <div class="row"><div class="grow">${L("plan")}</div><b>${L("plan_" + planId)}</b></div>
       <div class="row"><div class="grow">${L("amount")}</div><b>${fmt(r.amount)} ${L("currency")}</b></div>
-      <div class="row link" id="cp-copy"><div class="grow">${L("card_number")}<div class="sub">${esc(r.holder || "")}</div></div><b>${esc(r.card)}</b><span class="muted" style="margin-left:6px">⧉</span></div>
+      ${r.link ? "" : `<div class="row link" id="cp-copy"><div class="grow">${L("card_number")}<div class="sub">${esc(r.holder || "")}</div></div><b>${esc(r.card)}</b><span class="muted" style="margin-left:6px">⧉</span></div>`}
     </div>
-    <ol class="steps"><li>${L("cp_1")}</li><li>${L("cp_2")}</li><li>${L("cp_3")}</li></ol>
-    <button class="btn" id="cp-chat">${L("go_chat")}</button>`, (root) => {
-    $("#cp-copy", root).onclick = () => { navigator.clipboard?.writeText(r.card.replace(/\s/g, "")); haptic(); toast(L("copied")); };
+    ${r.link ? `<button class="btn" id="cp-pay">💳 ${L("pay_now")} — ${fmt(r.amount)} ${L("currency")}</button>` : ""}
+    <ol class="steps"><li>${r.link ? L("cl_1") : L("cp_1")}</li><li>${L("cp_2")}</li><li>${L("cp_3")}</li></ol>
+    <button class="btn ${r.link ? "ghost" : ""}" id="cp-chat">${L("go_chat")}</button>`, (root) => {
+    if ($("#cp-copy", root)) $("#cp-copy", root).onclick = () => { navigator.clipboard?.writeText(r.card.replace(/\s/g, "")); haptic(); toast(L("copied")); };
+    if ($("#cp-pay", root)) $("#cp-pay", root).onclick = () => { haptic("medium"); tg?.openLink ? tg.openLink(r.link) : window.open(r.link); };
     $("#cp-chat", root).onclick = () => tg?.close ? tg.close() : closeSheet();
   });
 }

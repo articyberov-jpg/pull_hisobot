@@ -34,6 +34,10 @@ class Settings:
     free_media_daily: int = int(os.getenv("FREE_MEDIA_DAILY") or 2)
     pay_card: str = os.getenv("PAY_CARD", "")  # card number for transfers, e.g. "8600 1234 5678 9012"
     pay_card_name: str = os.getenv("PAY_CARD_NAME", "")  # card holder shown to the payer
+    # Payment links (Click Business / Payme invoice links, no IP needed for self-employed). Shown instead of the card number.
+    pay_link: str = os.getenv("PAY_LINK", "")
+    pay_link_month: str = os.getenv("PAY_LINK_MONTH", "")
+    pay_link_year: str = os.getenv("PAY_LINK_YEAR", "")
     # Multicard (Rahmat / TayyorPay) payment page: Payme, Click, Uzum, Humo, Uzcard... Empty = off.
     multicard_app_id: str = os.getenv("MULTICARD_APP_ID", "")
     multicard_secret: str = os.getenv("MULTICARD_SECRET", "")

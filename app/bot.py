@@ -483,7 +483,16 @@ async def cmd_pro(m: Message):
 
 
 async def send_card_request(bot: Bot, user, pay) -> None:
-    """Bot message with the card number; the payer answers it with a screenshot of the transfer."""
+    """Bot message with the card number or payment link; the payer answers it with a screenshot of the payment."""
+    link = pro.pay_link(pay.plan)
+    if link:
+        await bot.send_message(user.id, t("pay_link", user.lang, plan=t("plan_" + pay.plan, user.lang),
+                                          amount=money(pay.amount, user.lang)),
+                               reply_markup={"inline_keyboard": [[{"text": t("pay_btn", user.lang, amount=money(pay.amount, user.lang)), "url": link}]]})
+        msg = await bot.send_message(user.id, t("pay_link_proof", user.lang),
+                                     reply_markup={"force_reply": True, "input_field_placeholder": "📎 скриншот / skrinshot"})
+        await pro.update_payment(pay.id, prompt_msg_id=msg.message_id)
+        return
     holder = f"\n{html.escape(settings.pay_card_name)}" if settings.pay_card_name else ""
     msg = await bot.send_message(user.id, t("pay_card", user.lang, plan=t("plan_" + pay.plan, user.lang),
                                             amount=money(pay.amount, user.lang), card=html.escape(settings.pay_card),

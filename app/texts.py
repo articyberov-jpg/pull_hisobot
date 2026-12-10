@@ -236,6 +236,15 @@ T.update({
                "1. Переведите сумму на эту карту.\n2. Отправьте скриншот чека <b>ответом на это сообщение</b>.\n\n"
                "После проверки Pro включится (обычно в течение нескольких минут)."),
     },
+    "pay_link": {
+        "uz": "💳 <b>Pro — {plan}</b>\n\nSumma: <b>{amount}</b>\n\nPastdagi tugma orqali to'lang (Click, Payme, istalgan karta).",
+        "ru": "💳 <b>Pro — {plan}</b>\n\nСумма: <b>{amount}</b>\n\nОплатите по кнопке ниже (Click, Payme, любая карта).",
+    },
+    "pay_btn": {"uz": "💳 To'lash — {amount}", "ru": "💳 Оплатить — {amount}"},
+    "pay_link_proof": {
+        "uz": "📎 To'lovdan so'ng chek skrinshotini <b>shu xabarga javob qilib</b> yuboring — tekshirib, Pro'ni yoqamiz.",
+        "ru": "📎 После оплаты отправьте скриншот чека <b>ответом на это сообщение</b> — проверим и включим Pro.",
+    },
     "plan_month": {"uz": "1 oy", "ru": "1 месяц"},
     "plan_year": {"uz": "1 yil", "ru": "1 год"},
     "pay_proof_got": {"uz": "✅ Chek qabul qilindi. Tekshirib, Pro'ni yoqamiz.", "ru": "✅ Чек получен. Проверим и включим Pro."},

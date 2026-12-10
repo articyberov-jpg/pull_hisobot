@@ -218,3 +218,12 @@ async def notify_paid(pay_id: int, until, detail: str = "") -> None:
                                   + (f"🏦 {html.escape(detail)}\n" if detail else "") + f"Pro до {until_text(until)}")
         except Exception as e:
             log.info("admin pay notice failed: %s", e)
+
+
+def pay_link(pid: str) -> str:
+    return (settings.pay_link_month if pid == "month" else settings.pay_link_year) or settings.pay_link
+
+
+def manual_enabled() -> bool:
+    """Manual payments (card transfer or payment link) checked by the admin in the group."""
+    return bool(settings.pay_card or settings.pay_link or settings.pay_link_month or settings.pay_link_year)
