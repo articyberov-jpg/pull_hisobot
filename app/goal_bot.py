@@ -1,0 +1,108 @@
+"""Bot phrases for debts and savings goals, handled without AI:
+"дал в долг Алишеру 200к", "взял в долг у Санжара 1 млн", "вернул долг Алишеру 100к", "Алишер вернул 50к",
+"отложил 100к на iPhone", "qarzga berdim Ali 200k", "iPhone uchun 100k yig'dim"."""
+import html
+import re
+
+from . import apptoken, goals as G, services as svc
+from .ai import _AMOUNT_RE, _currency_of, _to_float, _to_int
+from .texts import money, t
+
+LENT = re.compile(r"\b(дал\w*|одолжил\w*)\b.*\bв долг\b|\bв долг\b.*\b(дал\w*|одолжил\w*)\b|qarzga berdim|qarz berdim", re.I)
+OWE = re.compile(r"\bвзял\w*\b.*\bв долг\b|\bв долг\b.*\bвзял\w*|\bзанял\w*\b.*\bу\b|qarz(ga)? oldim", re.I)
+GOT_BACK = re.compile(r"\bвернул\w* мне\b|\bмне вернул\w*|\bотдал\w* мне\b|qarzni qaytardi|\bqaytardi\b", re.I)
+PAID_BACK = re.compile(r"\b(вернул|вернула|отдал|отдала|погасил\w*)\b.*\bдолг|\bдолг\b.*\b(вернул|отдал)\w*|qarz(ni|imni)? (qaytardim|to'ladim|uzdim)", re.I)
+SAVE = re.compile(r"\bотложил\w*|\bв копилку\b|\bна цель\b|\bнакопил\w*|jamg'ardim|yig'dim|maqsadga", re.I)
+STOP = {"дал", "дала", "одолжил", "одолжила", "в", "долг", "взял", "взяла", "занял", "заняла", "у", "мне", "вернул",
+        "вернула", "отдал", "отдала", "погасил", "погасила", "qarz", "qarzga", "berdim", "oldim", "qarzni", "qaytardi",
+        "qaytardim", "to'ladim", "uzdim", "qarzimni", "сум", "so'm", "som", "сумов", "и", "ga", "dan", "долга", "часть",
+        "отложил", "отложила", "на", "копилку", "цель", "накопил", "jamg'ardim", "yig'dim", "maqsadga", "uchun"}
+
+
+def _amount(text: str) -> tuple[float, str, re.Match] | None:
+    m = _AMOUNT_RE.search(text)
+    if not m:
+        return None
+    cur = _currency_of(text)
+    if cur == "UZS":
+        n = _to_int(m.group(1), m.group(2))
+        if 0 < n < 1000 and not m.group(2):
+            n *= 1000
+        return float(n), cur, m
+    mult = 1000 if (m.group(2) or "").lower() in ("k", "к") else 1
+    return _to_float(m.group(1)) * mult, cur, m
+
+
+def _rest(text: str, m: re.Match) -> str:
+    rest = (text[: m.start()] + " " + text[m.end():])
+    rest = re.sub(r"[$€₽]|\b(usd|eur|rub|руб\w*|доллар\w*|dollar\w*|евро|euro|бакс\w*|k|к|тыс\w*|млн|mln|ming)\b", " ", rest, flags=re.I)
+    words = [w for w in re.findall(r"[\w'ʻ’-]+", rest) if w.lower() not in STOP]
+    return " ".join(words).strip()
+
+
+def _fmt(amount: float, cur: str, lang: str) -> str:
+    return money(int(round(amount)), lang) if cur == "UZS" else f"{amount:,.2f}".rstrip("0").rstrip(".").replace(",", " ") + f" {cur}"
+
+
+def _kb(uid: int, lang: str, what: str) -> dict:
+    from .tg import inline, web_app
+    return inline([[(t("btn_open_goals" if what == "goals" else "btn_open_debts", lang),
+                     web_app(apptoken.link(uid) + f"&open={what}"))]])
+
+
+async def _default_account(uid: int, text: str):
+    accs = await svc.accounts(uid)
+    hint = svc.account_hint(accs, text)
+    acc = svc.match_account(accs, hint) if hint else None
+    return acc or next((a for a in accs if a.is_default), accs[0] if accs else None)
+
+
+async def handle(m, user) -> bool:
+    """True when the message was a debt or a savings phrase and is handled here."""
+    text = (m.text or "").strip()
+    if len(text) > 200:
+        return False
+    low = text.lower()
+    kind = ("got_back" if GOT_BACK.search(low) else "paid_back" if PAID_BACK.search(low) else
+            "lent" if LENT.search(low) else "owe" if OWE.search(low) else "save" if SAVE.search(low) else
+            "got_back" if re.search(r"\bвернул\w*\b|\bqaytardi\b", low) else None)  # "Алишер вернул 50к": only if such a debt exists
+    if not kind:
+        return False
+    parsed = _amount(text)
+    if not parsed:
+        return False
+    amount, cur, mm = parsed
+    rest = _rest(text, mm)
+    lang = user.lang
+    acc = await _default_account(user.id, text)
+    if kind == "save":
+        g = await G.find_goal(user.id, rest or text)
+        if not g:
+            has = await G.goals(user.id)
+            await m.answer(t("goal_which" if has else "goal_none", lang), reply_markup=_kb(user.id, lang, "goals"))
+            return True
+        if cur != g.currency:  # "100k" for a dollar goal: convert so'm to the goal currency
+            from .rates import rate
+            amount = amount * (await rate(cur))[0] / (await rate(g.currency))[0]
+        await G.goal_move(user.id, g, round(amount, 2), acc.id if acc else None)
+        info = next(x for x in await G.goals(user.id) if x["id"] == g.id)
+        await m.answer(t("goal_saved", lang, goal=html.escape(g.name), amount=_fmt(amount, g.currency, lang),
+                         saved=_fmt(info["saved"], g.currency, lang), target=_fmt(g.target, g.currency, lang),
+                         pct=info["progress"]), reply_markup=_kb(user.id, lang, "goals"))
+        return True
+    person = rest[:64] or "—"
+    if kind in ("lent", "owe"):
+        await G.create_debt(user.id, direction=kind, person=person[:1].upper() + person[1:], amount=amount,
+                            currency=cur, account_id=acc.id if acc else None)
+        await m.answer(t("debt_saved_" + kind, lang, person=html.escape(person), amount=_fmt(amount, cur, lang)),
+                       reply_markup=_kb(user.id, lang, "debts"))
+        return True
+    d = await G.find_debt(user.id, person, "owe" if kind == "paid_back" else "lent")
+    if not d:
+        return False  # no such open debt: let the normal parser record it
+    res = await G.pay_debt(user.id, d, amount, acc.id if acc else None)
+    msg = t("debt_closed", lang, person=html.escape(d.person)) if res["closed"] else t(
+        "debt_paid", lang, person=html.escape(d.person), amount=_fmt(amount, d.currency, lang),
+        left=_fmt(res["left"], d.currency, lang))
+    await m.answer(msg, reply_markup=_kb(user.id, lang, "debts"))
+    return True

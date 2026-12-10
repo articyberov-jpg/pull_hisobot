@@ -39,6 +39,20 @@ const I18N = {
     reminders: "Eslatmalar", language: "Til", money: "Pul", budgets: "Budjetlar", accounts: "Hisoblar va balans",
     export: "Excel/CSV ga yuklash", delete_data: "Barcha ma'lumotlarni o'chirish",
     delete_confirm: "Barcha yozuvlar butunlay o'chiriladi. Davom etasizmi?", version: "Versiya",
+    acc_title: "Hisoblar", tab_cards: "Kartalar", tab_goals: "Maqsadlar", tab_debts: "Qarzlar",
+    new_goal: "Yangi jamg'arma maqsadi", goal_icon: "Belgi", goal_emoji_ph: "Istalgan emojini kiriting...", goal_name: "Maqsad nomi",
+    goal_name_ph: "Masalan, yangi iPhone, Dubayga sayohat", goal_target: "Maqsad summasi", goal_currency: "Valyuta", goal_date: "Maqsad sanasi",
+    goal_color: "Karta rangi", goal_create: "Maqsad yaratish", goal_edit: "Maqsadni tahrirlash", goals_empty: "Hali maqsad yo'q. Nimaga pul yig'yapsiz?",
+    goal_add_money: "To'ldirish", goal_take: "Olish", goal_saved_of: "{a} / {b}", goal_days_left: "{n} kun qoldi", goal_overdue: "Muddat o'tdi",
+    goal_per_month: "Oyiga ≈ {a}", goal_done: "Maqsadga yetdingiz! 🎉", goal_delete_confirm: "Maqsad o'chirilsinmi? Yig'ilgan pul kartalarga qaytadi.",
+    from_card: "Qaysi kartadan", to_card: "Qaysi kartaga", amount: "Summa", no_card: "Kartani hisobga olmaslik",
+    add_debt: "Qarz qo'shish", i_owe: "Men qarzdorman", owed_me: "Menga qarzdor", creditor: "Kimdan", debtor: "Kimga", person_ph: "Ism",
+    credit_to: "Kartaga tushirish", debit_from: "Kartadan yechish", choose_acc: "Hisobni tanlang", add_interest: "Komissiya / foiz qo'shish",
+    interest: "Ustama summa", due_date: "Qaytarish sanasi (ixtiyoriy)", comment: "Izoh (ixtiyoriy)", note_ph: "Eslatma...",
+    debts_empty: "Qarzlar yo'q. Yaxshi! 👌", debt_pay: "To'lov kiritish", debt_got: "Qaytarishdi", debt_close: "Qarzni yopish",
+    debt_delete_confirm: "Qarz o'chirilsinmi? Kartalardagi o'zgarishlar ham bekor qilinadi.", debt_left: "Qoldi", debt_due: "{d} gacha",
+    closed_debts: "Yopilgan qarzlar", total_with_interest: "Ustama bilan", overview_goals: "Maqsadlar", overview_owe: "Men qarzdorman", overview_lent: "Menga qarzdor",
+    goal_more_than_saved: "Yig'ilgandan ko'p olib bo'lmaydi",
     add_category: "Kategoriya qo'shish", rates: "Valyuta kurslari", rates_src: "Manba: O'zbekiston Markaziy banki (cbu.uz)", show_sums: "Summalarni ko'rsatish", hide_sums: "Summalarni yashirish", account: "Hisob", subcat: "Subkategoriya", subcats: "Subkategoriyalar", add_sub: "Qo'shish", sub_name: "Subkategoriya nomi", no_subs: "Hali subkategoriya yo'q", cash_group: "Naqd pul", cards_group: "Kartalar", tap_cat_hint: "Subkategoriyalarni sozlash uchun kategoriyani bosing", cat_name: "Nomi", emoji: "Emoji", limit_total: "Umumiy oylik limit",
     limit: "Oylik limit", left: "qoldi", over: "oshib ketdi", start_balance: "Boshlang'ich balans",
     nothing_found: "Hech narsa topilmadi", ai_fail: "AI javob bermadi, qayta urinib ko'ring", not_found_amount: "Summa topilmadi",
@@ -94,6 +108,20 @@ const I18N = {
     reminders: "Напоминания", language: "Язык", money: "Деньги", budgets: "Бюджеты", accounts: "Счета и баланс",
     export: "Выгрузить в Excel/CSV", delete_data: "Удалить все данные",
     delete_confirm: "Все записи будут удалены навсегда. Продолжить?", version: "Версия",
+    acc_title: "Счета", tab_cards: "Карты", tab_goals: "Цели", tab_debts: "Долги",
+    new_goal: "Новая цель накопления", goal_icon: "Иконка", goal_emoji_ph: "Введите любой эмодзи...", goal_name: "Название цели",
+    goal_name_ph: "Например, новый iPhone, поездка в Дубай", goal_target: "Целевая сумма", goal_currency: "Валюта", goal_date: "Дата цели",
+    goal_color: "Цвет карточки", goal_create: "Создать цель", goal_edit: "Изменить цель", goals_empty: "Целей пока нет. На что копите?",
+    goal_add_money: "Пополнить", goal_take: "Снять", goal_saved_of: "{a} из {b}", goal_days_left: "Осталось {n} дн.", goal_overdue: "Срок прошёл",
+    goal_per_month: "≈ {a} в месяц", goal_done: "Цель достигнута! 🎉", goal_delete_confirm: "Удалить цель? Отложенные деньги вернутся на карты.",
+    from_card: "С какой карты", to_card: "На какую карту", amount: "Сумма", no_card: "Не учитывать карту",
+    add_debt: "Добавить долг", i_owe: "Я должен", owed_me: "Должны мне", creditor: "Кредитор", debtor: "Должник", person_ph: "Имя",
+    credit_to: "Зачислить на карту", debit_from: "Списать с карты", choose_acc: "Выберите счёт", add_interest: "Добавить комиссию / проценты",
+    interest: "Сумма сверху", due_date: "Дата погашения (необязательно)", comment: "Комментарий (необязательно)", note_ph: "Заметка...",
+    debts_empty: "Долгов нет. Отлично! 👌", debt_pay: "Внести платёж", debt_got: "Мне вернули", debt_close: "Закрыть долг",
+    debt_delete_confirm: "Удалить долг? Изменения на картах тоже отменятся.", debt_left: "Осталось", debt_due: "до {d}",
+    closed_debts: "Закрытые долги", total_with_interest: "С процентами", overview_goals: "Цели", overview_owe: "Я должен", overview_lent: "Должны мне",
+    goal_more_than_saved: "Нельзя снять больше, чем накоплено",
     add_category: "Добавить категорию", rates: "Курсы валют", rates_src: "Источник: ЦБ Узбекистана (cbu.uz)", show_sums: "Показать суммы", hide_sums: "Скрыть суммы", account: "Счёт", subcat: "Подкатегория", subcats: "Подкатегории", add_sub: "Добавить", sub_name: "Название подкатегории", no_subs: "Подкатегорий пока нет", cash_group: "Наличные", cards_group: "Карты", tap_cat_hint: "Нажмите на категорию, чтобы настроить подкатегории", cat_name: "Название", emoji: "Эмодзи", limit_total: "Общий лимит на месяц",
     limit: "Лимит на месяц", left: "осталось", over: "перерасход", start_balance: "Начальный баланс",
     nothing_found: "Ничего не найдено", ai_fail: "AI не ответил, попробуйте ещё раз", not_found_amount: "Сумма не найдена",
@@ -231,6 +259,7 @@ async function renderHome() {
       <div class="line"><span>${L("wallet")}</span><b>${hm(fmt(sum.balance))}</b></div>
       <div class="line" style="margin-top:4px;opacity:.85"><span>${L("this_month")}</span><span>${hm(`+${short(sum.month_income)} · −${short(sum.month_expense)}`)}</span></div>
     </div>
+    <div class="overview" id="overview"></div>
     <form class="quick" id="quick">
       <button type="button" id="q-photo" aria-label="photo"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
       <input id="q-text" placeholder="${L("quick_ph")}" autocomplete="off" enterkeyhint="send">
@@ -248,7 +277,7 @@ async function renderHome() {
     <div class="card rates" id="rates"><div class="row"><div class="spinner"></div></div></div>`;
   bindEntryRows($("#recent"), sum.recent);
   $("#eye").onclick = () => { localStorage.setItem("hideSums", hidden() ? "0" : "1"); haptic(); renderHome(); };
-  loadRates();
+  loadRates(); loadOverview();
   $("#see-all").onclick = () => go("history");
   v.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => {
     const a = b.dataset.act;
@@ -576,6 +605,215 @@ async function loadRates() {
         <div class="rate-diff ${x.diff > 0 ? "pos" : x.diff < 0 ? "neg" : "muted"}">${x.diff > 0 ? "▲ +" : x.diff < 0 ? "▼ −" : ""}${num(Math.abs(x.diff))}</div></div>`).join("")
       + `<div class="rates-src">${L("rates_src")}${r.date ? " · " + esc(r.date) : ""}</div>`;
   } catch (e) { box.closest(".card").previousElementSibling?.remove(); box.remove(); }
+}
+
+
+/* ---------------- Goals & debts ---------------- */
+const CURS = ["UZS", "USD", "EUR", "RUB"];
+const GOAL_ICONS = ["🎯", "🏠", "🚗", "✈️", "💻", "📱", "👗", "🎓", "💍", "🏖", "🛋", "🎮", "⌚", "📷", "🏋️", "🐕"];
+const GOAL_COLORS = ["#7C3AED", "#4F46E5", "#0EA5E9", "#14B8A6", "#22A045", "#F05A28", "#E1306C", "#D97706", "#334155"];
+function money(a, cur) {
+  if (hidden()) return MASK;
+  return (cur || "UZS") === "UZS" ? `${fmt(a)} ${L("currency")}` : `${(+a).toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ${CCY_SIGN[cur] || cur}`;
+}
+const todayISO = () => localISO(new Date());
+const daysTo = (iso) => Math.round((new Date(iso + "T00:00:00") - new Date(todayISO() + "T00:00:00")) / 864e5);
+const dmy = (iso) => iso ? iso.split("-").reverse().join(".") : "";
+function accOptions(sel, allowNone) {
+  return (allowNone ? `<option value="">${L("no_card")}</option>` : "") +
+    sortAccounts(S.me.accounts).map((a) => `<option value="${a.id}" ${a.id === sel ? "selected" : ""}>${a.kind === "cash" ? "💵" : "💳"} ${esc(a.name)}</option>`).join("");
+}
+const defAcc = () => S.me.accounts.find((a) => a.is_default)?.id || S.me.accounts[0]?.id;
+const numVal = (el) => +(String(el.value).replace(/\s/g, "").replace(",", ".")) || 0;
+function bindNum(el) {  // "1500000" -> "1 500 000" while typing
+  el.addEventListener("input", () => {
+    const raw = el.value.replace(/[^\d.,]/g, ""); const [i, d] = raw.split(/[.,]/);
+    el.value = (i ? (+i).toLocaleString("ru-RU").replace(/,/g, " ") : "") + (d !== undefined ? "," + d.slice(0, 2) : "");
+  });
+}
+
+async function loadGoals() { S.gd = await api("/api/goals"); return S.gd; }
+
+async function renderGoals(box) {
+  const d = await loadGoals();
+  if (!d.goals.length) {
+    box.innerHTML = `<div class="empty-card"><div style="font-size:42px">🎯</div><div class="muted">${L("goals_empty")}</div>
+      <button class="btn" id="g-new" style="margin-top:14px">${L("new_goal")}</button></div>`;
+    $("#g-new").onclick = () => openGoalSheet(null); return;
+  }
+  box.innerHTML = d.goals.map((g) => {
+    const left = g.deadline ? daysTo(g.deadline) : null;
+    const remain = Math.max(0, g.target - g.saved);
+    const months = left && left > 0 ? Math.max(1, Math.ceil(left / 30.4)) : 0;
+    const meta = g.saved >= g.target ? L("goal_done") : left === null ? "" : left < 0 ? L("goal_overdue") :
+      `${L("goal_days_left", { n: left })}${months && remain ? " · " + L("goal_per_month", { a: money(remain / months, g.currency) }) : ""}`;
+    return `<div class="goal-card" data-goal="${g.id}" style="--gc:${g.color}">
+      <div class="goal-top"><div class="goal-ico">${esc(g.icon)}</div><div class="grow"><b>${esc(g.name)}</b>
+        <span>${L("goal_saved_of", { a: money(g.saved, g.currency), b: money(g.target, g.currency) })}</span></div><div class="goal-pct">${g.progress}%</div></div>
+      <div class="goal-bar"><i style="width:${g.progress}%"></i></div>
+      ${meta ? `<div class="goal-meta">${meta}${g.deadline ? ` · ${dmy(g.deadline)}` : ""}</div>` : ""}</div>`;
+  }).join("") + `<button class="btn ghost" id="g-new" style="margin-top:4px">＋ ${L("new_goal")}</button>`;
+  $("#g-new").onclick = () => openGoalSheet(null);
+  box.querySelectorAll("[data-goal]").forEach((el) => el.onclick = () => openGoalDetail(d.goals.find((g) => g.id == el.dataset.goal)));
+}
+
+function openGoalSheet(goal) {
+  const st = goal ? { ...goal } : { icon: "🎯", name: "", target: "", currency: "UZS", deadline: "", color: GOAL_COLORS[0] };
+  openSheet("", (root) => {
+    root.innerHTML = `<div class="sheet-title">${goal ? L("goal_edit") : L("new_goal")}</div>
+      <div class="f-label up">${L("goal_icon")}</div>
+      <div class="icon-row"><div class="icon-big" id="g-ico">${esc(st.icon)}</div><input class="field" id="g-emoji" placeholder="${L("goal_emoji_ph")}" maxlength="4"></div>
+      <div class="icon-grid" id="g-icons">${GOAL_ICONS.map((i) => `<button data-i="${i}" class="${i === st.icon ? "on" : ""}">${i}</button>`).join("")}</div>
+      <div class="f-label">${L("goal_name")}</div><input class="field" id="g-name" maxlength="64" placeholder="${L("goal_name_ph")}" value="${esc(st.name)}">
+      <div class="two"><div><div class="f-label">${L("goal_target")}</div><input class="field" id="g-target" inputmode="decimal" placeholder="0" value="${st.target ? fmt(st.target) : ""}"></div>
+        <div><div class="f-label">${L("goal_currency")}</div><select class="field" id="g-cur">${CURS.map((c) => `<option ${c === st.currency ? "selected" : ""}>${c}</option>`).join("")}</select></div></div>
+      <div class="f-label">${L("goal_date")}</div><input class="field" type="date" id="g-date" min="${todayISO()}" value="${st.deadline || ""}">
+      <div class="f-label">${L("goal_color")}</div>
+      <div class="color-row" id="g-colors">${GOAL_COLORS.map((c) => `<button data-c="${c}" class="${c === st.color ? "on" : ""}" style="background:linear-gradient(135deg, ${c}, ${c}AA)"></button>`).join("")}</div>
+      <button class="btn" id="g-save" disabled>${goal ? L("save") : L("goal_create")}</button>`;
+    const check = () => { $("#g-save", root).disabled = !($("#g-name", root).value.trim() && numVal($("#g-target", root)) > 0); };
+    bindNum($("#g-target", root));
+    ["input", "change"].forEach((ev) => { $("#g-name", root).addEventListener(ev, check); $("#g-target", root).addEventListener(ev, check); });
+    check();
+    const setIcon = (i) => { st.icon = i; $("#g-ico", root).textContent = i; root.querySelectorAll("#g-icons [data-i]").forEach((b) => b.classList.toggle("on", b.dataset.i === i)); };
+    $("#g-icons", root).onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) { haptic(); setIcon(b.dataset.i); } };
+    $("#g-emoji", root).oninput = (e) => { const v = e.target.value.trim(); if (v) setIcon(v); };
+    $("#g-colors", root).onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; haptic(); st.color = b.dataset.c; root.querySelectorAll("#g-colors [data-c]").forEach((x) => x.classList.toggle("on", x === b)); };
+    $("#g-save", root).onclick = async () => {
+      const btn = $("#g-save", root); btn.disabled = true;
+      const body = { name: $("#g-name", root).value.trim(), icon: st.icon, color: st.color, target: numVal($("#g-target", root)),
+        currency: $("#g-cur", root).value, deadline: $("#g-date", root).value || null };
+      try { await api(goal ? `/api/goals/${goal.id}` : "/api/goals", { method: goal ? "PUT" : "POST", json: body });
+        tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); closeSheet(); S.accTab = "goals"; S.tab === "cards" ? renderCards() : go("cards"); }
+      catch (e) { btn.disabled = false; toast("Error"); }
+    };
+  });
+}
+
+function openGoalDetail(g) {
+  openSheet("", (root) => {
+    root.innerHTML = `<div class="goal-card big" style="--gc:${g.color}">
+        <div class="goal-top"><div class="goal-ico">${esc(g.icon)}</div><div class="grow"><b>${esc(g.name)}</b><span>${g.deadline ? dmy(g.deadline) : ""}</span></div><div class="goal-pct">${g.progress}%</div></div>
+        <div class="goal-sum">${money(g.saved, g.currency)}</div><div class="goal-meta">${L("goal_saved_of", { a: "", b: money(g.target, g.currency) }).trim()}</div>
+        <div class="goal-bar"><i style="width:${g.progress}%"></i></div></div>
+      <div class="two" style="margin-top:12px"><button class="btn" id="gd-add">＋ ${L("goal_add_money")}</button><button class="btn ghost" id="gd-take" ${g.saved > 0 ? "" : "disabled"}>− ${L("goal_take")}</button></div>
+      <div class="two" style="margin-top:8px"><button class="btn ghost" id="gd-edit">✏️ ${L("goal_edit")}</button><button class="btn danger" id="gd-del">${L("delete")}</button></div>`;
+    $("#gd-add", root).onclick = () => openMoveSheet({ title: `${g.icon} ${L("goal_add_money")}`, cur: g.currency, accLabel: L("from_card"), url: `/api/goals/${g.id}/move`, after: "goals" });
+    $("#gd-take", root).onclick = () => openMoveSheet({ title: `${g.icon} ${L("goal_take")}`, cur: g.currency, accLabel: L("to_card"), url: `/api/goals/${g.id}/move`, withdraw: true, max: g.saved, after: "goals" });
+    $("#gd-edit", root).onclick = () => openGoalSheet(g);
+    $("#gd-del", root).onclick = async () => { if (!(await confirmDialog(L("goal_delete_confirm")))) return; await api(`/api/goals/${g.id}`, { method: "DELETE" }); closeSheet(); renderCards(); };
+  });
+}
+
+function openMoveSheet(o) {
+  openSheet("", (root) => {
+    root.innerHTML = `<div class="sheet-title">${esc(o.title)}</div>
+      <div class="f-label">${L("amount")}${o.cur !== "UZS" ? ", " + o.cur : ""}</div>
+      <input class="field big-num" id="m-amt" inputmode="decimal" placeholder="0" value="${o.preset ? fmt(o.preset) : ""}">
+      <div class="f-label">${o.accLabel}</div><select class="field" id="m-acc">${accOptions(defAcc(), true)}</select>
+      <button class="btn" id="m-save">${L("save")}</button>`;
+    bindNum($("#m-amt", root)); setTimeout(() => $("#m-amt", root)?.focus(), 250);
+    $("#m-save", root).onclick = async () => {
+      const amount = numVal($("#m-amt", root)); if (!amount) { toast(L("enter_amount")); return; }
+      if (o.max !== undefined && amount > o.max + 0.005) { toast(L("goal_more_than_saved")); return; }
+      const btn = $("#m-save", root); btn.disabled = true;
+      try {
+        const r = await api(o.url, { method: "POST", json: { amount, account_id: +$("#m-acc", root).value || null, withdraw: !!o.withdraw } });
+        tg?.HapticFeedback?.notificationOccurred?.("success"); toast(r?.closed ? "🎉 " + L("saved") : L("saved")); closeSheet(); S.accTab = o.after; renderCards();
+      } catch (e) { btn.disabled = false; toast("Error"); }
+    };
+  });
+}
+
+async function renderDebts(box) {
+  const d = await loadGoals();
+  const owe = d.debts.filter((x) => x.direction === "owe"), lent = d.debts.filter((x) => x.direction === "lent");
+  const row = (x) => {
+    const left = x.due ? daysTo(x.due) : null;
+    const badge = x.closed ? "" : left === null ? "" : left < 0 ? `<span class="due late">${L("goal_overdue")}</span>` : left <= 3 ? `<span class="due soon">${L("debt_due", { d: dmy(x.due) })}</span>` : `<span class="due">${L("debt_due", { d: dmy(x.due) })}</span>`;
+    return `<div class="row link debt" data-debt="${x.id}"><div class="ico avatar-s ${x.direction}">${esc((x.person || "?").slice(0, 1).toUpperCase())}</div>
+      <div class="grow"><div class="title">${esc(x.person)} ${badge}</div>${x.paid > 0 && !x.closed ? `<div class="goal-bar thin"><i style="width:${x.progress}%"></i></div>` : x.note ? `<div class="sub">${esc(x.note)}</div>` : ""}</div>
+      <div style="text-align:right"><div class="amt ${x.direction === "lent" ? "pos" : "neg"}">${money(x.closed ? x.total : x.left, x.currency)}</div>${x.paid > 0 && !x.closed ? `<div class="sub">${L("debt_left")}</div>` : ""}</div></div>`;
+  };
+  const sumUZS = (list) => list.reduce((t, x) => t + (x.currency === "UZS" ? x.left : 0), 0);
+  const section = (title, list, cls) => list.length ? `<div class="section-title">${title} <span class="${cls}" style="letter-spacing:0">${list.some((x) => x.currency !== "UZS") ? "" : money(sumUZS(list), "UZS")}</span></div><div class="card">${list.map(row).join("")}</div>` : "";
+  box.innerHTML = (d.debts.length ? section(L("i_owe"), owe, "neg") + section(L("owed_me"), lent, "pos")
+      : `<div class="empty-card"><div style="font-size:42px">🤝</div><div class="muted">${L("debts_empty")}</div></div>`)
+    + `<button class="btn ghost" id="d-new" style="margin-top:12px">＋ ${L("add_debt")}</button>`
+    + (d.closed_debts.length ? `<details class="closed"><summary>${L("closed_debts")} (${d.closed_debts.length})</summary><div class="card">${d.closed_debts.map(row).join("")}</div></details>` : "");
+  $("#d-new").onclick = () => openDebtSheet(null);
+  box.querySelectorAll("[data-debt]").forEach((el) => el.onclick = () => openDebtDetail([...d.debts, ...d.closed_debts].find((x) => x.id == el.dataset.debt)));
+}
+
+function openDebtSheet(_debt, dir = "owe") {
+  const st = { direction: dir, interest: false };
+  openSheet("", (root) => {
+    const draw = () => {
+      const keep = {}; root.querySelectorAll("[data-keep]").forEach((el) => keep[el.id] = el.value);
+      root.innerHTML = `<div class="sheet-title">${L("add_debt")}</div>
+        <div class="seg" id="d-dir"><button data-d="owe" class="${st.direction === "owe" ? "on" : ""}">${L("i_owe")}</button><button data-d="lent" class="${st.direction === "lent" ? "on" : ""}">${L("owed_me")}</button></div>
+        <div class="f-label">${st.direction === "owe" ? L("creditor") : L("debtor")}</div><input class="field" id="d-person" data-keep maxlength="64" placeholder="${L("person_ph")}">
+        <div class="two"><div><div class="f-label">${L("amount")}</div><input class="field" id="d-amt" data-keep inputmode="decimal" placeholder="0"></div>
+          <div><div class="f-label">${L("goal_currency")}</div><select class="field" id="d-cur" data-keep>${CURS.map((c) => `<option>${c}</option>`).join("")}</select></div></div>
+        <div class="f-label">${st.direction === "owe" ? L("credit_to") : L("debit_from")}</div>
+        <select class="field" id="d-acc" data-keep><option value="">${L("choose_acc")}</option>${accOptions(null, false)}</select>
+        <div class="toggle-row"><span>${L("add_interest")}</span><div class="switch ${st.interest ? "on" : ""}" id="d-int-sw"></div></div>
+        ${st.interest ? `<div class="f-label">${L("interest")}</div><input class="field" id="d-int" data-keep inputmode="decimal" placeholder="0">` : ""}
+        <div class="f-label">${L("due_date")}</div><input class="field" type="date" id="d-due" data-keep>
+        <div class="f-label">${L("comment")}</div><textarea class="field" id="d-note" data-keep rows="2" maxlength="300" placeholder="${L("note_ph")}"></textarea>
+        <button class="btn" id="d-save" disabled>${L("add_debt")}</button>`;
+      Object.entries(keep).forEach(([id, v]) => { const el = root.querySelector("#" + id); if (el) el.value = v; });
+      bindNum($("#d-amt", root)); if (st.interest) bindNum($("#d-int", root));
+      const check = () => { $("#d-save", root).disabled = !($("#d-person", root).value.trim() && numVal($("#d-amt", root)) > 0); };
+      ["input", "change"].forEach((ev) => { $("#d-person", root).addEventListener(ev, check); $("#d-amt", root).addEventListener(ev, check); }); check();
+      $("#d-dir", root).onclick = (e) => { const b = e.target.closest("[data-d]"); if (b && b.dataset.d !== st.direction) { st.direction = b.dataset.d; haptic(); draw(); } };
+      $("#d-int-sw", root).onclick = () => { st.interest = !st.interest; haptic(); draw(); };
+      $("#d-save", root).onclick = async () => {
+        const btn = $("#d-save", root); btn.disabled = true;
+        const body = { direction: st.direction, person: $("#d-person", root).value.trim(), amount: numVal($("#d-amt", root)),
+          interest: st.interest ? numVal($("#d-int", root)) : 0, currency: $("#d-cur", root).value, account_id: +$("#d-acc", root).value || null,
+          due: $("#d-due", root).value || null, note: $("#d-note", root).value.trim() };
+        try { await api("/api/debts", { method: "POST", json: body }); tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); closeSheet(); S.accTab = "debts"; S.tab === "cards" ? renderCards() : go("cards"); }
+        catch (e) { btn.disabled = false; toast("Error"); }
+      };
+    };
+    draw();
+  });
+}
+
+function openDebtDetail(x) {
+  openSheet("", (root) => {
+    const acc = S.accs[x.account_id];
+    root.innerHTML = `<div class="debt-head"><div class="ico avatar-s big ${x.direction}">${esc((x.person || "?").slice(0, 1).toUpperCase())}</div>
+        <div><div class="sheet-title" style="margin:0">${esc(x.person)}</div><div class="muted">${x.direction === "owe" ? L("i_owe") : L("owed_me")}${x.due ? " · " + L("debt_due", { d: dmy(x.due) }) : ""}</div></div></div>
+      <div class="card"><div class="row"><div class="grow">${L("amount")}</div><b>${money(x.amount, x.currency)}</b></div>
+        ${x.interest ? `<div class="row"><div class="grow">${L("total_with_interest")}</div><b>${money(x.total, x.currency)}</b></div>` : ""}
+        ${x.paid ? `<div class="row"><div class="grow">${x.direction === "owe" ? L("debt_pay") : L("debt_got")}</div><b>${money(x.paid, x.currency)}</b></div>` : ""}
+        <div class="row"><div class="grow">${L("debt_left")}</div><b class="${x.direction === "lent" ? "pos" : "neg"}">${money(x.left, x.currency)}</b></div>
+        ${acc ? `<div class="row"><div class="grow muted">${x.direction === "owe" ? L("credit_to") : L("debit_from")}</div><span>${esc(acc.name)}</span></div>` : ""}
+        ${x.note ? `<div class="row"><div class="grow muted">${esc(x.note)}</div></div>` : ""}</div>
+      <div class="goal-bar" style="margin:12px 4px"><i style="width:${x.progress}%;background:var(--primary)"></i></div>
+      ${x.closed ? "" : `<button class="btn" id="dd-pay">${x.direction === "owe" ? L("debt_pay") : L("debt_got")}</button>
+      <div class="two" style="margin-top:8px"><button class="btn ghost" id="dd-close">✓ ${L("debt_close")}</button><button class="btn danger" id="dd-del">${L("delete")}</button></div>`}
+      ${x.closed ? `<button class="btn danger" id="dd-del">${L("delete")}</button>` : ""}`;
+    $("#dd-pay", root) && ($("#dd-pay", root).onclick = () => openMoveSheet({ title: `${x.person}: ${x.direction === "owe" ? L("debt_pay") : L("debt_got")}`, cur: x.currency,
+      accLabel: x.direction === "owe" ? L("from_card") : L("to_card"), url: `/api/debts/${x.id}/pay`, preset: x.currency === "UZS" ? x.left : 0, after: "debts" }));
+    $("#dd-close", root) && ($("#dd-close", root).onclick = async () => { await api(`/api/debts/${x.id}/close`, { method: "POST" }); toast(L("saved")); closeSheet(); renderCards(); });
+    $("#dd-del", root).onclick = async () => { if (!(await confirmDialog(L("debt_delete_confirm")))) return; await api(`/api/debts/${x.id}`, { method: "DELETE" }); closeSheet(); renderCards(); };
+  });
+}
+
+async function loadOverview() {
+  const box = $("#overview"); if (!box) return;
+  try {
+    const o = await api("/api/goals/overview");
+    if (!o.goals && !o.debts) { box.remove(); return; }
+    const pct = o.target ? Math.min(100, Math.round(o.saved / o.target * 100)) : 0;
+    box.innerHTML = [o.goals ? `<button data-to="goals"><span>🎯 ${L("overview_goals")}</span><b>${hidden() ? MASK : pct + "%"}</b><div class="goal-bar thin"><i style="width:${pct}%"></i></div></button>` : "",
+      o.owe ? `<button data-to="debts"><span>🔻 ${L("overview_owe")}</span><b class="neg">${hidden() ? MASK : short(o.owe)}</b></button>` : "",
+      o.lent ? `<button data-to="debts"><span>🔺 ${L("overview_lent")}</span><b class="pos">${hidden() ? MASK : short(o.lent)}</b></button>` : ""].join("");
+    box.querySelectorAll("[data-to]").forEach((b) => b.onclick = () => { S.accTab = b.dataset.to; haptic(); go("cards"); });
+  } catch (e) { box.remove(); }
 }
 
 /* ---------------- Report ---------------- */
@@ -1045,12 +1283,21 @@ function nativeLabel(a, sum) {
 }
 
 async function renderCards() {
-  const v = $("#view");
+  const v = $("#view"); S.accTab = S.accTab || "cards";
+  v.innerHTML = `<div class="head-actions"><h1>${L("acc_title")}</h1>
+      <div class="icons"><button class="icon-btn" id="c-add" aria-label="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
+    <div class="seg" id="acc-tab">${["cards", "goals", "debts"].map((k) => `<button data-t="${k}" class="${S.accTab === k ? "on" : ""}">${L("tab_" + k)}</button>`).join("")}</div>
+    <div id="acc-body"><div class="empty"><div class="spinner"></div></div></div>`;
+  $("#acc-tab").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b && b.dataset.t !== S.accTab) { S.accTab = b.dataset.t; haptic(); renderCards(); } };
+  $("#c-add").onclick = () => S.accTab === "goals" ? openGoalSheet(null) : S.accTab === "debts" ? openDebtSheet(null) : openCardSheet(null);
+  if (S.accTab === "goals") return renderGoals($("#acc-body"));
+  if (S.accTab === "debts") return renderDebts($("#acc-body"));
+  await renderCardList($("#acc-body"));
+}
+async function renderCardList(v) {
   const sum = await api("/api/summary");
   const chev = `<svg class="chev" viewBox="0 0 24 24" style="width:18px"><path d="M9 6l6 6-6 6"/></svg>`;
   v.innerHTML = `
-    <div class="head-actions"><h1>${L("my_cards")}</h1>
-      <div class="icons"><button class="icon-btn" id="c-add" aria-label="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
     <div class="total-big"><div class="muted">${L("total_balance")}</div>
       <div class="big">${hm(fmt(sum.balance))} <small class="muted" style="font-size:18px">${L("currency")}</small></div>
       <div class="muted">${L("all_time")}: ${hidden() ? MASK : `<span class="pos">+${fmt(sum.all_income)}</span> · −${fmt(sum.all_expense)}`}</div></div>
@@ -1062,7 +1309,7 @@ async function renderCards() {
         <div style="text-align:right"><div class="amt">${hm(fmt(sum.balances[a.id] ?? 0))}</div>${hidden() ? "" : nativeLabel(a, sum)}</div>${chev}</div>`).join("")}
       ${gi === arr.length - 1 ? `<div class="row link" id="c-new"><div class="ico" style="background:var(--line);color:var(--primary);font-size:22px">+</div><div class="grow" style="color:var(--primary);font-weight:600">${L("new_card")}</div></div>` : ""}
     </div>`).join("")}`;
-  $("#c-add").onclick = $("#c-new").onclick = () => openCardSheet(null);
+  $("#c-new").onclick = () => openCardSheet(null);
   v.querySelectorAll("[data-acc]").forEach((el) => el.onclick = () => openCardSheet(S.me.accounts.find((a) => a.id == el.dataset.acc)));
 }
 
@@ -1188,6 +1435,7 @@ async function boot() {
   if (S.me.locked) { showLock(); return; }
   go(S.tab);
   if (OPEN === "pro") { OPEN = ""; openPro(); }
+  else if (OPEN === "goals" || OPEN === "debts") { S.accTab = OPEN; OPEN = ""; go("cards"); }
 }
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { haptic(); go(b.dataset.tab); });
 $("#fab").onclick = () => { haptic("medium"); openEntrySheet(null, "expense"); };

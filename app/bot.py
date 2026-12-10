@@ -390,6 +390,12 @@ async def cb_pay(c: CallbackQuery):
 
 async def on_text(m: Message):
     user = await _user(m)
+    from . import goal_bot
+    try:
+        if await goal_bot.handle(m, user):
+            return
+    except Exception:
+        log.exception("goal/debt phrase failed")
     status = await m.answer(t("thinking", user.lang))
     use_ai = await pro.consume(user.id, "ai")
     items = await parse_text(m.text, svc.local_today(), await custom_categories(user.id), user.lang, user.currency or "UZS",
@@ -466,6 +472,7 @@ async def on_photo(m: Message):
 async def report_loop(bot: Bot):
     """Daily report at each user's own time (Profile → report time), weekly report on Sundays."""
     sent: dict[int, str] = {}  # user id -> date of the last report
+    reminded_debts = ""
     while True:
         now = svc.local_now()
         today = now.date().isoformat()
@@ -492,6 +499,13 @@ async def report_loop(bot: Bot):
             except Exception as e:  # blocked bot, deleted account...
                 log.info("report to %s failed: %s", user.id, e)
             await asyncio.sleep(0.05)
+        if now.hour == 10 and reminded_debts != today:  # debts due tomorrow / today, once a day at 10:00
+            reminded_debts = today
+            try:
+                from . import goals
+                await goals.remind_debts(bot)
+            except Exception:
+                log.exception("debt reminders failed")
         await asyncio.sleep(30)
 
 

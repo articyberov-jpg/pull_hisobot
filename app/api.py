@@ -428,6 +428,135 @@ async def remove_subcategory(sub_id: int, user=Depends(current_user)):
     return {"ok": True}
 
 
+# ---------- goals & debts ----------
+
+class GoalIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    icon: str = Field(default="🎯", max_length=16)
+    color: str = Field(default="#6C47FF", pattern="^#[0-9A-Fa-f]{6}$")
+    target: float = Field(gt=0, lt=1e13)
+    currency: str = Field(default="UZS", pattern="^[A-Z]{3}$")
+    deadline: dt.date | None = None
+
+
+class MoveIn(BaseModel):
+    amount: float = Field(gt=0, lt=1e13)
+    account_id: int | None = None
+    withdraw: bool = False  # goals: take money back to the card
+
+
+@router.get("/goals")
+async def list_goals(user=Depends(current_user)):
+    from . import goals as G
+    return {"goals": await G.goals(user.id), "debts": await G.debts(user.id),
+            "closed_debts": await G.debts(user.id, closed=True), "overview": await G.overview(user.id)}
+
+
+@router.get("/goals/overview")
+async def goals_overview(user=Depends(current_user)):
+    from . import goals as G
+    return await G.overview(user.id)
+
+
+@router.post("/goals")
+async def add_goal(body: GoalIn, user=Depends(current_user)):
+    from . import goals as G
+    g = await G.save_goal(user.id, None, **_goal_fields(body))
+    return G.goal_json(g, 0)
+
+
+def _goal_fields(body: GoalIn) -> dict:
+    return dict(name=body.name.strip(), icon=body.icon.strip() or "🎯", color=body.color, target=body.target,
+                currency=body.currency, deadline=body.deadline.isoformat() if body.deadline else None)
+
+
+@router.put("/goals/{gid}")
+async def edit_goal(gid: int, body: GoalIn, user=Depends(current_user)):
+    from . import goals as G
+    if not await G.save_goal(user.id, gid, **_goal_fields(body)):
+        raise HTTPException(404)
+    return {"ok": True}
+
+
+@router.delete("/goals/{gid}")
+async def remove_goal(gid: int, user=Depends(current_user)):
+    from . import goals as G
+    if not await G.delete_goal(user.id, gid):
+        raise HTTPException(404)
+    return {"ok": True}
+
+
+@router.post("/goals/{gid}/move")
+async def goal_move(gid: int, body: MoveIn, user=Depends(current_user)):
+    from . import goals as G
+    g = await G.get_goal(user.id, gid)
+    if not g:
+        raise HTTPException(404)
+    await _check_refs(user.id, None, body.account_id)
+    if body.withdraw:
+        saved = next((x["saved"] for x in await G.goals(user.id) if x["id"] == gid), 0)
+        if body.amount > saved + 0.005:
+            raise HTTPException(400, "more than saved")
+    try:
+        await G.goal_move(user.id, g, -body.amount if body.withdraw else body.amount, body.account_id)
+    except RateError:
+        raise HTTPException(503, "rate")
+    return {"ok": True}
+
+
+class DebtIn(BaseModel):
+    direction: str = Field(pattern="^(owe|lent)$")
+    person: str = Field(min_length=1, max_length=64)
+    amount: float = Field(gt=0, lt=1e13)
+    interest: float = Field(default=0, ge=0, lt=1e13)
+    currency: str = Field(default="UZS", pattern="^[A-Z]{3}$")
+    account_id: int | None = None
+    due: dt.date | None = None
+    note: str = Field(default="", max_length=300)
+
+
+@router.post("/debts")
+async def add_debt(body: DebtIn, user=Depends(current_user)):
+    from . import goals as G
+    await _check_refs(user.id, None, body.account_id)
+    try:
+        d = await G.create_debt(user.id, direction=body.direction, person=body.person.strip(), amount=body.amount,
+                                interest=body.interest, currency=body.currency, account_id=body.account_id,
+                                due=body.due.isoformat() if body.due else None, note=body.note.strip())
+    except RateError:
+        raise HTTPException(503, "rate")
+    return G.debt_json(d, 0)
+
+
+@router.post("/debts/{did}/pay")
+async def pay_debt(did: int, body: MoveIn, user=Depends(current_user)):
+    from . import goals as G
+    d = await G.get_debt(user.id, did)
+    if not d or d.closed:
+        raise HTTPException(404)
+    await _check_refs(user.id, None, body.account_id)
+    try:
+        return await G.pay_debt(user.id, d, body.amount, body.account_id)
+    except RateError:
+        raise HTTPException(503, "rate")
+
+
+@router.post("/debts/{did}/close")
+async def close_debt(did: int, user=Depends(current_user)):
+    from . import goals as G
+    if not await G.set_debt(user.id, did, closed=True):
+        raise HTTPException(404)
+    return {"ok": True}
+
+
+@router.delete("/debts/{did}")
+async def remove_debt(did: int, user=Depends(current_user)):
+    from . import goals as G
+    if not await G.delete_debt(user.id, did):
+        raise HTTPException(404)
+    return {"ok": True}
+
+
 class BudgetIn(BaseModel):
     category_id: int | None = None
     limit: int = Field(ge=0, lt=10**13)

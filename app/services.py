@@ -380,6 +380,11 @@ async def balance(uid: int) -> dict[int, int]:
         for acc_id, kind, total in rows:
             if acc_id in res:
                 res[acc_id] += int(total or 0) * (1 if kind == "income" else -1)
+        from .db import Move
+        for acc_id, total in await s.execute(select(Move.account_id, func.sum(Move.amount_uzs)).where(
+                Move.user_id == uid, Move.account_id.is_not(None)).group_by(Move.account_id)):
+            if acc_id in res:
+                res[acc_id] += int(total or 0)  # money moved to goals / debts
     return res
 
 
@@ -514,7 +519,8 @@ async def set_budget(uid: int, category_id: int | None, limit: int) -> None:
 
 async def delete_all_data(uid: int) -> None:
     async with Session() as s:
-        for model in (Entry, Budget, Subcategory, Category, Account):
+        from .db import Debt, Goal, Move
+        for model in (Move, Goal, Debt, Entry, Budget, Subcategory, Category, Account):
             await s.execute(delete(model).where(model.user_id == uid))
         await s.execute(delete(User).where(User.id == uid))
         await s.commit()

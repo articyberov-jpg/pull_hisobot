@@ -109,6 +109,54 @@ class Entry(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class Goal(Base):
+    """Savings goal. Money put aside moves from a card into the goal (see Move), it is not an expense."""
+    __tablename__ = "goals"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(64), default="")
+    icon: Mapped[str] = mapped_column(String(16), default="🎯")
+    color: Mapped[str] = mapped_column(String(7), default="#6C47FF")
+    target: Mapped[float] = mapped_column(Float, default=0)
+    currency: Mapped[str] = mapped_column(String(3), default="UZS")
+    deadline: Mapped[str | None] = mapped_column(String(10), nullable=True)  # YYYY-MM-DD
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Debt(Base):
+    """direction: owe (I borrowed) | lent (someone owes me)."""
+    __tablename__ = "debts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    direction: Mapped[str] = mapped_column(String(8), default="owe")
+    person: Mapped[str] = mapped_column(String(64), default="")
+    amount: Mapped[float] = mapped_column(Float, default=0)
+    interest: Mapped[float] = mapped_column(Float, default=0)  # extra to pay back (commission / percent), in debt currency
+    currency: Mapped[str] = mapped_column(String(3), default="UZS")
+    account_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    due: Mapped[str | None] = mapped_column(String(10), nullable=True)  # YYYY-MM-DD
+    note: Mapped[str] = mapped_column(String(300), default="")
+    closed: Mapped[bool] = mapped_column(Boolean, default=False)
+    reminded: Mapped[str | None] = mapped_column(String(10), nullable=True)  # date of the last due reminder
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Move(Base):
+    """Money moving between a card and a goal or a debt. Changes card balances, never counts as income/expense.
+    kind: goal | debt_open | debt_pay. amount is in the goal/debt currency (+ grows the goal / pays the debt);
+    amount_uzs is the effect on the card in so'm (+ adds money to the card)."""
+    __tablename__ = "moves"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(12))
+    ref_id: Mapped[int] = mapped_column(Integer, index=True)
+    account_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    amount: Mapped[float] = mapped_column(Float, default=0)
+    amount_uzs: Mapped[int] = mapped_column(BigInteger, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Budget(Base):
     __tablename__ = "budgets"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
