@@ -23,7 +23,7 @@ class Settings:
     # fps.ms / Pterodactyl give SERVER_PORT, Render/Railway give PORT.
     port: int = int(os.getenv("SERVER_PORT") or os.getenv("PORT") or "8080")
     # Private Telegram group for admin notices (new users, weekly growth report). Empty = off.
-    admin_chat_id: int | None = int(os.getenv("ADMIN_CHAT_ID")) if (os.getenv("ADMIN_CHAT_ID") or "").lstrip("-").isdigit() else None
+    admin_chat_id: int | None = None  # filled below (tolerates spaces and quotes in .env)
     admin_report_time: str = os.getenv("ADMIN_REPORT_TIME", "10:00")  # weekly report, Mondays
     dev_user_id: int | None = int(os.getenv("DEV_USER_ID")) if os.getenv("DEV_USER_ID") else None
 
@@ -33,6 +33,10 @@ class Settings:
 
 
 settings = Settings()
+
+_admin = (os.getenv("ADMIN_CHAT_ID") or "").strip().strip("\"'").replace(" ", "")
+if _admin.lstrip("-").isdigit():
+    object.__setattr__(settings, "admin_chat_id", int(_admin))
 
 # Railway/Heroku give postgres:// URLs; SQLAlchemy async needs the asyncpg driver.
 # Railway/Render/Neon give postgres:// URLs with libpq options; asyncpg needs its own driver name

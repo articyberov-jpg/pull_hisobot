@@ -130,7 +130,6 @@ async def cmd_start(m: Message):
     await m.answer(t("welcome", user.lang, name=u.first_name or ""), reply_markup=main_keyboard(user.lang, user.id))
     if created:
         await m.answer(t("choose_lang", user.lang), reply_markup=lang_keyboard())
-        await admin.notify_new_user(m._bot, user, ref_id)
 
 
 async def cmd_resetpin(m: Message):
@@ -412,7 +411,13 @@ async def setup_bot(bot: Bot):
 async def on_group_message(bot: Bot, raw: dict):
     """In groups the bot only helps set up the admin chat: it tells the group id, and /stats works in the admin group."""
     chat_id = raw["chat"]["id"]
-    if settings.admin_chat_id and chat_id != settings.admin_chat_id:
+    if admin.CHAT and raw.get("migrate_from_chat_id") == admin.CHAT:
+        admin.CHAT = chat_id  # the admin group became a supergroup and got a new id
+        await bot.send_message(chat_id, "🆔 Группа сменила ID. Обновите строку в .env:\n<code>ADMIN_CHAT_ID=%s</code>" % chat_id)
+        return
+    if raw.get("migrate_to_chat_id"):
+        return
+    if admin.CHAT and chat_id != admin.CHAT:
         # The bot works in one group only: the admin group. Any other group it leaves at once.
         try:
             await bot.call("leaveChat", chat_id=chat_id)
@@ -423,13 +428,13 @@ async def on_group_message(bot: Bot, raw: dict):
     cmd = text[1:].split()[0].split("@")[0].lower() if text.startswith("/") else ""
     me = BOT_USERNAME_ANY or ""
     added = any((u.get("username") or "").lower() == me.lower() for u in raw.get("new_chat_members") or []) if me else False
-    if added or raw.get("group_chat_created") or cmd in ("chatid", "id"):
-        if chat_id == settings.admin_chat_id:
+    if added or raw.get("group_chat_created") or cmd in ("chatid", "id") or (cmd == "stats" and chat_id != admin.CHAT):
+        if chat_id == admin.CHAT:
             await bot.send_message(chat_id, "✅ Эта группа подключена для уведомлений. В других группах бот работать не будет.")
         else:
             await bot.send_message(chat_id, "🆔 ID этой группы:\n<code>ADMIN_CHAT_ID=%s</code>\n\n"
                                             "Скопируйте эту строку в файл .env на сервере и перезапустите бота." % chat_id)
-    elif cmd == "stats" and chat_id == settings.admin_chat_id:
+    elif cmd == "stats" and chat_id == admin.CHAT:
         await bot.send_message(chat_id, await admin.weekly_text())
 
 

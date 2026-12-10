@@ -13,6 +13,15 @@ from .db import Account, Budget, Category, Entry, Session, User, utcnow
 from .texts import EXPENSE_CATEGORIES, INCOME_CATEGORIES, category_name
 
 TZ = settings.tz
+NEW_USER_HOOKS: list = []  # async fn(uid) run in background when a user is created (admin notice)
+_BG: set = set()
+
+
+def _bg(coro):
+    import asyncio
+    task = asyncio.create_task(coro)
+    _BG.add(task)
+    task.add_done_callback(_BG.discard)
 
 
 def as_utc(dt: datetime) -> datetime:
@@ -66,7 +75,9 @@ async def get_or_create_user(uid: int, first_name: str = "", username: str | Non
         s.add(Account(user_id=uid, name="", kind="cash", is_default=True))
         s.add(Account(user_id=uid, name="", kind="card"))
         await s.commit()
-        return user, True
+    for hook in NEW_USER_HOOKS:
+        _bg(hook(uid))
+    return user, True
 
 
 async def set_user(uid: int, **fields) -> User:

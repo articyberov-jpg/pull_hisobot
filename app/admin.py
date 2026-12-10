@@ -6,9 +6,10 @@ from datetime import timedelta
 
 from . import services as svc
 from .config import settings
-from .tg import Bot
+from .tg import Bot, TGError
 
 log = logging.getLogger(__name__)
+CHAT: int | None = settings.admin_chat_id  # may change if the group is upgraded to a supergroup
 LANGS = {"uz": "🇺🇿 o'zbekcha", "ru": "🇷🇺 русский"}
 
 
@@ -18,8 +19,41 @@ def _who(first_name: str | None, username: str | None, uid: int) -> str:
     return f"{link} (@{html.escape(username)})" if username else link
 
 
+async def send(bot: Bot, text: str) -> None:
+    global CHAT
+    try:
+        await bot.send_message(CHAT, text)
+    except TGError as e:
+        new = e.params.get("migrate_to_chat_id")
+        if not new:
+            raise
+        log.warning("admin group moved to %s: set ADMIN_CHAT_ID=%s in .env", new, new)
+        CHAT = new
+        await bot.send_message(CHAT, text)
+
+
+def setup(bot: Bot) -> None:
+    async def hook(uid: int):
+        await asyncio.sleep(2)  # let /start store who invited the user
+        user = await svc.get_user(uid)
+        if user:
+            await notify_new_user(bot, user, user.referred_by)
+    if CHAT:
+        svc.NEW_USER_HOOKS.append(hook)
+
+
+async def startup_ping(bot: Bot) -> None:
+    if not CHAT:
+        log.info("ADMIN_CHAT_ID is not set: admin notices are off")
+        return
+    try:
+        await send(bot, "✅ Бот запущен. Уведомления о новых пользователях включены.")
+    except Exception as e:
+        log.warning("admin group %s is not reachable: %s", CHAT, e)
+
+
 async def notify_new_user(bot: Bot, user, ref_id: int | None = None) -> None:
-    if not settings.admin_chat_id:
+    if not CHAT:
         return
     try:
         stats = await svc.user_stats(7)
@@ -32,7 +66,7 @@ async def notify_new_user(bot: Bot, user, ref_id: int | None = None) -> None:
             lines.append("🎁 Пришёл по ссылке: " + (_who(ref.first_name, ref.username, ref.id) if ref else f"<code>{ref_id}</code>"))
         when = svc.local_now().strftime("%d.%m.%Y %H:%M")
         lines += ["", f"👥 Всего пользователей: <b>{stats['total']}</b>", f"🕐 {when}"]
-        await bot.send_message(settings.admin_chat_id, "\n".join(lines))
+        await send(bot, "\n".join(lines))
     except Exception as e:
         log.warning("admin notice failed: %s", e)
 
@@ -53,7 +87,7 @@ async def weekly_text() -> str:
 
 async def weekly_loop(bot: Bot) -> None:
     """Every Monday at ADMIN_REPORT_TIME (local time) send last week's numbers."""
-    if not settings.admin_chat_id:
+    if not CHAT:
         return
     try:
         hh, mm = map(int, settings.admin_report_time.split(":"))
@@ -65,7 +99,7 @@ async def weekly_loop(bot: Bot) -> None:
         if now.weekday() == 0 and sent_on != now.date() and 0 <= (now.hour * 60 + now.minute) - (hh * 60 + mm) < 30:
             sent_on = now.date()
             try:
-                await bot.send_message(settings.admin_chat_id, await weekly_text())
+                await send(bot, await weekly_text())
             except Exception as e:
                 log.warning("admin weekly report failed: %s", e)
         await asyncio.sleep(60)

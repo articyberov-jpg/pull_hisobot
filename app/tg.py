@@ -15,7 +15,9 @@ API = os.getenv("TELEGRAM_API_URL", "https://api.telegram.org")
 
 
 class TGError(Exception):
-    pass
+    def __init__(self, msg: str, params: dict | None = None):
+        super().__init__(msg)
+        self.params = params or {}
 
 
 class Obj:
@@ -61,7 +63,7 @@ class Bot:
             desc = data.get("description", "")
             if "message is not modified" in desc:
                 return None
-            raise TGError(f"{method}: {desc}")
+            raise TGError(f"{method}: {desc}", data.get("parameters"))
         return data["result"]
 
     async def send_message(self, chat_id: int, text: str, reply_markup: dict | None = None) -> "Message":
