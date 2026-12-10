@@ -47,6 +47,14 @@ const I18N = {
     f_category: "Kategoriya", f_period: "Davr", p_all: "Butun davr", p_today: "Bugun", p_yesterday: "Kecha",
     p_week: "So'nggi 7 kun", p_month: "Shu oy", p_prev_month: "O'tgan oy", p_custom: "Boshqa davr", p_from: "Dan", p_to: "Gacha",
     apply: "Qo'llash", reset: "Tozalash",
+    stats: "Statistika", since: "Hisob yuritilmoqda", entries_total: "Yozuvlar", streak: "Ketma-ket kunlar",
+    report_time: "Hisobot vaqti", theme: "Mavzu", th_auto: "Avto", th_light: "Yorug'", th_dark: "Qorong'i",
+    def_currency: "Asosiy valyuta", security: "Xavfsizlik", pin: "PIN-kod", pin_enter: "PIN-kodni kiriting",
+    pin_new: "Yangi PIN-kod (4 raqam)", pin_repeat: "PIN-kodni takrorlang", pin_mismatch: "Kodlar mos kelmadi",
+    pin_wrong: "Noto'g'ri PIN-kod", pin_forgot: "Kodni unutdingizmi? Botga /resetpin yuboring",
+    pin_off_confirm: "PIN-kod o'chirilsinmi?", share: "Botni ulashish", invited: "Taklif qilinganlar",
+    share_text: "Xarajatlarni bitta xabar bilan yozaman: matn, ovoz yoki chek rasmi. Sinab ko'ring!", days: "kun",
+    export_xlsx: "Excel'ga yuklash",
     cards: "Kartalar", my_cards: "Mening kartalarim", total_balance: "Umumiy balans", all_time: "Butun davr",
     main: "Asosiy", new_card: "Yangi karta", add_card: "Karta qo'shish", card_name: "Karta nomi",
     card_name_ph: "masalan: Uzum Bank", initial_balance: "Boshlang'ich balans", currency_l: "Valyuta",
@@ -79,6 +87,14 @@ const I18N = {
     f_category: "Категория", f_period: "Период", p_all: "Всё время", p_today: "Сегодня", p_yesterday: "Вчера",
     p_week: "Последние 7 дней", p_month: "Этот месяц", p_prev_month: "Прошлый месяц", p_custom: "Свой период", p_from: "С", p_to: "По",
     apply: "Применить", reset: "Сбросить",
+    stats: "Статистика", since: "Ведёте учёт с", entries_total: "Записей", streak: "Дней подряд",
+    report_time: "Время отчёта", theme: "Тема", th_auto: "Авто", th_light: "Светлая", th_dark: "Тёмная",
+    def_currency: "Валюта по умолчанию", security: "Безопасность", pin: "PIN-код", pin_enter: "Введите PIN-код",
+    pin_new: "Новый PIN-код (4 цифры)", pin_repeat: "Повторите PIN-код", pin_mismatch: "Коды не совпали",
+    pin_wrong: "Неверный PIN-код", pin_forgot: "Забыли код? Отправьте боту /resetpin",
+    pin_off_confirm: "Отключить PIN-код?", share: "Поделиться ботом", invited: "Приглашено",
+    share_text: "Записываю расходы одним сообщением: текстом, голосом или фото чека. Попробуйте!", days: "дн.",
+    export_xlsx: "Выгрузить в Excel",
     cards: "Карты", my_cards: "Мои карты", total_balance: "Общий баланс", all_time: "За всё время",
     main: "Основная", new_card: "Новая карта", add_card: "Новая карта", card_name: "Название",
     card_name_ph: "например: Uzum Bank", initial_balance: "Начальный баланс", currency_l: "Валюта",
@@ -109,9 +125,11 @@ function toast(msg) {
 }
 
 async function api(path, opts = {}) {
-  const headers = { "X-Telegram-Init-Data": INIT, "X-App-Token": INIT ? "" : LINK_TOKEN, ...(opts.headers || {}) };
+  const headers = { "X-Telegram-Init-Data": INIT, "X-App-Token": INIT ? "" : LINK_TOKEN,
+    "X-Pin-Token": sessionStorage.getItem("ph_pin") || "", ...(opts.headers || {}) };
   if (opts.json !== undefined) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(opts.json); }
   const r = await fetch(path, { ...opts, headers });
+  if (r.status === 423 && !path.startsWith("/api/me")) { sessionStorage.removeItem("ph_pin"); boot(); throw new Error("423"); }
   if (!r.ok) {
     let detail = ""; try { detail = (await r.json()).detail || ""; } catch (e) {}
     throw new Error(r.status + (detail ? " " + detail : ""));
@@ -332,8 +350,8 @@ function openPeriodFilter() {
 }
 
 function exportCsv() {
-  const url = `${location.origin}/api/export.csv?init=${encodeURIComponent(INIT)}&t=${encodeURIComponent(LINK_TOKEN)}`;
-  if (tg?.downloadFile) tg.downloadFile({ url, file_name: "pull_hisobot.csv" });
+  const url = `${location.origin}/api/export.xlsx?init=${encodeURIComponent(INIT)}&t=${encodeURIComponent(LINK_TOKEN)}&pin=${encodeURIComponent(sessionStorage.getItem("ph_pin") || "")}`;
+  if (tg?.downloadFile) tg.downloadFile({ url, file_name: "pull_hisobot.xlsx" });
   else if (tg?.openLink) tg.openLink(url); else window.open(url);
 }
 
@@ -481,8 +499,15 @@ async function renderProfile() {
   const nExp = S.me.categories.filter((c) => c.kind === "expense").length, nInc = S.me.categories.filter((c) => c.kind === "income").length;
   const sw = (k) => `<div class="switch ${u[k] ? "on" : ""}" data-sw="${k}"></div>`;
   const chev = `<svg class="chev" viewBox="0 0 24 24" style="width:18px"><path d="M9 6l6 6-6 6"/></svg>`;
+  const times = []; for (let h = 6; h <= 23; h++) for (const m of ["00", "30"]) times.push(`${String(h).padStart(2, "0")}:${m}`);
+  if (!times.includes(u.report_time)) times.push(u.report_time);
   v.innerHTML = `
     <div class="profile-head"><div class="avatar big">${esc((u.first_name || "?").slice(0, 2).toUpperCase())}</div><b>${esc(u.first_name)}</b>${u.username ? `<span class="muted">@${esc(u.username)}</span>` : ""}</div>
+    <div class="stats-grid" id="p-stats">
+      <div class="stat"><b id="st-since">—</b><span>${L("since")}</span></div>
+      <div class="stat"><b id="st-count">—</b><span>${L("entries_total")}</span></div>
+      <div class="stat"><b id="st-streak">—</b><span>${L("streak")}</span></div>
+    </div>
     <div class="section-title">${L("categories")}</div>
     <div class="card">
       <div class="row link" data-go="cats-expense"><div class="ico" style="background:#E5484D22">📉</div><div class="grow">${L("exp_cats")}</div><span class="muted">${nExp}</span>${chev}</div>
@@ -491,30 +516,127 @@ async function renderProfile() {
     <div class="section-title">${L("settings")}</div>
     <div class="card">
       <div class="row"><div class="ico" style="background:#F59E0B22">🔔</div><div class="grow">${L("daily_report")}</div>${sw("daily_report")}</div>
+      <div class="row"><div class="ico" style="background:#F9731622">⏰</div><div class="grow">${L("report_time")}</div>
+        <select class="inline-input" id="p-time" style="width:auto">${times.map((x) => `<option ${x === u.report_time ? "selected" : ""}>${x}</option>`).join("")}</select></div>
       <div class="row"><div class="ico" style="background:#3B82F622">🗓</div><div class="grow">${L("weekly_report")}</div>${sw("weekly_report")}</div>
       <div class="row"><div class="ico" style="background:#22C55E22">💬</div><div class="grow">${L("reminders")}</div>${sw("reminders")}</div>
       <div class="row link" data-go="lang"><div class="ico" style="background:#A855F722">🌐</div><div class="grow">${L("language")}</div><span class="muted">${S.lang === "ru" ? "Русский" : "O'zbekcha"}</span>${chev}</div>
+      <div class="row"><div class="ico" style="background:#64748B22">🌓</div><div class="grow">${L("theme")}</div>
+        <div class="seg mini" id="p-theme">${["auto", "light", "dark"].map((x) => `<button data-t="${x}" class="${(u.theme || "auto") === x ? "on" : ""}">${L("th_" + x)}</button>`).join("")}</div></div>
+      <div class="row"><div class="ico" style="background:#16A34A22">💱</div><div class="grow">${L("def_currency")}</div>
+        <select class="inline-input" id="p-cur" style="width:auto">${["UZS", "USD", "EUR", "RUB"].map((c) => `<option ${c === u.currency ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+    </div>
+    <div class="section-title">${L("security")}</div>
+    <div class="card">
+      <div class="row"><div class="ico" style="background:#6C47FF22">🔒</div><div class="grow">${L("pin")}</div><div class="switch ${u.pin ? "on" : ""}" id="p-pin"></div></div>
     </div>
     <div class="section-title">${L("money")}</div>
     <div class="card">
       <div class="row link" data-go="budgets"><div class="ico" style="background:#6C47FF22">🎯</div><div class="grow">${L("budgets")}</div>${chev}</div>
       <div class="row link" data-go="accounts"><div class="ico" style="background:#14B8A622">💳</div><div class="grow">${L("accounts")}</div>${chev}</div>
-      <div class="row link" data-go="export"><div class="ico" style="background:#0EA5E922">📤</div><div class="grow">${L("export")}</div>${chev}</div>
+      <div class="row link" data-go="export"><div class="ico" style="background:#16A34A22">📊</div><div class="grow">${L("export_xlsx")}</div>${chev}</div>
+    </div>
+    <div class="card">
+      <div class="row link" data-go="share"><div class="ico" style="background:#0EA5E922">🎁</div><div class="grow">${L("share")}<div class="sub" id="st-invited"></div></div>${chev}</div>
     </div>
     <div class="card"><div class="row link" data-go="delete"><div class="ico" style="background:#E5484D22">🗑</div><div class="grow neg">${L("delete_data")}</div>${chev}</div></div>
-    <div class="foot">Pull Hisobot · ${L("version")} 1.0.0</div>`;
+    <div class="foot">Pull Hisobot · ${L("version")} 1.1.0</div>`;
+  api("/api/stats").then((st) => {
+    if (!$("#st-since")) return;
+    $("#st-since").textContent = st.since ? st.since.split("-").reverse().join(".") : "—";
+    $("#st-count").textContent = fmt(st.count);
+    $("#st-streak").textContent = `🔥 ${st.streak}`;
+    $("#st-invited").textContent = `${L("invited")}: ${st.invited}`;
+  }).catch(() => {});
   v.querySelectorAll("[data-sw]").forEach((el) => el.onclick = async () => {
     const k = el.dataset.sw; u[k] = !u[k]; el.classList.toggle("on", u[k]); haptic();
     await api("/api/settings", { method: "PATCH", json: { [k]: u[k] } });
   });
+  $("#p-time").onchange = async (e) => { u.report_time = e.target.value; await api("/api/settings", { method: "PATCH", json: { report_time: u.report_time } }); toast(L("saved")); };
+  $("#p-cur").onchange = async (e) => { u.currency = e.target.value; await api("/api/settings", { method: "PATCH", json: { currency: u.currency } }); toast(L("saved")); };
+  $("#p-theme").onclick = async (e) => {
+    const b = e.target.closest("[data-t]"); if (!b) return;
+    u.theme = b.dataset.t; applyTheme(); haptic();
+    $("#p-theme").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    await api("/api/settings", { method: "PATCH", json: { theme: u.theme } });
+  };
+  $("#p-pin").onclick = async () => {
+    if (u.pin) {
+      if (!(await confirmDialog(L("pin_off_confirm")))) return;
+      await api("/api/pin", { method: "PUT", json: { pin: null } }); u.pin = false; sessionStorage.removeItem("ph_pin");
+      renderProfile();
+    } else openPinSetup();
+  };
   v.querySelectorAll("[data-go]").forEach((el) => el.onclick = async () => {
     const g = el.dataset.go;
     if (g === "lang") { const lang = S.lang === "uz" ? "ru" : "uz"; await api("/api/settings", { method: "PATCH", json: { lang } }); await boot(); }
     else if (g === "budgets") openBudgets();
     else if (g === "accounts") go("cards");
     else if (g === "export") exportCsv();
+    else if (g === "share") shareBot();
     else if (g === "delete") { if (await confirmDialog(L("delete_confirm"))) { await api("/api/data", { method: "DELETE" }); await boot(); } }
     else openCategories(g.split("-")[1]);
+  });
+}
+
+function shareBot() {
+  const bot = S.me.bot_username; if (!bot) return;
+  const link = `https://t.me/${bot}?start=ref_${S.me.user.id}`;
+  const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(L("share_text"))}`;
+  if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url);
+}
+
+/* ---------------- Theme & PIN ---------------- */
+function applyTheme() {
+  const th = S.me?.user?.theme || "auto";
+  document.body.classList.toggle("theme-dark", th === "dark");
+  document.body.classList.toggle("theme-light", th === "light");
+}
+
+function pinPad(title, onDone, footer = "") {
+  let code = "";
+  const html = `<div class="pin-screen"><div class="avatar big">🔒</div><div class="sheet-title" id="pin-title">${title}</div>
+    <div class="pin-dots">${"<i></i>".repeat(4)}</div><div class="pin-msg neg" id="pin-msg"></div>
+    <div class="keypad pin-pad">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].map((k) => `<button data-k="${k}" ${k ? "" : "disabled"}>${k}</button>`).join("")}</div>
+    <div class="muted" style="font-size:13px;text-align:center">${footer}</div></div>`;
+  const bind = (root) => {
+    const dots = root.querySelectorAll(".pin-dots i");
+    const show = () => dots.forEach((d, i) => d.classList.toggle("on", i < code.length));
+    root.querySelector(".pin-pad").onclick = async (e) => {
+      const b = e.target.closest("[data-k]"); if (!b || !b.dataset.k) return; haptic();
+      code = b.dataset.k === "⌫" ? code.slice(0, -1) : (code + b.dataset.k).slice(0, 4); show();
+      if (code.length === 4) { const c = code; code = ""; setTimeout(show, 150); await onDone(c, root); }
+    };
+  };
+  return { html, bind };
+}
+
+function showLock() {
+  document.body.classList.add("locked");
+  const v = $("#view");
+  const pad = pinPad(L("pin_enter"), async (code, root) => {
+    try {
+      const r = await api("/api/pin/verify", { method: "POST", json: { pin: code } });
+      sessionStorage.setItem("ph_pin", r.token); document.body.classList.remove("locked"); boot();
+    } catch (e) {
+      tg?.HapticFeedback?.notificationOccurred?.("error");
+      $("#pin-msg", root).textContent = e.message.startsWith("429") ? "⏳ 5 min" : L("pin_wrong");
+    }
+  }, L("pin_forgot"));
+  v.innerHTML = pad.html; pad.bind(v);
+}
+
+function openPinSetup() {
+  let first = null;
+  openSheet("", (root) => {
+    const pad = pinPad(L("pin_new"), async (code) => {
+      if (!first) { first = code; $("#pin-title", root).textContent = L("pin_repeat"); $("#pin-msg", root).textContent = ""; return; }
+      if (code !== first) { first = null; $("#pin-title", root).textContent = L("pin_new"); $("#pin-msg", root).textContent = L("pin_mismatch"); return; }
+      const r = await api("/api/pin", { method: "PUT", json: { pin: code } });
+      sessionStorage.setItem("ph_pin", r.token); S.me.user.pin = true;
+      tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); closeSheet(); renderProfile();
+    });
+    root.innerHTML = pad.html; pad.bind(root);
   });
 }
 
@@ -659,6 +781,7 @@ async function render() {
 }
 async function reloadMe() {
   S.me = await api("/api/me"); S.lang = S.me.user.lang;
+  if (S.me.locked) return;
   S.cats = Object.fromEntries(S.me.categories.map((c) => [c.id, c]));
   S.accs = Object.fromEntries(S.me.accounts.map((a) => [a.id, a]));
 }
@@ -679,6 +802,8 @@ async function boot() {
   }
   document.documentElement.lang = S.lang;
   document.querySelectorAll("[data-i18n]").forEach((el) => el.textContent = L(el.dataset.i18n));
+  applyTheme();
+  if (S.me.locked) { showLock(); return; }
   go(S.tab);
 }
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { haptic(); go(b.dataset.tab); });

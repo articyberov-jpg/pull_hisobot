@@ -123,9 +123,18 @@ async def _save_and_reply(m: Message, status: Message, user, items, source: str,
 async def cmd_start(m: Message):
     u = m.from_user
     user, created = await svc.get_or_create_user(u.id, u.first_name or "", u.username, u.language_code)
+    arg = (m.text or "").split(maxsplit=1)[1] if len((m.text or "").split()) > 1 else ""
+    if created and arg.startswith("ref_") and arg[4:].isdigit() and int(arg[4:]) != u.id:
+        await svc.set_user(u.id, referred_by=int(arg[4:]))
     await m.answer(t("welcome", user.lang, name=u.first_name or ""), reply_markup=main_keyboard(user.lang, user.id))
     if created:
         await m.answer(t("choose_lang", user.lang), reply_markup=lang_keyboard())
+
+
+async def cmd_resetpin(m: Message):
+    user = await _user(m)
+    await svc.set_user(user.id, pin_hash=None)
+    await m.answer(t("pin_reset", user.lang))
 
 
 async def cmd_lang(m: Message):
@@ -299,7 +308,7 @@ async def cb_pay(c: CallbackQuery):
 async def on_text(m: Message):
     user = await _user(m)
     status = await m.answer(t("thinking", user.lang))
-    items = await parse_text(m.text, svc.local_today(), await custom_categories(user.id), user.lang)
+    items = await parse_text(m.text, svc.local_today(), await custom_categories(user.id), user.lang, user.currency or "UZS")
     await _save_and_reply(m, status, user, items, "text", m.text)
 
 
@@ -313,7 +322,7 @@ async def on_voice(m: Message):
     mime = "video/mp4" if m.video_note else (getattr(media, "mime_type", None) or "audio/ogg")
     try:
         items = await parse_media(await m._bot.download(media.file_id), mime, svc.local_today(),
-                                  await custom_categories(user.id), "voice", user.lang)
+                                  await custom_categories(user.id), "voice", user.lang, user.currency or "UZS")
     except AIError as e:
         await status.edit_text(t("ai_error", user.lang, reason=html.escape(str(e))))
         return
@@ -332,7 +341,7 @@ async def on_photo(m: Message):
     status = await m.answer(t("thinking", user.lang))
     try:
         items = await parse_media(await m._bot.download(file_id), mime, svc.local_today(),
-                                  await custom_categories(user.id), "photo", user.lang)
+                                  await custom_categories(user.id), "photo", user.lang, user.currency or "UZS")
     except AIError as e:
         await status.edit_text(t("ai_error", user.lang, reason=html.escape(str(e))))
         return
@@ -349,26 +358,34 @@ async def on_photo(m: Message):
 # ---------- scheduled reports ----------
 
 async def report_loop(bot: Bot):
-    hh, mm = map(int, settings.daily_report_time.split(":"))
-    sent_for: set[str] = set()
+    """Daily report at each user's own time (Profile → report time), weekly report on Sundays."""
+    sent: dict[int, str] = {}  # user id -> date of the last report
     while True:
         now = svc.local_now()
-        key = now.date().isoformat()
-        if now.hour == hh and now.minute >= mm and key not in sent_for:
-            sent_for.add(key)
-            for user in await svc.all_users():
-                try:
-                    if user.daily_report:
-                        spent = await svc.today_spent(user.id)
-                        if spent:
-                            await bot.send_message(user.id, await svc.report_text(user.id, user.lang, "day"))
-                        elif user.reminders:
-                            await bot.send_message(user.id, t("daily_reminder", user.lang))
-                    if user.weekly_report and now.weekday() == 6:
-                        await bot.send_message(user.id, await svc.report_text(user.id, user.lang, "week"))
-                except Exception as e:  # blocked bot, deleted account...
-                    log.info("report to %s failed: %s", user.id, e)
-                await asyncio.sleep(0.05)
+        today = now.date().isoformat()
+        minutes_now = now.hour * 60 + now.minute
+        for user in await svc.all_users():
+            if not (user.daily_report or user.weekly_report) or sent.get(user.id) == today:
+                continue
+            try:
+                hh, mm = map(int, (user.report_time or settings.daily_report_time).split(":"))
+            except ValueError:
+                hh, mm = 21, 0
+            # Send within 30 minutes after the chosen time (also covers a restart right after it).
+            if not (0 <= minutes_now - (hh * 60 + mm) < 30):
+                continue
+            sent[user.id] = today
+            try:
+                if user.daily_report:
+                    if await svc.today_spent(user.id):
+                        await bot.send_message(user.id, await svc.report_text(user.id, user.lang, "day"))
+                    elif user.reminders:
+                        await bot.send_message(user.id, t("daily_reminder", user.lang))
+                if user.weekly_report and now.weekday() == 6:
+                    await bot.send_message(user.id, await svc.report_text(user.id, user.lang, "week"))
+            except Exception as e:  # blocked bot, deleted account...
+                log.info("report to %s failed: %s", user.id, e)
+            await asyncio.sleep(0.05)
         await asyncio.sleep(30)
 
 
@@ -393,7 +410,8 @@ async def setup_bot(bot: Bot):
 # ---------- routing ----------
 
 COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd_today, "week": cmd_week,
-            "month": cmd_month, "balance": cmd_balance, "aicheck": cmd_aicheck, "undo": cmd_undo}
+            "month": cmd_month, "balance": cmd_balance, "aicheck": cmd_aicheck, "undo": cmd_undo,
+            "resetpin": cmd_resetpin}
 BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}

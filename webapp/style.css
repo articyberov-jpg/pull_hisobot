@@ -161,3 +161,29 @@ body.sheet-open #sheet-backdrop { opacity: 1; pointer-events: auto; }
 .chip.filter { font-weight: 500; max-width: 100%; }
 .chip.filter .caret { color: var(--hint); font-size: 12px; }
 .chip.filter .x { margin-left: 2px; opacity: .85; padding: 0 2px; }
+
+/* Profile stats */
+.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 6px; }
+.stat { background: var(--card); border-radius: 16px; padding: 12px 8px; text-align: center; }
+.stat b { display: block; font-size: 17px; }
+.stat span { font-size: 11px; color: var(--hint); }
+.seg.mini { margin: 0; padding: 2px; }
+.seg.mini button { padding: 5px 9px; font-size: 12px; }
+
+/* PIN */
+body.locked #tabbar { display: none; }
+.pin-screen { padding-top: 6vh; text-align: center; max-width: 320px; margin: 0 auto; }
+.pin-dots { display: flex; justify-content: center; gap: 14px; margin: 14px 0 6px; }
+.pin-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--primary); transition: .15s; }
+.pin-dots i.on { background: var(--primary); }
+.pin-msg { min-height: 20px; font-size: 14px; }
+.pin-pad button:disabled { visibility: hidden; }
+
+/* Forced themes (Auto follows Telegram) */
+body.theme-dark { --bg: #121019; --card: #1E1B29; --text: #F1EFF8; --hint: #8F8AA8; --line: rgba(200, 190, 255, .12); }
+body.theme-light { --bg: #F4F2FA; --card: #FFFFFF; --text: #17142B; --hint: #8A86A0; --line: rgba(120, 110, 160, .14); }
+body.theme-dark, body.theme-light { background: var(--bg); color: var(--text); }
+body.theme-dark #tabbar { box-shadow: 0 8px 30px rgba(0, 0, 0, .5); }
+html:has(body.theme-dark) { background: #121019; }
+html:has(body.theme-light) { background: #F4F2FA; }
+body { min-height: 100vh; }

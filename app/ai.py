@@ -97,7 +97,7 @@ def _category_list(custom: list[tuple[str, str]]) -> str:
     return "\n".join(lines)
 
 
-def _prompt(today: date, custom: list[tuple[str, str]], mode: str, lang: str = "ru") -> str:
+def _prompt(today: date, custom: list[tuple[str, str]], mode: str, lang: str = "ru", default_cur: str = "UZS") -> str:
     from datetime import datetime
 
     now = datetime.now(settings.tz)
@@ -136,7 +136,8 @@ Rules:
 - Prices in Uzbekistan are large: 1 so'm is almost nothing. A bare so'm amount below 1000 for an everyday purchase
   (food, taxi, lunch...) means thousands: "обед 30" = 30000, "taksi 15" = 15000. Speech recognition often mishears
   "тысяч"/"ming" as similar words ("часов", "тысячи", "минг", "мин"): "обед 30 часов" = 30000.
-- currency: ISO code of the money named. Default "UZS" (so'm, сум, sum). "$", "dollar", "доллар", "бакс" = "USD";
+- currency: ISO code of the money named. If no currency is named, use the user's default: "{default_cur}".
+  so'm, сум, sum = "UZS". "$", "dollar", "доллар", "бакс" = "USD";
   "€", "euro", "евро" = "EUR"; "₽", "рубль", "руб", "rubl" = "RUB"; "тенге" = "KZT"; also any other ISO code.
   For a receipt, use the currency printed on it (a Russian receipt with ₽ or "руб" is RUB, prices like 65,90 are
   decimals). For non-UZS amounts keep the exact number in that currency (decimals allowed: 65.90) and never apply
@@ -160,7 +161,7 @@ Respond with JSON only:
 {example}"""
 
 
-def _parse_json(raw: str) -> ParseResult:
+def _parse_json(raw: str, default_cur: str = "UZS") -> ParseResult:
     raw = raw.strip()
     raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.M).strip()
     data = json.loads(raw)
@@ -179,7 +180,7 @@ def _parse_json(raw: str) -> ParseResult:
             continue
         if raw_amount <= 0:
             continue
-        cur = str(it.get("currency") or "UZS").upper().strip()
+        cur = str(it.get("currency") or default_cur).upper().strip()
         cur = {"SUM": "UZS", "SOM": "UZS", "SO'M": "UZS", "СУМ": "UZS", "$": "USD", "€": "EUR", "₽": "RUB", "RUR": "RUB"}.get(cur, cur)
         if not re.fullmatch(r"[A-Z]{3}", cur):
             cur = "UZS"
@@ -243,10 +244,10 @@ async def generate(contents: list, json_mode: bool = False):
     raise AIError(_reason(last) if last else "unknown") from last
 
 
-async def _ask(parts: list, today: date, custom, mode: str, lang: str = "ru") -> ParseResult:
-    resp = await generate(parts + [_prompt(today, custom, mode, lang)], json_mode=True)
+async def _ask(parts: list, today: date, custom, mode: str, lang: str = "ru", default_cur: str = "UZS") -> ParseResult:
+    resp = await generate(parts + [_prompt(today, custom, mode, lang, default_cur)], json_mode=True)
     try:
-        return _parse_json(resp.text or "{}")
+        return _parse_json(resp.text or "{}", default_cur)
     except (ValueError, AttributeError) as e:
         log.warning("Gemini returned non-JSON: %r", (resp.text or "")[:300])
         raise AIError("bad JSON") from e
@@ -263,19 +264,20 @@ async def check() -> str:
         return f"Ошибка / Xato: {e}"
 
 
-async def parse_text(text: str, today: date, custom=(), lang: str = "ru") -> list[ParsedEntry]:
+async def parse_text(text: str, today: date, custom=(), lang: str = "ru", default_cur: str = "UZS") -> list[ParsedEntry]:
     if _gemini() is None:
-        return rule_parse(text, today)
+        return rule_parse(text, today, default_cur)
     try:
-        return await _ask([f"User message: {text}"], today, list(custom), "text", lang)
+        return await _ask([f"User message: {text}"], today, list(custom), "text", lang, default_cur)
     except AIError:
-        return rule_parse(text, today)
+        return rule_parse(text, today, default_cur)
 
 
-async def parse_media(data: bytes, mime: str, today: date, custom=(), mode: str = "photo", lang: str = "ru") -> ParseResult:
+async def parse_media(data: bytes, mime: str, today: date, custom=(), mode: str = "photo", lang: str = "ru",
+                      default_cur: str = "UZS") -> ParseResult:
     if _gemini() is None:
         raise AIError("GEMINI_API_KEY is not set")
-    res = await _ask([(data, mime)], today, list(custom), mode, lang)
+    res = await _ask([(data, mime)], today, list(custom), mode, lang, default_cur)
     if mode == "photo":
         res = _check_receipt(res, today, lang)
     else:
@@ -387,7 +389,7 @@ def _currency_of(text: str) -> str:
     return "UZS"
 
 
-def rule_parse(text: str, today: date) -> list[ParsedEntry]:
+def rule_parse(text: str, today: date, default_cur: str = "UZS") -> list[ParsedEntry]:
     low = text.lower()
     when = None
     if any(w in low for w in ("kecha", "вчера")):
@@ -399,6 +401,8 @@ def rule_parse(text: str, today: date) -> list[ParsedEntry]:
         if not m:
             continue
         cur = _currency_of(chunk)
+        if cur == "UZS" and default_cur != "UZS" and not re.search(r"\b(so.?m|сум|sum|uzs)\b", chunk.lower()):
+            cur = default_cur
         if cur != "UZS":
             orig = _to_float(m.group(1)) * (1000 if (m.group(2) or "").lower() in ("k", "к") else 1)
             desc = (chunk[: m.start()] + chunk[m.end():])

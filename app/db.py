@@ -26,6 +26,11 @@ class User(Base):
     weekly_report: Mapped[bool] = mapped_column(Boolean, default=True)
     reminders: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    report_time: Mapped[str | None] = mapped_column(String(5), nullable=True)  # "21:00"; None = DAILY_REPORT_TIME
+    theme: Mapped[str | None] = mapped_column(String(8), nullable=True)  # auto | light | dark
+    currency: Mapped[str | None] = mapped_column(String(3), nullable=True)  # default currency of bare amounts
+    pin_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    referred_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
 class Account(Base):
@@ -91,7 +96,9 @@ async def init_db() -> None:
         await conn.run_sync(Base.metadata.create_all)
         # Light migration: add columns introduced after the first release.
         for table, cols in (("entries", (("orig_currency", "VARCHAR(3)"), ("orig_amount", "FLOAT"), ("fx_rate", "FLOAT"))),
-                            ("accounts", (("currency", "VARCHAR(3)"),))):
+                            ("accounts", (("currency", "VARCHAR(3)"),)),
+                            ("users", (("report_time", "VARCHAR(5)"), ("theme", "VARCHAR(8)"), ("currency", "VARCHAR(3)"),
+                                       ("pin_hash", "VARCHAR(64)"), ("referred_by", "BIGINT")))):
             existing = await conn.run_sync(lambda c, t=table: {col["name"] for col in inspect(c).get_columns(t)})
             for name, ddl in cols:
                 if name not in existing:

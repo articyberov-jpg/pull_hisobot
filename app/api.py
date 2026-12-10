@@ -9,8 +9,8 @@ import datetime as dt
 from datetime import date, timedelta
 from urllib.parse import parse_qsl
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import apptoken
@@ -42,8 +42,44 @@ def validate_init_data(init_data: str) -> dict:
     return json.loads(pairs.get("user", "{}"))
 
 
-async def current_user(x_telegram_init_data: str = Header(default=""), init: str = Query(default=""),
+PIN_TTL = 12 * 3600
+PIN_FREE_PATHS = {"/api/me", "/api/pin/verify", "/api/bot"}
+_pin_fails: dict[int, list[float]] = {}
+
+
+def pin_hash(uid: int, pin: str) -> str:
+    return hashlib.sha256(f"{uid}:{pin}:{settings.bot_token[-12:]}".encode()).hexdigest()
+
+
+def pin_token(user) -> str:
+    exp = int(time.time()) + PIN_TTL
+    sig = hmac.new(settings.bot_token.encode(), f"pin:{user.id}:{exp}:{user.pin_hash}".encode(), hashlib.sha256).hexdigest()[:32]
+    return f"{exp}.{sig}"
+
+
+def pin_ok(user, token: str) -> bool:
+    if not user.pin_hash:
+        return True
+    try:
+        exp, sig = token.split(".")
+        good = hmac.new(settings.bot_token.encode(), f"pin:{user.id}:{exp}:{user.pin_hash}".encode(),
+                        hashlib.sha256).hexdigest()[:32]
+        return hmac.compare_digest(sig, good) and int(exp) > time.time()
+    except (ValueError, AttributeError):
+        return False
+
+
+async def current_user(request: Request, x_pin_token: str = Header(default=""), pin: str = Query(default=""),
+                       x_telegram_init_data: str = Header(default=""), init: str = Query(default=""),
                        x_app_token: str = Header(default=""), t: str = Query(default="")):
+    user = await _identify(x_telegram_init_data, init, x_app_token, t)
+    request.state.pin_ok = pin_ok(user, x_pin_token or pin)
+    if not request.state.pin_ok and request.url.path not in PIN_FREE_PATHS:
+        raise HTTPException(423, "pin required")
+    return user
+
+
+async def _identify(x_telegram_init_data: str, init: str, x_app_token: str, t: str):
     # Query params are only for file downloads (Telegram.WebApp.downloadFile cannot send headers).
     x_telegram_init_data = x_telegram_init_data or init
     token = x_app_token or t
@@ -89,12 +125,19 @@ async def bot_info():
 
 
 @router.get("/me")
-async def me(user=Depends(current_user)):
+async def me(request: Request, user=Depends(current_user)):
+    info = {"id": user.id, "first_name": user.first_name, "username": user.username, "lang": user.lang,
+            "daily_report": user.daily_report, "weekly_report": user.weekly_report, "reminders": user.reminders,
+            "report_time": user.report_time or settings.daily_report_time, "theme": user.theme or "auto",
+            "currency": user.currency or "UZS", "pin": bool(user.pin_hash)}
+    if not request.state.pin_ok:
+        return {"locked": True, "user": info}
     cats = await svc.categories(user.id)
     accs = await svc.accounts(user.id)
+    from .bot import BOT_USERNAME_ANY
     return {
-        "user": {"id": user.id, "first_name": user.first_name, "username": user.username, "lang": user.lang,
-                 "daily_report": user.daily_report, "weekly_report": user.weekly_report, "reminders": user.reminders},
+        "user": info,
+        "bot_username": BOT_USERNAME_ANY,
         "categories": [cat_json(c, user.lang) for c in cats],
         "accounts": [{"id": a.id, "kind": a.kind, "name": svc.account_label(a, user.lang),
                       "start_balance": a.start_balance, "is_default": a.is_default,
@@ -195,7 +238,7 @@ class ParseIn(BaseModel):
 
 @router.post("/parse")
 async def parse(body: ParseIn, user=Depends(current_user)):
-    items = await parse_text(body.text, svc.local_today(), await _custom(user.id), user.lang)
+    items = await parse_text(body.text, svc.local_today(), await _custom(user.id), user.lang, user.currency or "UZS")
     try:
         saved = await svc.save_parsed(user.id, items, "app", body.text) if items else []
     except RateError:
@@ -210,7 +253,8 @@ async def parse_file(file: UploadFile = File(...), mode: str = Form("photo"), us
         raise HTTPException(413, "too big")
     try:
         items = await parse_media(data, file.content_type or "image/jpeg", svc.local_today(), await _custom(user.id),
-                                  "voice" if mode == "voice" else "photo", user.lang)
+                                  "voice" if mode == "voice" else "photo", user.lang,
+                                  user.currency or "UZS")
     except AIError:
         raise HTTPException(503, "ai")
     try:
@@ -259,6 +303,9 @@ class SettingsIn(BaseModel):
     daily_report: bool | None = None
     weekly_report: bool | None = None
     reminders: bool | None = None
+    report_time: str | None = Field(default=None, pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$")
+    theme: str | None = Field(default=None, pattern="^(auto|light|dark)$")
+    currency: str | None = Field(default=None, pattern="^[A-Z]{3}$")
 
 
 @router.patch("/settings")
@@ -378,6 +425,82 @@ async def edit_account(acc_id: int, body: AccountIn, user=Depends(current_user))
     if body.is_default:
         await svc.set_main_account(user.id, acc_id)
     return {"ok": True}
+
+
+@router.get("/stats")
+async def stats(user=Depends(current_user)):
+    from sqlalchemy import func, select
+    from .db import Entry, User
+    async with Session() as s:
+        base = select(Entry).where(Entry.user_id == user.id, Entry.deleted_at.is_(None))
+        count = await s.scalar(select(func.count()).select_from(base.subquery()))
+        first = await s.scalar(select(func.min(Entry.occurred_at)).where(Entry.user_id == user.id,
+                                                                       Entry.deleted_at.is_(None)))
+        recent = (await s.scalars(select(Entry.occurred_at).where(
+            Entry.user_id == user.id, Entry.deleted_at.is_(None),
+            Entry.occurred_at >= svc.local_range(svc.local_today() - timedelta(days=400), svc.local_today())[0]))).all()
+        invited = await s.scalar(select(func.count()).select_from(User).where(User.referred_by == user.id))
+    days = {svc.as_utc(x).astimezone(svc.TZ).date() for x in recent}
+    today = svc.local_today()
+    day = today if today in days else today - timedelta(days=1)  # today not logged yet keeps the streak
+    streak = 0
+    while day in days:
+        streak += 1
+        day -= timedelta(days=1)
+    since = svc.as_utc(first).astimezone(svc.TZ).date().isoformat() if first else None
+    return {"count": count or 0, "since": since, "streak": streak, "active_days": len(days), "invited": invited or 0}
+
+
+class PinIn(BaseModel):
+    pin: str = Field(pattern="^[0-9]{4}$")
+
+
+@router.post("/pin/verify")
+async def verify_pin(body: PinIn, user=Depends(current_user)):
+    now = time.time()
+    fails = [x for x in _pin_fails.get(user.id, []) if now - x < 300]
+    if len(fails) >= 5:
+        raise HTTPException(429, "too many attempts")
+    if not user.pin_hash or hmac.compare_digest(pin_hash(user.id, body.pin), user.pin_hash):
+        _pin_fails.pop(user.id, None)
+        return {"token": pin_token(user)}
+    fails.append(now)
+    _pin_fails[user.id] = fails
+    raise HTTPException(403, f"wrong pin {5 - len(fails)}")
+
+
+class PinSetIn(BaseModel):
+    pin: str | None = Field(default=None, pattern="^[0-9]{4}$")  # None removes the PIN
+
+
+@router.put("/pin")
+async def set_pin(body: PinSetIn, user=Depends(current_user)):
+    new_hash = pin_hash(user.id, body.pin) if body.pin else None
+    user = await svc.set_user(user.id, pin_hash=new_hash)
+    return {"token": pin_token(user) if new_hash else None}
+
+
+@router.get("/export.xlsx")
+async def export_xlsx(user=Depends(current_user)):
+    from . import xlsx
+    from .texts import t as tr
+    ru = user.lang == "ru"
+    rows = await svc.list_entries(user.id, limit=10**6)
+    cats = {c.id: c for c in await svc.categories(user.id, include_archived=True)}
+    accs = {a.id: a for a in await svc.accounts(user.id)}
+    head = (["Дата", "Время", "Тип", "Сумма, сум", "Категория", "Счёт", "Описание", "Валюта", "Сумма в валюте", "Курс"]
+            if ru else ["Sana", "Vaqt", "Turi", "Summa, so'm", "Kategoriya", "Hisob", "Izoh", "Valyuta",
+                        "Valyutadagi summa", "Kurs"])
+    data = [head]
+    for e in rows:
+        j = entry_json(e)
+        data.append([j["date"], j["time"], tr("expense" if e.kind == "expense" else "income", user.lang),
+                     e.amount if e.kind == "income" else -e.amount, category_name(cats.get(e.category_id), user.lang),
+                     svc.account_label(accs.get(e.account_id), user.lang), e.description,
+                     e.orig_currency or "", e.orig_amount if e.orig_amount is not None else "", e.fx_rate or ""])
+    body = xlsx.build(data, "Pull Hisobot", [12, 8, 10, 14, 22, 16, 30, 8, 14, 10])
+    return Response(body, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": "attachment; filename=pull_hisobot.xlsx"})
 
 
 @router.get("/export.csv")

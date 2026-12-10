@@ -130,6 +130,10 @@ T = {
     "currency": {"uz": "so'm", "ru": "сум"},
     "cash": {"uz": "Naqd", "ru": "Наличные"},
     "card": {"uz": "Karta", "ru": "Карта"},
+    "pin_reset": {
+        "uz": "🔓 PIN-kod o'chirildi. Ilovani endi kodsiz ochishingiz mumkin.",
+        "ru": "🔓 PIN-код сброшен. Приложение теперь открывается без кода.",
+    },
     "rate_error": {
         "uz": "⚠️ Markaziy bank kursini olib bo'lmadi. Birozdan keyin qayta urinib ko'ring yoki summani so'mda yozing.",
         "ru": "⚠️ Не удалось получить курс ЦБ. Попробуйте чуть позже или напишите сумму в сумах.",
