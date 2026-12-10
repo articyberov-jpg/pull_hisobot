@@ -164,7 +164,31 @@ async def cb_lang(c: CallbackQuery):
 
 async def cmd_help(m: Message):
     user = await _user(m)
-    await m.answer(t("help", user.lang), reply_markup=inline([[(t("support_btn", user.lang), "sup:start")]]))
+    await m.answer(t("help", user.lang))
+    rows = [[(t("btn_tutorial", user.lang), "vid:" + user.lang)], [(t("support_btn", user.lang), "sup:start")]]
+    if settings.webapp_url:
+        rows.insert(1, [(t("open_app", user.lang), open_app_action(user.id))])
+    await m.answer(t("help_app", user.lang), reply_markup=inline(rows))
+
+
+TUTORIAL_IDS: dict[str, str] = {}  # lang -> Telegram file_id after the first upload
+
+
+async def cb_tutorial(c: CallbackQuery):
+    """Short screen recording of the app (webapp/tutorial_<lang>.mp4), sent by URL once, then by file_id."""
+    user = await _user(c)
+    lang = user.lang if user.lang in ("uz", "ru") else "uz"
+    await c.answer()
+    video = TUTORIAL_IDS.get(lang) or (f"{settings.webapp_url}/static/tutorial_{lang}.mp4" if settings.webapp_url else None)
+    if not video:
+        return
+    try:
+        res = await c._bot.call("sendVideo", chat_id=user.id, video=video, supports_streaming=True,
+                                caption=t("btn_tutorial", lang), width=720, height=1404)
+        if isinstance(res, dict) and res.get("video"):
+            TUTORIAL_IDS[lang] = res["video"]["file_id"]
+    except Exception as e:
+        log.info("tutorial video failed: %s", e)
 
 
 # ---------- support ----------
@@ -678,7 +702,7 @@ COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd
 BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}
-CALLBACKS = [("sup:", cb_support), ("bc:", admin.cb_broadcast), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
+CALLBACKS = [("sup:", cb_support), ("vid:", cb_tutorial), ("bc:", admin.cb_broadcast), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
              ("cat:", cb_category_menu), ("setacc:", cb_set_account), ("acc:", cb_account_menu)]
 
 
