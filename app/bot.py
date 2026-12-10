@@ -585,7 +585,7 @@ COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd
 BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}
-CALLBACKS = [("bc:", admin.cb_broadcast), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
+CALLBACKS = [("bc:", admin.cb_broadcast), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
              ("cat:", cb_category_menu), ("setacc:", cb_set_account), ("acc:", cb_account_menu)]
 
 

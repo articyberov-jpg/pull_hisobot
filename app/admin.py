@@ -121,13 +121,16 @@ HELP = ("🛠 <b>Команды админ-группы</b>\n\n"
         "/top — самые активные за 7 дней\n"
         "/user 123456 или /user @username — карточка пользователя\n"
         "/broadcast текст — рассылка всем пользователям (с подтверждением)\n"
-        "/givepro @username 30 — выдать Pro на N дней\n"
+        "/givepro @username 30 — выдать Pro на N дней (без числа — кнопки 7/30/90/365)\n"
         "/takepro @username — забрать Pro\n"
+        "/prolist — все с Pro и сколько дней осталось\n"
+        "/expiring — у кого Pro заканчивается в ближайшие 7 дней\n"
         "/chatid — ID этой группы\n"
         "/admin — этот список")
 ADMIN_COMMANDS = [("stats", "Итоги за 7 дней"), ("today", "За сегодня"), ("month", "За 30 дней"),
                   ("users", "Новые пользователи"), ("top", "Самые активные"), ("user", "Карточка пользователя"),
-                  ("broadcast", "Рассылка всем"), ("givepro", "Выдать Pro"), ("takepro", "Забрать Pro"), ("chatid", "ID группы"), ("admin", "Список команд")]
+                  ("broadcast", "Рассылка всем"), ("givepro", "Выдать Pro"), ("takepro", "Забрать Pro"),
+                  ("prolist", "Pro-пользователи и дни"), ("expiring", "Pro заканчивается"), ("chatid", "ID группы"), ("admin", "Список команд")]
 _pending: dict[str, str] = {}  # broadcast key -> text waiting for confirmation
 
 
@@ -197,7 +200,8 @@ async def handle_command(bot: Bot, cmd: str, arg: str) -> bool:
                  f"🌐 Язык: {LANGS.get(u.lang, u.lang)}",
                  f"📅 С нами с: {_fmt_dt(u.created_at)}",
                  f"🧾 Записей: {info['count']}", f"🕐 Последняя запись: {_fmt_dt(info['last'])}",
-                 f"💳 Счетов и карт: {info['accounts']}", f"🎁 Пригласил: {info['invited']}"]
+                 f"💳 Счетов и карт: {info['accounts']}", f"🎁 Пригласил: {info['invited']}",
+                 pro_line(u)]
         if u.referred_by:
             ref = await svc.get_user(u.referred_by)
             lines.append("➡️ Пришёл по ссылке: " + (_who(ref.first_name, ref.username, ref.id) if ref else str(u.referred_by)))
@@ -213,15 +217,21 @@ async def handle_command(bot: Bot, cmd: str, arg: str) -> bool:
             await pro.grant(u.id, 0)
             await say(f"👑 Pro снят: {_who(u.first_name, u.username, u.id)}")
             return True
-        days = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 30
-        until = await pro.grant(u.id, days)
-        await say(f"👑 {_who(u.first_name, u.username, u.id)}: +{days} дн. Pro, до {pro.until_text(until)}")
-        try:
-            ru = u.lang == "ru"
-            await bot.send_message(u.id, (f"🎁 Вам подарили Pro на {days} дн. — до {pro.until_text(until)}!" if ru
-                                          else f"🎁 Sizga {days} kunlik Pro sovg'a qilindi — {pro.until_text(until)} gacha!"))
-        except Exception:
-            pass
+        if len(parts) < 2 or not parts[1].isdigit():
+            await bot.send_message(CHAT, f"👑 Сколько дней Pro выдать {_who(u.first_name, u.username, u.id)}?\n{pro_line(u)}",
+                                   reply_markup={"inline_keyboard": [[{"text": f"{d} дн.", "callback_data": f"gp:{u.id}:{d}"}
+                                                                      for d in (7, 30, 90, 365)],
+                                                                     [{"text": "✖️ Отмена", "callback_data": f"gp:{u.id}:0"}]]})
+            return True
+        await say(await give_pro(bot, u, int(parts[1])))
+    elif cmd in ("prolist", "expiring"):
+        rows = await pro_users(7 if cmd == "expiring" else None)
+        title = "⏳ <b>Pro заканчивается в ближайшие 7 дней</b>" if cmd == "expiring" else "👑 <b>Пользователи с Pro</b>"
+        lines = [title, ""] + [f"{i}. {_who(u.first_name, u.username, u.id)} — {_days_left(u)}" for i, u in enumerate(rows[:50], 1)]
+        if len(rows) > 50:
+            lines.append(f"… и ещё {len(rows) - 50}")
+        await say("\n".join(lines) if rows else ("Ни у кого Pro не заканчивается в ближайшую неделю." if cmd == "expiring"
+                                                  else "Пока ни у кого нет Pro."))
     elif cmd == "broadcast":
         if not arg:
             await say("Напишите так: <code>/broadcast Текст сообщения</code>\nБот покажет его и спросит подтверждение.")
@@ -264,3 +274,65 @@ async def cb_broadcast(c) -> None:
 
 async def bot_send_plain(bot: Bot, chat_id: int, text: str) -> None:
     await bot.call("sendMessage", chat_id=chat_id, text=text, link_preview_options={"is_disabled": True})
+
+
+def _days_left(u) -> str:
+    from . import pro
+    if pro.is_owner(u.id):
+        return "навсегда (основатель)"
+    if not u.pro_until:
+        return "нет Pro"
+    left = svc.as_utc(u.pro_until) - svc.utcnow()
+    if left.total_seconds() <= 0:
+        return f"закончился {pro.until_text(u.pro_until)}"
+    days = left.days + (1 if left.seconds else 0)
+    return f"осталось {days} дн. (до {pro.until_text(u.pro_until)})"
+
+
+def pro_line(u) -> str:
+    from . import pro
+    return f"👑 Pro: {_days_left(u)}" if pro.is_pro(u) else "👑 Pro: нет (бесплатный тариф)"
+
+
+async def pro_users(within_days: int | None = None) -> list:
+    from datetime import timedelta
+    from sqlalchemy import select
+    from .db import Session, User
+    now = svc.utcnow()
+    q = select(User).where(User.pro_until > now)
+    if within_days:
+        q = q.where(User.pro_until <= now + timedelta(days=within_days))
+    async with Session() as s:
+        return list((await s.scalars(q.order_by(User.pro_until))).all())
+
+
+async def give_pro(bot: Bot, u, days: int) -> str:
+    from . import pro
+    until = await pro.grant(u.id, days)
+    try:
+        ru = u.lang == "ru"
+        await bot.send_message(u.id, (f"🎁 Вам подарили Pro на {days} дн. — до {pro.until_text(until)}!" if ru
+                                      else f"🎁 Sizga {days} kunlik Pro sovg'a qilindi — {pro.until_text(until)} gacha!"))
+    except Exception:
+        pass
+    return f"👑 {_who(u.first_name, u.username, u.id)}: +{days} дн. Pro, до {pro.until_text(until)}"
+
+
+async def cb_give_pro(c) -> None:
+    if c.message.chat_id != CHAT:
+        await c.answer()
+        return
+    _, uid, days = (c.data.split(":") + ["", ""])[:3]
+    if not (uid.isdigit() and days.isdigit()):
+        await c.answer()
+        return
+    if days == "0":
+        await c.message.edit_text("✖️ Отменено.")
+        await c.answer()
+        return
+    u = await svc.get_user(int(uid))
+    if not u:
+        await c.answer("Пользователь не найден")
+        return
+    await c.message.edit_text(await give_pro(c._bot, u, int(days)))
+    await c.answer("Готово")
