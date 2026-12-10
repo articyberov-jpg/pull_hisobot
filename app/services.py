@@ -502,3 +502,25 @@ async def user_info(uid: int) -> dict:
 async def all_user_ids() -> list[int]:
     async with Session() as s:
         return list((await s.scalars(select(User.id))).all())
+
+
+async def suggest_category(uid: int, text: str, kind: str) -> int | None:
+    """Category for a manual entry: 1) the user's own category named in the text, 2) the category used last time for
+    the same description, 3) keyword guess."""
+    from .ai import guess_category_key
+    text = (text or "").strip()
+    if len(text) < 2:
+        return None
+    low = text.lower()
+    cats = await categories(uid, kind)
+    for c in cats:  # a custom category whose name appears in the text
+        if c.key is None and c.name and len(c.name) >= 3 and c.name.lower() in low:
+            return c.id
+    async with Session() as s:
+        prev = await s.scalar(select(Entry.category_id).where(
+            Entry.user_id == uid, Entry.kind == kind, Entry.deleted_at.is_(None), Entry.category_id.is_not(None),
+            func.lower(Entry.description) == low).order_by(Entry.occurred_at.desc()).limit(1))
+    if prev and any(c.id == prev for c in cats):
+        return prev
+    key = guess_category_key(text, kind)
+    return next((c.id for c in cats if c.key == key), None) if key else None

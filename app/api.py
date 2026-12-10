@@ -208,8 +208,19 @@ async def _check_refs(uid: int, category_id, account_id):
         raise HTTPException(400, "account")
 
 
+@router.get("/suggest-category")
+async def suggest_category(text: str = Query("", max_length=200), kind: str = Query("expense", pattern="^(expense|income)$"),
+                           user=Depends(current_user)):
+    return {"category_id": await svc.suggest_category(user.id, text, kind)}
+
+
 @router.post("/entries")
 async def add_entry(body: EntryIn, user=Depends(current_user)):
+    if not body.category_id:
+        body.category_id = await svc.suggest_category(user.id, body.description, body.kind) if body.description.strip() else None
+        if not body.category_id:
+            other = "other" if body.kind == "expense" else "other_in"
+            body.category_id = next((c.id for c in await svc.categories(user.id, body.kind) if c.key == other), None)
     await _check_refs(user.id, body.category_id, body.account_id)
     e = await svc.create_entry(user.id, body.kind, body.amount, body.category_id, body.account_id,
                                body.description.strip()[:200], body.date)

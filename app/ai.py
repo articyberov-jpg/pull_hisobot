@@ -357,6 +357,36 @@ _KEYWORDS = {
     "gifts": ["sovg'a", "sovga", "подар", "gul", "цвет"],
     "salary": ["oylik", "maosh", "зарплат", "зп", "avans", "аванс"],
 }
+# Extra words used only to guess a category from a free-text description (manual entries).
+_GUESS_EXTRA = {
+    "cafe": ["обед", "ужин", "завтрак", "перекус", "столов", "fastfood", "фастфуд", "бургер", "burger", "пицц", "pizza", "суши", "sushi",
+             "самса", "somsa", "чайхан", "choyxona", "кафе", "coffee", "evos", "kfc", "max way", "maxway", "oqtepa", "bellissimo", "chopar"],
+    "food": ["супермаркет", "овощ", "фрукт", "sabzavot", "meva", "havas", "baraka", "carrefour", "яйц", "сахар", "масло", "мука"],
+    "transport": ["yandex go", "uklon", "mytaxi", "парковк", "parkovka", "проезд", "поезд", "poyezd", "авиа", "билет на самол", "топлив", "газ на"],
+    "home": ["аренд", "ijara", "квартир", "kvartira", "ремонт", "remont", "мебел", "mebel", "посуд", "uy-ro'zg'or", "хозтовар", "бытов"],
+    "health": ["стомат", "stomatolog", "анализ", "больниц", "shifoxona", "клиник", "klinika", "массаж", "витамин"],
+    "clothing": ["кроссов", "krossovka", "куртк", "платье", "джинс", "футболк", "обувь"],
+    "education": ["школ", "университет", "universitet", "учёб", "учеб", "o'qish", "детсад", "bog'cha", "садик"],
+    "entertainment": ["театр", "teatr", "боулинг", "развлеч", "netflix", "spotify", "youtube", "подписк", "kinoteatr", "парк"],
+    "mobile": ["связь", "aloqa", "мобильн", "tarif", "тариф", "wifi"],
+    "gifts": ["день рожд", "tug'ilgan kun", "свадьб", "to'y", "той ", "букет"],
+    "business": ["бизнес", "biznes", "продаж", "savdo", "выручк", "клиент", "mijoz"],
+    "freelance": ["фриланс", "freelance", "подработ", "заказ", "buyurtma", "проект", "loyiha"],
+    "gift_in": ["подарили", "sovg'a qildi", "подарок от"],
+    "debt_back": ["вернул долг", "qarz qaytar", "возврат долга", "долг вернул", "отдал долг"],
+}
+_INCOME_KEYS = {"salary", "business", "freelance", "gift_in", "debt_back"}
+
+
+def guess_category_key(text: str, kind: str = "expense") -> str | None:
+    """Built-in category key for a free-text description, or None."""
+    low = f" {(text or '').lower()} "
+    for key, words in list(_GUESS_EXTRA.items()) + list(_KEYWORDS.items()):
+        if (key in _INCOME_KEYS) != (kind == "income"):
+            continue
+        if any(w in low for w in words):
+            return key
+    return None
 
 
 def _to_float(num: str, millions: bool = False) -> float:

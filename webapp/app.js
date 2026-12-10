@@ -396,7 +396,7 @@ $("#sheet-backdrop").onclick = closeSheet;
 tg?.BackButton?.onClick(() => document.body.classList.contains("sheet-open") ? closeSheet() : go("home"));
 
 function openEntrySheet(entry, kind = "expense") {
-  const st = entry ? { ...entry } : { kind, amount: 0, category_id: null, account_id: S.me.accounts.find((a) => a.is_default)?.id, description: "", date: localISO(new Date()) };
+  const st = entry ? { ...entry, catManual: true } : { kind, amount: 0, category_id: null, account_id: S.me.accounts.find((a) => a.is_default)?.id, description: "", date: localISO(new Date()) };
   let amountStr = st.amount ? String(st.amount) : "";
   const draw = (root) => {
     const cats = S.me.categories.filter((c) => c.kind === st.kind);
@@ -412,22 +412,39 @@ function openEntrySheet(entry, kind = "expense") {
       <div class="cat-grid" id="e-cats">${cats.map((c) => `<button class="cat ${c.id === st.category_id ? "on" : ""}" data-c="${c.id}"><div class="ico" style="background:${c.color}22">${c.icon}</div>${esc(c.name)}</button>`).join("")}</div>
       ${entry ? `<button class="btn danger" id="e-del" style="margin-bottom:8px">${entry.deleted ? L("restore") : L("delete")}</button>` : ""}
       <div class="entry-foot">
-        <div class="amount-line ${st.kind}"><span class="amt-cat">${(() => { const c = cats.find((x) => x.id === st.category_id); return c ? `${c.icon} ${esc(c.name)}` : (st.kind === "expense" ? "−" : "+"); })()}</span>
+        <div class="amount-line ${st.kind}"><span class="amt-cat">${(() => { const c = cats.find((x) => x.id === st.category_id); return c ? `${st.catAuto ? "✨ " : ""}${c.icon} ${esc(c.name)}` : (st.kind === "expense" ? "−" : "+"); })()}</span>
           <span class="amt-val"><b id="e-amt">${amountStr ? fmt(+amountStr) : "0"}</b> <small>${L("currency")}</small></span></div>
         <div class="keypad" id="e-pad">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "⌫"].map((k) => `<button data-p="${k}">${k}</button>`).join("")}</div>
         <button class="btn" id="e-save">${L("save")}</button>
       </div>`;
     if (sheetEl) sheetEl.scrollTop = keepScroll;
-    $("#e-kind", root).onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) { st.kind = b.dataset.k; draw(root); } };
+    $("#e-kind", root).onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) { st.kind = b.dataset.k; st.catManual = false; st.catAuto = false; draw(root); } };
     $("#e-date", root).onchange = (e) => { if (e.target.value) { st.date = e.target.value; draw(root); } };
-    const keepDesc = (e) => { st.description = e.target.value; };
+    let sugTimer = null;
+    const markCat = () => {
+      root.querySelectorAll("#e-cats [data-c]").forEach((b) => b.classList.toggle("on", +b.dataset.c === st.category_id));
+      const c = cats.find((x) => x.id === st.category_id);
+      const lab = $(".amt-cat", root); if (lab) lab.innerHTML = c ? `${st.catAuto ? "✨ " : ""}${c.icon} ${esc(c.name)}` : (st.kind === "expense" ? "−" : "+");
+    };
+    const keepDesc = (e) => {
+      st.description = e.target.value;
+      if (st.catManual || e.type !== "input") return;
+      clearTimeout(sugTimer);
+      sugTimer = setTimeout(async () => {
+        try {
+          const r = await api(`/api/suggest-category?kind=${st.kind}&text=${encodeURIComponent(st.description)}`);
+          if (st.catManual) return;
+          if (r.category_id && r.category_id !== st.category_id) { st.category_id = r.category_id; st.catAuto = true; markCat(); haptic(); }
+        } catch (err) {}
+      }, 350);
+    };
     ["input", "change", "keyup", "compositionend", "blur"].forEach((ev) => $("#e-desc", root).addEventListener(ev, keepDesc));
     // While the phone keyboard is open, fold the amount keypad so the description field stays visible.
     $("#e-desc", root).addEventListener("focus", (e) => { root.classList.add("typing"); setTimeout(() => e.target.scrollIntoView({ block: "center", behavior: "smooth" }), 250); });
     $("#e-desc", root).addEventListener("blur", () => setTimeout(() => root.classList.remove("typing"), 150));
     $("#e-desc", root).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
     $("#e-acc", root).onclick = (e) => { const b = e.target.closest("[data-a]"); if (b) { st.account_id = +b.dataset.a; draw(root); } };
-    $("#e-cats", root).onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { st.category_id = +b.dataset.c; haptic(); draw(root); } };
+    $("#e-cats", root).onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { st.category_id = +b.dataset.c; st.catManual = true; st.catAuto = false; haptic(); draw(root); } };
     const press = (p) => {
       amountStr = p === "⌫" ? amountStr.slice(0, -1) : (amountStr + p).replace(/^0+/, "").slice(0, 13);
       const el = $("#e-amt", root); el.textContent = amountStr ? fmt(+amountStr) : "0";
@@ -445,7 +462,7 @@ function openEntrySheet(entry, kind = "expense") {
     $("#e-save", root).onclick = async () => {
       const amount = +amountStr; if (!amount) { toast(L("enter_amount")); $("#e-amt", root).classList.add("shake"); setTimeout(() => $("#e-amt", root)?.classList.remove("shake"), 500); return; }
       const btn = $("#e-save", root); if (btn.disabled) return; btn.disabled = true;
-      const cat = st.category_id || S.me.categories.find((c) => c.kind === st.kind && (c.key === "other" || c.key === "other_in"))?.id;
+      const cat = st.category_id || null;  // none chosen: the server picks one from the description or "Other"
       st.description = $("#e-desc", root)?.value ?? st.description;
       const body = { kind: st.kind, amount, category_id: cat, account_id: st.account_id, description: st.description, date: st.date };
       try {
