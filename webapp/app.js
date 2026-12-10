@@ -54,7 +54,7 @@ const I18N = {
     pin_new: "Yangi PIN-kod (4 raqam)", pin_repeat: "PIN-kodni takrorlang", pin_mismatch: "Kodlar mos kelmadi",
     pin_wrong: "Noto'g'ri PIN-kod", pin_forgot: "Kodni unutdingizmi? Botga /resetpin yuboring",
     pin_off_confirm: "PIN-kod o'chirilsinmi?", share: "Botni ulashish", invited: "Taklif qilinganlar",
-    share_text: "Xarajatlarni bitta xabar bilan yozaman: matn, ovoz yoki chek rasmi. Sinab ko'ring!", days: "kun",
+    enter_amount: "Summani kiriting", share_text: "Xarajatlarni bitta xabar bilan yozaman: matn, ovoz yoki chek rasmi. Sinab ko'ring!", days: "kun",
     export_xlsx: "Excel'ga yuklash",
     cards: "Kartalar", my_cards: "Mening kartalarim", total_balance: "Umumiy balans", all_time: "Butun davr",
     main: "Asosiy", new_card: "Yangi karta", add_card: "Karta qo'shish", card_name: "Karta nomi",
@@ -109,7 +109,7 @@ const I18N = {
     pin_new: "Новый PIN-код (4 цифры)", pin_repeat: "Повторите PIN-код", pin_mismatch: "Коды не совпали",
     pin_wrong: "Неверный PIN-код", pin_forgot: "Забыли код? Отправьте боту /resetpin",
     pin_off_confirm: "Отключить PIN-код?", share: "Поделиться ботом", invited: "Приглашено",
-    share_text: "Записываю расходы одним сообщением: текстом, голосом или фото чека. Попробуйте!", days: "дн.",
+    enter_amount: "Введите сумму", share_text: "Записываю расходы одним сообщением: текстом, голосом или фото чека. Попробуйте!", days: "дн.",
     export_xlsx: "Выгрузить в Excel",
     cards: "Карты", my_cards: "Мои карты", total_balance: "Общий баланс", all_time: "За всё время",
     main: "Основная", new_card: "Новая карта", add_card: "Новая карта", card_name: "Название",
@@ -401,36 +401,50 @@ function openEntrySheet(entry, kind = "expense") {
   const draw = (root) => {
     const cats = S.me.categories.filter((c) => c.kind === st.kind);
     if (!cats.some((c) => c.id === st.category_id)) st.category_id = null;
+    const sheetEl = $("#sheet"); const keepScroll = sheetEl ? sheetEl.scrollTop : 0;
     root.innerHTML = `
       <div class="seg" id="e-kind"><button data-k="expense" class="${st.kind === "expense" ? "on" : ""}">${L("expense")}</button><button data-k="income" class="${st.kind === "income" ? "on" : ""}">${L("income")}</button></div>
-      <div class="amount-display ${st.kind}">${amountStr ? fmt(+amountStr) : "0"}<small>${L("currency")}</small></div>
       <div style="text-align:center"><label class="chip" style="position:relative">📅 <span>${dayLabel(st.date)}</span>
         <input type="date" id="e-date" value="${st.date}" max="${localISO(new Date())}" style="position:absolute;inset:0;opacity:0"></label></div>
       <input class="field" id="e-desc" placeholder="${L("description")}" value="${esc(st.description)}" maxlength="200">
       <div class="chips" id="e-acc">${S.me.accounts.map((a) => `<button class="chip ${a.id === st.account_id ? "on" : ""}" data-a="${a.id}">${a.kind === "cash" ? "💵" : "💳"} ${esc(a.name)}</button>`).join("")}</div>
       <div class="cat-grid" id="e-cats">${cats.map((c) => `<button class="cat ${c.id === st.category_id ? "on" : ""}" data-c="${c.id}"><div class="ico" style="background:${c.color}22">${c.icon}</div>${esc(c.name)}</button>`).join("")}</div>
-      <div class="keypad" id="e-pad">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "⌫"].map((k) => `<button data-p="${k}">${k}</button>`).join("")}</div>
-      <button class="btn" id="e-save">${L("save")}</button>
-      ${entry ? `<div style="height:8px"></div><button class="btn danger" id="e-del">${entry.deleted ? L("restore") : L("delete")}</button>` : ""}`;
+      ${entry ? `<button class="btn danger" id="e-del" style="margin-bottom:8px">${entry.deleted ? L("restore") : L("delete")}</button>` : ""}
+      <div class="entry-foot">
+        <div class="amount-line ${st.kind}"><span class="amt-cat">${(() => { const c = cats.find((x) => x.id === st.category_id); return c ? `${c.icon} ${esc(c.name)}` : (st.kind === "expense" ? "−" : "+"); })()}</span>
+          <span class="amt-val"><b id="e-amt">${amountStr ? fmt(+amountStr) : "0"}</b> <small>${L("currency")}</small></span></div>
+        <div class="keypad" id="e-pad">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "⌫"].map((k) => `<button data-p="${k}">${k}</button>`).join("")}</div>
+        <button class="btn" id="e-save">${L("save")}</button>
+      </div>`;
+    if (sheetEl) sheetEl.scrollTop = keepScroll;
     $("#e-kind", root).onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) { st.kind = b.dataset.k; draw(root); } };
     $("#e-date", root).onchange = (e) => { if (e.target.value) { st.date = e.target.value; draw(root); } };
     $("#e-desc", root).oninput = (e) => st.description = e.target.value;
     $("#e-acc", root).onclick = (e) => { const b = e.target.closest("[data-a]"); if (b) { st.account_id = +b.dataset.a; draw(root); } };
     $("#e-cats", root).onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { st.category_id = +b.dataset.c; haptic(); draw(root); } };
-    $("#e-pad", root).onclick = (e) => {
-      const b = e.target.closest("[data-p]"); if (!b) return; haptic();
-      const p = b.dataset.p;
+    const press = (p) => {
       amountStr = p === "⌫" ? amountStr.slice(0, -1) : (amountStr + p).replace(/^0+/, "").slice(0, 13);
-      $(".amount-display", root).firstChild.textContent = amountStr ? fmt(+amountStr) : "0";
+      const el = $("#e-amt", root); el.textContent = amountStr ? fmt(+amountStr) : "0";
+      el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump");
+    };
+    $("#e-pad", root).onclick = (e) => { const b = e.target.closest("[data-p]"); if (!b) return; haptic(); press(b.dataset.p); };
+    // physical keyboard (Telegram Desktop): digits, Backspace, Enter
+    document.onkeydown = (e) => {
+      if (!document.body.classList.contains("sheet-open") || !$("#e-pad")) { document.onkeydown = null; return; }
+      if (e.target.closest && e.target.closest("input")) return;
+      if (/^[0-9]$/.test(e.key)) { press(e.key); e.preventDefault(); }
+      else if (e.key === "Backspace") { press("⌫"); e.preventDefault(); }
+      else if (e.key === "Enter") { $("#e-save", root).click(); e.preventDefault(); }
     };
     $("#e-save", root).onclick = async () => {
-      const amount = +amountStr; if (!amount) { toast(L("not_found_amount")); return; }
+      const amount = +amountStr; if (!amount) { toast(L("enter_amount")); $("#e-amt", root).classList.add("shake"); setTimeout(() => $("#e-amt", root)?.classList.remove("shake"), 500); return; }
+      const btn = $("#e-save", root); if (btn.disabled) return; btn.disabled = true;
       const cat = st.category_id || S.me.categories.find((c) => c.kind === st.kind && (c.key === "other" || c.key === "other_in"))?.id;
       const body = { kind: st.kind, amount, category_id: cat, account_id: st.account_id, description: st.description, date: st.date };
       try {
         await api(entry ? `/api/entries/${entry.id}` : "/api/entries", { method: entry ? "PUT" : "POST", json: body });
-        tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); closeSheet(); render();
-      } catch (e) { toast("Error " + e.message); }
+        tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); document.onkeydown = null; closeSheet(); render();
+      } catch (e) { btn.disabled = false; toast("Error " + e.message); }
     };
     if (entry) $("#e-del", root).onclick = async () => {
       if (S.historyDeleted) { await api(`/api/entries/${entry.id}/restore`, { method: "POST" }); toast(L("restored")); }

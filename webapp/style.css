@@ -128,7 +128,21 @@ h1 { font-size: 28px; margin: 4px 0 14px; letter-spacing: -.02em; }
   background: var(--bg); border-radius: 26px 26px 0 0; transform: translateY(105%); transition: transform .28s cubic-bezier(.2, .8, .2, 1); z-index: 21;
   padding: 8px 16px calc(16px + var(--safe-b)); visibility: hidden; }
 body.sheet-open #sheet { transform: none; visibility: visible; }
-#e-save { position: sticky; bottom: 8px; box-shadow: 0 6px 18px rgba(108, 71, 255, .35); }
+.entry-foot { position: sticky; bottom: 0; margin: 10px -16px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: var(--bg); border-top: 1px solid var(--line); box-shadow: 0 -8px 20px rgba(0, 0, 0, .06); z-index: 2; }
+.amount-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 4px 6px; }
+.amt-cat { color: var(--hint); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.amt-val b { font-size: 34px; font-weight: 800; letter-spacing: -.03em; display: inline-block; }
+.amt-val small { color: var(--hint); font-weight: 600; font-size: 15px; }
+.amount-line.expense .amt-val b { color: var(--text); }
+.amount-line.income .amt-val b { color: var(--green); }
+.amt-val b.bump { animation: bump .15s ease-out; }
+.amt-val b.shake { animation: shake .4s; color: var(--red); }
+@keyframes bump { 50% { transform: scale(1.06); } }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.entry-foot .keypad { margin: 0 0 8px; gap: 5px; }
+.entry-foot .keypad button { padding: 8px 0; font-size: 20px; }
+#e-save { box-shadow: 0 6px 18px rgba(108, 71, 255, .35); }
 body.sheet-open #sheet-backdrop { opacity: 1; pointer-events: auto; }
 .grabber { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 12px; }
 .amount-display { text-align: center; font-size: 44px; font-weight: 800; letter-spacing: -.03em; margin: 6px 0 4px; }
@@ -232,3 +246,4 @@ body { min-height: 100vh; }
 .plan-btns .btn:only-child { grid-column: span 2; }
 .steps { padding-left: 20px; line-height: 1.5; font-size: 14px; }
 .steps li { margin-bottom: 6px; }
+body.sheet-open #toast { bottom: auto; top: calc(16px + env(safe-area-inset-top)); }
