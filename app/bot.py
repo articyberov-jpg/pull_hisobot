@@ -412,13 +412,20 @@ async def setup_bot(bot: Bot):
 async def on_group_message(bot: Bot, raw: dict):
     """In groups the bot only helps set up the admin chat: it tells the group id, and /stats works in the admin group."""
     chat_id = raw["chat"]["id"]
+    if settings.admin_chat_id and chat_id != settings.admin_chat_id:
+        # The bot works in one group only: the admin group. Any other group it leaves at once.
+        try:
+            await bot.call("leaveChat", chat_id=chat_id)
+        except Exception as e:
+            log.info("leaveChat %s failed: %s", chat_id, e)
+        return
     text = (raw.get("text") or "").strip()
     cmd = text[1:].split()[0].split("@")[0].lower() if text.startswith("/") else ""
     me = BOT_USERNAME_ANY or ""
     added = any((u.get("username") or "").lower() == me.lower() for u in raw.get("new_chat_members") or []) if me else False
     if added or raw.get("group_chat_created") or cmd in ("chatid", "id"):
         if chat_id == settings.admin_chat_id:
-            await bot.send_message(chat_id, "✅ Эта группа уже подключена для уведомлений.")
+            await bot.send_message(chat_id, "✅ Эта группа подключена для уведомлений. В других группах бот работать не будет.")
         else:
             await bot.send_message(chat_id, "🆔 ID этой группы:\n<code>ADMIN_CHAT_ID=%s</code>\n\n"
                                             "Скопируйте эту строку в файл .env на сервере и перезапустите бота." % chat_id)
