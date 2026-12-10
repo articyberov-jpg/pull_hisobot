@@ -269,7 +269,7 @@ async function renderHome() {
       <button class="action" data-act="expense"><div class="ico" style="color:var(--red)">−</div>${L("expense")}</button>
       <button class="action" data-act="income"><div class="ico" style="color:var(--green)">+</div>${L("income")}</button>
       <button class="action" data-act="budget"><div class="ico">🎯</div>${L("budget")}</button>
-      <button class="action" data-act="cards"><div class="ico">💳</div>${L("cards")}</button>
+      <button class="action" data-act="cards"><div class="ico">💳</div>${L("acc_title")}</button>
     </div>
     <div class="section-title">${L("recent")} <button id="see-all">${L("see_all")}</button></div>
     <div class="card" id="recent">${sum.recent.length ? sum.recent.map(entryRow).join("") : `<div class="empty">${L("no_entries")}</div>`}</div>
@@ -807,7 +807,12 @@ async function loadOverview() {
   const box = $("#overview"); if (!box) return;
   try {
     const o = await api("/api/goals/overview");
-    if (!o.goals && !o.debts) { box.remove(); return; }
+    if (!o.goals && !o.debts) {  // nothing yet: show where goals and debts live
+      box.innerHTML = `<button data-to="goals"><span>🎯 ${L("tab_goals")}</span><b class="add-hint">＋ ${L("add_sub")}</b></button>
+        <button data-to="debts"><span>🤝 ${L("tab_debts")}</span><b class="add-hint">＋ ${L("add_sub")}</b></button>`;
+      box.querySelectorAll("[data-to]").forEach((b) => b.onclick = () => { S.accTab = b.dataset.to; haptic(); go("cards"); });
+      return;
+    }
     const pct = o.target ? Math.min(100, Math.round(o.saved / o.target * 100)) : 0;
     box.innerHTML = [o.goals ? `<button data-to="goals"><span>🎯 ${L("overview_goals")}</span><b>${hidden() ? MASK : pct + "%"}</b><div class="goal-bar thin"><i style="width:${pct}%"></i></div></button>` : "",
       o.owe ? `<button data-to="debts"><span>🔻 ${L("overview_owe")}</span><b class="neg">${hidden() ? MASK : short(o.owe)}</b></button>` : "",
