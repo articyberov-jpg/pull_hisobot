@@ -22,6 +22,9 @@ class Settings:
     daily_report_time: str = os.getenv("DAILY_REPORT_TIME", "21:00")
     # fps.ms / Pterodactyl give SERVER_PORT, Render/Railway give PORT.
     port: int = int(os.getenv("SERVER_PORT") or os.getenv("PORT") or "8080")
+    # Private Telegram group for admin notices (new users, weekly growth report). Empty = off.
+    admin_chat_id: int | None = int(os.getenv("ADMIN_CHAT_ID")) if (os.getenv("ADMIN_CHAT_ID") or "").lstrip("-").isdigit() else None
+    admin_report_time: str = os.getenv("ADMIN_REPORT_TIME", "10:00")  # weekly report, Mondays
     dev_user_id: int | None = int(os.getenv("DEV_USER_ID")) if os.getenv("DEV_USER_ID") else None
 
     @property

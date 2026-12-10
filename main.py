@@ -51,6 +51,8 @@ async def lifespan(app: FastAPI):
             tasks.append(asyncio.create_task(poll(bot, lambda u: handle_update(bot, u))))
             log.info("Bot polling started")
         tasks.append(asyncio.create_task(report_loop(bot)))
+        from app.admin import weekly_loop
+        tasks.append(asyncio.create_task(weekly_loop(bot)))
     else:
         log.warning("BOT_TOKEN is not set: only the Mini App server is running")
     yield

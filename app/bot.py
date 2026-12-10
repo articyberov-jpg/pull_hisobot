@@ -5,7 +5,7 @@ import io
 import logging
 from datetime import datetime, timedelta
 
-from . import apptoken
+from . import admin, apptoken
 from .rates import RateError, fmt_orig, fmt_rate
 from .tg import Bot, CallbackQuery, Message, inline, web_app
 
@@ -123,11 +123,14 @@ async def cmd_start(m: Message):
     u = m.from_user
     user, created = await svc.get_or_create_user(u.id, u.first_name or "", u.username, u.language_code)
     arg = (m.text or "").split(maxsplit=1)[1] if len((m.text or "").split()) > 1 else ""
+    ref_id = None
     if created and arg.startswith("ref_") and arg[4:].isdigit() and int(arg[4:]) != u.id:
-        await svc.set_user(u.id, referred_by=int(arg[4:]))
+        ref_id = int(arg[4:])
+        await svc.set_user(u.id, referred_by=ref_id)
     await m.answer(t("welcome", user.lang, name=u.first_name or ""), reply_markup=main_keyboard(user.lang, user.id))
     if created:
         await m.answer(t("choose_lang", user.lang), reply_markup=lang_keyboard())
+        await admin.notify_new_user(m._bot, user, ref_id)
 
 
 async def cmd_resetpin(m: Message):
@@ -406,6 +409,23 @@ async def setup_bot(bot: Bot):
                                                          "web_app": {"url": settings.webapp_url}})
 
 
+async def on_group_message(bot: Bot, raw: dict):
+    """In groups the bot only helps set up the admin chat: it tells the group id, and /stats works in the admin group."""
+    chat_id = raw["chat"]["id"]
+    text = (raw.get("text") or "").strip()
+    cmd = text[1:].split()[0].split("@")[0].lower() if text.startswith("/") else ""
+    me = BOT_USERNAME_ANY or ""
+    added = any((u.get("username") or "").lower() == me.lower() for u in raw.get("new_chat_members") or []) if me else False
+    if added or raw.get("group_chat_created") or cmd in ("chatid", "id"):
+        if chat_id == settings.admin_chat_id:
+            await bot.send_message(chat_id, "✅ Эта группа уже подключена для уведомлений.")
+        else:
+            await bot.send_message(chat_id, "🆔 ID этой группы:\n<code>ADMIN_CHAT_ID=%s</code>\n\n"
+                                            "Скопируйте эту строку в файл .env на сервере и перезапустите бота." % chat_id)
+    elif cmd == "stats" and chat_id == settings.admin_chat_id:
+        await bot.send_message(chat_id, await admin.weekly_text())
+
+
 # ---------- routing ----------
 
 COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd_today, "week": cmd_week,
@@ -429,6 +449,9 @@ async def handle_update(bot: Bot, update: dict):
             await c.answer()
             return
         raw = update.get("message")
+        if raw and raw.get("chat", {}).get("type") in ("group", "supergroup"):
+            await on_group_message(bot, raw)
+            return
         if not raw or raw.get("chat", {}).get("type") != "private" or "from" not in raw:
             return
         m = Message(bot, raw)

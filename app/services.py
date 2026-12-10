@@ -428,3 +428,23 @@ async def delete_all_data(uid: int) -> None:
 async def all_users() -> list[User]:
     async with Session() as s:
         return list((await s.scalars(select(User))).all())
+
+
+async def user_stats(days: int = 7) -> dict:
+    """Growth numbers for the admin report."""
+    since = utcnow() - timedelta(days=days)
+    async with Session() as s:
+        total = await s.scalar(select(func.count()).select_from(User)) or 0
+        new = await s.scalar(select(func.count()).select_from(User).where(User.created_at >= since)) or 0
+        invited = await s.scalar(select(func.count()).select_from(User).where(
+            User.created_at >= since, User.referred_by.is_not(None))) or 0
+        active = await s.scalar(select(func.count(func.distinct(Entry.user_id))).where(
+            Entry.created_at >= since, Entry.deleted_at.is_(None))) or 0
+        entries = await s.scalar(select(func.count()).select_from(Entry).where(
+            Entry.created_at >= since, Entry.deleted_at.is_(None))) or 0
+    return {"total": total, "new": new, "invited": invited, "active": active, "entries": entries}
+
+
+async def get_user(uid: int) -> User | None:
+    async with Session() as s:
+        return await s.get(User, uid)
