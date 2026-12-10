@@ -39,7 +39,7 @@ const I18N = {
     reminders: "Eslatmalar", language: "Til", money: "Pul", budgets: "Budjetlar", accounts: "Hisoblar va balans",
     export: "Excel/CSV ga yuklash", delete_data: "Barcha ma'lumotlarni o'chirish",
     delete_confirm: "Barcha yozuvlar butunlay o'chiriladi. Davom etasizmi?", version: "Versiya",
-    add_category: "Kategoriya qo'shish", cat_name: "Nomi", emoji: "Emoji", limit_total: "Umumiy oylik limit",
+    add_category: "Kategoriya qo'shish", account: "Hisob", subcat: "Subkategoriya", subcats: "Subkategoriyalar", add_sub: "Qo'shish", sub_name: "Subkategoriya nomi", no_subs: "Hali subkategoriya yo'q", cash_group: "Naqd pul", cards_group: "Kartalar", tap_cat_hint: "Subkategoriyalarni sozlash uchun kategoriyani bosing", cat_name: "Nomi", emoji: "Emoji", limit_total: "Umumiy oylik limit",
     limit: "Oylik limit", left: "qoldi", over: "oshib ketdi", start_balance: "Boshlang'ich balans",
     nothing_found: "Hech narsa topilmadi", ai_fail: "AI javob bermadi, qayta urinib ko'ring", not_found_amount: "Summa topilmadi",
     voice_hint: "Ovozli xabarni bot chatiga yuboring — men hisoblab yozib qo'yaman", reading: "Chek o'qilmoqda…",
@@ -94,7 +94,7 @@ const I18N = {
     reminders: "Напоминания", language: "Язык", money: "Деньги", budgets: "Бюджеты", accounts: "Счета и баланс",
     export: "Выгрузить в Excel/CSV", delete_data: "Удалить все данные",
     delete_confirm: "Все записи будут удалены навсегда. Продолжить?", version: "Версия",
-    add_category: "Добавить категорию", cat_name: "Название", emoji: "Эмодзи", limit_total: "Общий лимит на месяц",
+    add_category: "Добавить категорию", account: "Счёт", subcat: "Подкатегория", subcats: "Подкатегории", add_sub: "Добавить", sub_name: "Название подкатегории", no_subs: "Подкатегорий пока нет", cash_group: "Наличные", cards_group: "Карты", tap_cat_hint: "Нажмите на категорию, чтобы настроить подкатегории", cat_name: "Название", emoji: "Эмодзи", limit_total: "Общий лимит на месяц",
     limit: "Лимит на месяц", left: "осталось", over: "перерасход", start_balance: "Начальный баланс",
     nothing_found: "Ничего не найдено", ai_fail: "AI не ответил, попробуйте ещё раз", not_found_amount: "Сумма не найдена",
     voice_hint: "Отправьте голосовое в чат бота — я посчитаю и запишу", reading: "Читаю чек…",
@@ -181,15 +181,29 @@ function dayLabel(iso) {
   return `${dd}-${MONTHS_GEN[S.lang][mm - 1]}` + (yy !== today.getFullYear() ? ` ${yy}` : "");
 }
 
+function subOf(id) { return id ? S.subs?.[id] : null; }
+function subsOf(catId) { return (S.me.subcategories || []).filter((x) => x.category_id === catId); }
+function catLabel(c, subId) { const sb = subOf(subId); return sb ? `${c.name} › ${sb.name}` : c.name; }
+// Default account first, then cash, then cards grouped by bank and name.
+function sortAccounts(list) {
+  const rank = (a) => (a.is_default ? 0 : a.kind === "cash" ? 1 : bankOf(a) ? 2 : 3);  // cards with a known bank before the rest
+  const bankName = (a) => (a.kind === "cash" ? "" : (bankOf(a)?.name || ""));
+  return [...list].sort((a, b) => rank(a) - rank(b) || bankName(a).localeCompare(bankName(b)) || (a.name || "").localeCompare(b.name || "") || a.id - b.id);
+}
+function accChip(a, on) {
+  const c = cardColor(a);
+  return `<button class="chip acc ${on ? "on" : ""}" data-a="${a.id}"><i class="mini" style="background:${c}">${a.kind === "cash" ? "💵" : ""}</i>${esc(a.name)}${a.currency && a.currency !== "UZS" ? ` <small>${a.currency}</small>` : ""}</button>`;
+}
 function catOf(id) { return S.cats[id] || { name: "—", icon: "📦", color: "#64748B" }; }
 function entryRow(e) {
   const c = catOf(e.category_id); const acc = S.accs[e.account_id];
   const src = e.source === "photo" ? " 🧾" : e.source === "voice" ? " 🎙" : "";
   const orig = e.orig_currency && e.orig_amount ? `${+e.orig_amount.toFixed(2)} ${e.orig_currency}` : "";
-  const sub = [e.description, orig, acc?.name, e.time].filter(Boolean).join(" · ");
+  const sbn = subOf(e.subcategory_id)?.name;
+  const sub = [e.description && e.description.toLowerCase() !== (sbn || "").toLowerCase() ? e.description : "", orig, acc?.name, e.time].filter(Boolean).join(" · ");
   return `<div class="row link" data-entry="${e.id}">
     <div class="ico" style="background:${c.color}22">${c.icon}</div>
-    <div class="grow"><div class="title">${esc(c.name)}<span class="badge">${src}</span></div><div class="sub">${esc(sub)}</div></div>
+    <div class="grow"><div class="title">${esc(catLabel(c, e.subcategory_id))}<span class="badge">${src}</span></div><div class="sub">${esc(sub)}</div></div>
     <div class="amt ${e.kind === "income" ? "pos" : ""}">${e.kind === "income" ? "+" : "−"}${fmt(e.amount)}</div></div>`;
 }
 function bindEntryRows(root, list) {
@@ -396,11 +410,13 @@ $("#sheet-backdrop").onclick = closeSheet;
 tg?.BackButton?.onClick(() => document.body.classList.contains("sheet-open") ? closeSheet() : go("home"));
 
 function openEntrySheet(entry, kind = "expense") {
-  const st = entry ? { ...entry, catManual: true } : { kind, amount: 0, category_id: null, account_id: S.me.accounts.find((a) => a.is_default)?.id, description: "", date: localISO(new Date()) };
+  const st = entry ? { ...entry, catManual: true, subManual: true } : { kind, amount: 0, category_id: null, subcategory_id: null, account_id: S.me.accounts.find((a) => a.is_default)?.id, description: "", date: localISO(new Date()) };
   let amountStr = st.amount ? String(st.amount) : "";
   const draw = (root) => {
     const cats = S.me.categories.filter((c) => c.kind === st.kind);
     if (!cats.some((c) => c.id === st.category_id)) st.category_id = null;
+    const subs = st.category_id ? subsOf(st.category_id) : [];
+    if (!subs.some((x) => x.id === st.subcategory_id)) st.subcategory_id = null;
     const sheetEl = $("#sheet"); const keepScroll = sheetEl ? sheetEl.scrollTop : 0;
     const descEl = root.querySelector("#e-desc"); if (descEl) st.description = descEl.value;  // keep text typed with any keyboard/IME
     root.innerHTML = `
@@ -408,23 +424,28 @@ function openEntrySheet(entry, kind = "expense") {
       <div style="text-align:center"><label class="chip" style="position:relative">📅 <span>${dayLabel(st.date)}</span>
         <input type="date" id="e-date" value="${st.date}" max="${localISO(new Date())}" style="position:absolute;inset:0;opacity:0"></label></div>
       <input class="field" id="e-desc" placeholder="${L("description")}" value="${esc(st.description)}" maxlength="200">
-      <div class="chips" id="e-acc">${S.me.accounts.map((a) => `<button class="chip ${a.id === st.account_id ? "on" : ""}" data-a="${a.id}">${a.kind === "cash" ? "💵" : "💳"} ${esc(a.name)}</button>`).join("")}</div>
+      <div class="e-label">${L("account")}</div>
+      <div class="acc-strip" id="e-acc">${sortAccounts(S.me.accounts).map((a) => accChip(a, a.id === st.account_id)).join("")}</div>
       <div class="cat-grid" id="e-cats">${cats.map((c) => `<button class="cat ${c.id === st.category_id ? "on" : ""}" data-c="${c.id}"><div class="ico" style="background:${c.color}22">${c.icon}</div>${esc(c.name)}</button>`).join("")}</div>
+      ${st.category_id ? `<div class="e-label">${L("subcat")}</div>
+      <div class="chips sub-chips" id="e-subs">${subs.map((x) => `<button class="chip ${x.id === st.subcategory_id ? "on" : ""}" data-s="${x.id}">${esc(x.name)}</button>`).join("")}<button class="chip add" data-s="new">＋</button></div>
+      <div class="sub-new hidden" id="e-subnew"><input class="field" id="e-subname" placeholder="${L("sub_name")}" maxlength="40"><button class="btn" id="e-subadd">${L("add_sub")}</button></div>` : ""}
       ${entry ? `<button class="btn danger" id="e-del" style="margin-bottom:8px">${entry.deleted ? L("restore") : L("delete")}</button>` : ""}
       <div class="entry-foot">
-        <div class="amount-line ${st.kind}"><span class="amt-cat">${(() => { const c = cats.find((x) => x.id === st.category_id); return c ? `${st.catAuto ? "✨ " : ""}${c.icon} ${esc(c.name)}` : (st.kind === "expense" ? "−" : "+"); })()}</span>
+        <div class="amount-line ${st.kind}"><span class="amt-cat">${(() => { const c = cats.find((x) => x.id === st.category_id); return c ? `${st.catAuto ? "✨ " : ""}${c.icon} ${esc(catLabel(c, st.subcategory_id))}` : (st.kind === "expense" ? "−" : "+"); })()}</span>
           <span class="amt-val"><b id="e-amt">${amountStr ? fmt(+amountStr) : "0"}</b> <small>${L("currency")}</small></span></div>
         <div class="keypad" id="e-pad">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "⌫"].map((k) => `<button data-p="${k}">${k}</button>`).join("")}</div>
         <button class="btn" id="e-save">${L("save")}</button>
       </div>`;
     if (sheetEl) sheetEl.scrollTop = keepScroll;
+    { const strip = $("#e-acc", root), on = $("#e-acc .on", root); if (strip && on) strip.scrollLeft = Math.max(0, on.offsetLeft - strip.offsetLeft - 8); }
     $("#e-kind", root).onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) { st.kind = b.dataset.k; st.catManual = false; st.catAuto = false; draw(root); } };
     $("#e-date", root).onchange = (e) => { if (e.target.value) { st.date = e.target.value; draw(root); } };
     let sugTimer = null;
     const markCat = () => {
       root.querySelectorAll("#e-cats [data-c]").forEach((b) => b.classList.toggle("on", +b.dataset.c === st.category_id));
       const c = cats.find((x) => x.id === st.category_id);
-      const lab = $(".amt-cat", root); if (lab) lab.innerHTML = c ? `${st.catAuto ? "✨ " : ""}${c.icon} ${esc(c.name)}` : (st.kind === "expense" ? "−" : "+");
+      const lab = $(".amt-cat", root); if (lab) lab.innerHTML = c ? `${st.catAuto ? "✨ " : ""}${c.icon} ${esc(catLabel(c, st.subcategory_id))}` : (st.kind === "expense" ? "−" : "+");
     };
     const keepDesc = (e) => {
       st.description = e.target.value;
@@ -434,7 +455,11 @@ function openEntrySheet(entry, kind = "expense") {
         try {
           const r = await api(`/api/suggest-category?kind=${st.kind}&text=${encodeURIComponent(st.description)}`);
           if (st.catManual) return;
-          if (r.category_id && r.category_id !== st.category_id) { st.category_id = r.category_id; st.catAuto = true; markCat(); haptic(); }
+          if (r.category_id && (r.category_id !== st.category_id || (r.subcategory_id && r.subcategory_id !== st.subcategory_id && !st.subManual))) {
+            const catChanged = r.category_id !== st.category_id;
+            st.category_id = r.category_id; st.subcategory_id = r.subcategory_id || null; st.catAuto = true; haptic();
+            if (catChanged || r.subcategory_id) draw(root); else markCat();  // the subcategory row depends on the category
+          }
         } catch (err) {}
       }, 350);
     };
@@ -443,8 +468,35 @@ function openEntrySheet(entry, kind = "expense") {
     $("#e-desc", root).addEventListener("focus", (e) => { root.classList.add("typing"); setTimeout(() => e.target.scrollIntoView({ block: "center", behavior: "smooth" }), 250); });
     $("#e-desc", root).addEventListener("blur", () => setTimeout(() => root.classList.remove("typing"), 150));
     $("#e-desc", root).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
-    $("#e-acc", root).onclick = (e) => { const b = e.target.closest("[data-a]"); if (b) { st.account_id = +b.dataset.a; draw(root); } };
-    $("#e-cats", root).onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { st.category_id = +b.dataset.c; st.catManual = true; st.catAuto = false; haptic(); draw(root); } };
+    $("#e-acc", root).onclick = (e) => {
+      const b = e.target.closest("[data-a]"); if (!b) return;
+      st.account_id = +b.dataset.a; haptic();
+      root.querySelectorAll("#e-acc [data-a]").forEach((x) => x.classList.toggle("on", x === b));
+    };
+    $("#e-cats", root).onclick = (e) => {
+      const b = e.target.closest("[data-c]"); if (!b) return;
+      if (+b.dataset.c !== st.category_id) { st.subcategory_id = null; st.subManual = false; }
+      st.category_id = +b.dataset.c; st.catManual = true; st.catAuto = false; haptic(); draw(root);
+      const row = $("#e-subs", root); if (row && subsOf(st.category_id).length) row.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    };
+    const subsEl = $("#e-subs", root);
+    if (subsEl) {
+      subsEl.onclick = (e) => {
+        const b = e.target.closest("[data-s]"); if (!b) return;
+        if (b.dataset.s === "new") { $("#e-subnew", root).classList.toggle("hidden"); $("#e-subname", root).focus(); return; }
+        const id = +b.dataset.s; st.subcategory_id = st.subcategory_id === id ? null : id; st.subManual = true; haptic();
+        root.querySelectorAll("#e-subs [data-s]").forEach((x) => x.classList.toggle("on", +x.dataset.s === st.subcategory_id)); markCat();
+      };
+      const addSub = async () => {
+        const name = $("#e-subname", root).value.trim(); if (!name) return;
+        try {
+          const x = await api("/api/subcategories", { method: "POST", json: { category_id: st.category_id, name } });
+          await reloadMe(); st.subcategory_id = x.id; st.subManual = true; draw(root);
+        } catch (err) { toast("Error"); }
+      };
+      $("#e-subadd", root).onclick = addSub;
+      $("#e-subname", root).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addSub(); } });
+    }
     const press = (p) => {
       amountStr = p === "⌫" ? amountStr.slice(0, -1) : (amountStr + p).replace(/^0+/, "").slice(0, 13);
       const el = $("#e-amt", root); el.textContent = amountStr ? fmt(+amountStr) : "0";
@@ -464,7 +516,7 @@ function openEntrySheet(entry, kind = "expense") {
       const btn = $("#e-save", root); if (btn.disabled) return; btn.disabled = true;
       const cat = st.category_id || null;  // none chosen: the server picks one from the description or "Other"
       st.description = $("#e-desc", root)?.value ?? st.description;
-      const body = { kind: st.kind, amount, category_id: cat, account_id: st.account_id, description: st.description, date: st.date };
+      const body = { kind: st.kind, amount, category_id: cat, subcategory_id: cat ? st.subcategory_id : null, account_id: st.account_id, description: st.description, date: st.date };
       try {
         await api(entry ? `/api/entries/${entry.id}` : "/api/entries", { method: entry ? "PUT" : "POST", json: body });
         tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); document.onkeydown = null; closeSheet(); render();
@@ -803,15 +855,18 @@ function openCategories(kind) {
   const render = (root) => {
     const cats = S.me.categories.filter((c) => c.kind === kind);
     root.innerHTML = `<div class="sheet-title">${L(kind === "expense" ? "exp_cats" : "inc_cats")}</div>
-      <div class="card">${cats.map((c) => `<div class="row"><div class="ico" style="background:${c.color}22">${c.icon}</div><div class="grow">${esc(c.name)}</div>
-        ${c.key === "other" || c.key === "other_in" ? "" : `<button data-del="${c.id}" class="neg" aria-label="delete">✕</button>`}</div>`).join("")}</div>
+      <div class="muted" style="font-size:13px;margin:-4px 2px 8px">${L("tap_cat_hint")}</div>
+      <div class="card">${cats.map((c) => { const n = subsOf(c.id); return `<div class="row link" data-open="${c.id}"><div class="ico" style="background:${c.color}22">${c.icon}</div><div class="grow"><div class="title">${esc(c.name)}</div>${n.length ? `<div class="sub">${esc(n.map((x) => x.name).join(", "))}</div>` : ""}</div>
+        ${c.key === "other" || c.key === "other_in" ? "" : `<button data-del="${c.id}" class="neg" aria-label="delete">✕</button>`}</div>`; }).join("")}</div>
       <div class="section-title">${L("add_category")}</div>
       <div style="display:flex;gap:8px"><input class="field" id="c-emoji" placeholder="${L("emoji")}" maxlength="4" style="width:72px;text-align:center" value="📦">
         <input class="field" id="c-name" placeholder="${L("cat_name")}" maxlength="40"></div>
       <button class="btn" id="c-add">${L("save")}</button>`;
-    root.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
+    root.querySelectorAll("[data-del]").forEach((b) => b.onclick = async (e) => {
+      e.stopPropagation();
       await api(`/api/categories/${b.dataset.del}`, { method: "DELETE" }); await reloadMe(); render(root);
     });
+    root.querySelectorAll("[data-open]").forEach((el) => el.onclick = () => openSubcategories(S.cats[el.dataset.open], () => openCategories(kind)));
     $("#c-add", root).onclick = async () => {
       const name = $("#c-name", root).value.trim(); if (!name) return;
       const palette = ["#6C47FF", "#F59E0B", "#14B8A6", "#EC4899", "#3B82F6", "#84CC16", "#EF4444"];
@@ -820,6 +875,30 @@ function openCategories(kind) {
         await reloadMe(); render(root); toast(L("saved"));
       } catch (e) { toast("Error"); }
     };
+  };
+  openSheet("", render);
+}
+
+function openSubcategories(cat, back) {
+  const render = (root) => {
+    const subs = subsOf(cat.id);
+    root.innerHTML = `<div class="sheet-title">${cat.icon} ${esc(cat.name)}</div>
+      <div class="section-title">${L("subcats")}</div>
+      <div class="card">${subs.length ? subs.map((x) => `<div class="row"><div class="grow">${esc(x.name)}</div><button data-del="${x.id}" class="neg" aria-label="delete">✕</button></div>`).join("") : `<div class="row"><div class="grow muted">${L("no_subs")}</div></div>`}</div>
+      <div style="display:flex;gap:8px;margin-top:12px"><input class="field" id="s-name" placeholder="${L("sub_name")}" maxlength="40" style="margin:0">
+        <button class="btn" id="s-add" style="width:auto;margin:0;padding:0 18px">${L("add_sub")}</button></div>
+      <button class="btn ghost" id="s-back" style="margin-top:14px">← ${L(cat.kind === "expense" ? "exp_cats" : "inc_cats")}</button>`;
+    root.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
+      await api(`/api/subcategories/${b.dataset.del}`, { method: "DELETE" }); await reloadMe(); render(root);
+    });
+    const add = async () => {
+      const name = $("#s-name", root).value.trim(); if (!name) return;
+      try { await api("/api/subcategories", { method: "POST", json: { category_id: cat.id, name } }); await reloadMe(); render(root); toast(L("saved")); }
+      catch (e) { toast("Error"); }
+    };
+    $("#s-add", root).onclick = add;
+    $("#s-name", root).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
+    $("#s-back", root).onclick = back;
   };
   openSheet("", render);
 }
@@ -928,12 +1007,14 @@ async function renderCards() {
     <div class="total-big"><div class="muted">${L("total_balance")}</div>
       <div class="big">${fmt(sum.balance)} <small class="muted" style="font-size:18px">${L("currency")}</small></div>
       <div class="muted">${L("all_time")}: <span class="pos">+${fmt(sum.all_income)}</span> · −${fmt(sum.all_expense)}</div></div>
+    ${[["cash_group", sortAccounts(S.me.accounts.filter((a) => a.kind === "cash"))], ["cards_group", sortAccounts(S.me.accounts.filter((a) => a.kind !== "cash"))]].filter(([, l]) => l.length).map(([title, list], gi, arr) => `
+    <div class="section-title">${L(title)} <span class="muted" style="font-weight:500;letter-spacing:0">${fmt(list.reduce((t, a) => t + (sum.balances[a.id] ?? 0), 0))}</span></div>
     <div class="card">
-      ${S.me.accounts.map((a) => `<div class="row link" data-acc="${a.id}">${cardIcon(a)}
+      ${list.map((a) => `<div class="row link" data-acc="${a.id}">${cardIcon(a)}
         <div class="grow"><div class="title">${esc(a.name)}</div>${a.is_default ? `<div class="sub" style="color:var(--primary);font-weight:600">${L("main")}</div>` : (a.bank && bankById(a.bank) && !a.name.toLowerCase().startsWith(bankById(a.bank).name.toLowerCase().split(" ")[0]) ? `<div class="sub">${esc(bankById(a.bank).name)}</div>` : "")}</div>
         <div style="text-align:right"><div class="amt">${fmt(sum.balances[a.id] ?? 0)}</div>${nativeLabel(a, sum)}</div>${chev}</div>`).join("")}
-      <div class="row link" id="c-new"><div class="ico" style="background:var(--line);color:var(--primary);font-size:22px">+</div><div class="grow" style="color:var(--primary);font-weight:600">${L("new_card")}</div></div>
-    </div>`;
+      ${gi === arr.length - 1 ? `<div class="row link" id="c-new"><div class="ico" style="background:var(--line);color:var(--primary);font-size:22px">+</div><div class="grow" style="color:var(--primary);font-weight:600">${L("new_card")}</div></div>` : ""}
+    </div>`).join("")}`;
   $("#c-add").onclick = $("#c-new").onclick = () => openCardSheet(null);
   v.querySelectorAll("[data-acc]").forEach((el) => el.onclick = () => openCardSheet(S.me.accounts.find((a) => a.id == el.dataset.acc)));
 }
@@ -1037,6 +1118,7 @@ async function reloadMe() {
   if (S.me.locked) return;
   S.cats = Object.fromEntries(S.me.categories.map((c) => [c.id, c]));
   S.accs = Object.fromEntries(S.me.accounts.map((a) => [a.id, a]));
+  S.subs = Object.fromEntries((S.me.subcategories || []).map((x) => [x.id, x]));
 }
 async function boot() {
   try { await reloadMe(); }

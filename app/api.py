@@ -19,7 +19,7 @@ from . import services as svc
 from .ai import AIError, monthly_tip, parse_media, parse_text
 from .config import settings
 from .db import Category, Session
-from .texts import BUILTIN, category_name
+from .texts import BUILTIN, category_name, subcategory_name
 
 router = APIRouter(prefix="/api")
 INIT_DATA_TTL = 7 * 24 * 3600
@@ -109,9 +109,14 @@ def cat_json(c: Category, lang: str) -> dict:
             "color": c.color, "custom": c.key is None}
 
 
+def sub_json(x, lang: str) -> dict:
+    return {"id": x.id, "category_id": x.category_id, "name": subcategory_name(x, lang), "custom": x.key is None}
+
+
 def entry_json(e) -> dict:
     local = svc.as_utc(e.occurred_at).astimezone(svc.TZ)
-    return {"id": e.id, "kind": e.kind, "amount": e.amount, "category_id": e.category_id, "account_id": e.account_id,
+    return {"id": e.id, "kind": e.kind, "amount": e.amount, "category_id": e.category_id,
+            "subcategory_id": e.subcategory_id, "account_id": e.account_id,
             "description": e.description, "date": local.date().isoformat(), "time": local.strftime("%H:%M"),
             "source": e.source, "batch": e.batch, "orig_currency": e.orig_currency, "orig_amount": e.orig_amount,
             "fx_rate": e.fx_rate}
@@ -146,11 +151,13 @@ async def me(request: Request, user=Depends(current_user)):
         return {"locked": True, "user": info}
     cats = await svc.categories(user.id)
     accs = await svc.accounts(user.id)
+    subs = await svc.subcategories(user.id)
     from .bot import BOT_USERNAME_ANY
     return {
         "user": info,
         "bot_username": BOT_USERNAME_ANY,
         "categories": [cat_json(c, user.lang) for c in cats],
+        "subcategories": [sub_json(x, user.lang) for x in subs],
         "accounts": [{"id": a.id, "kind": a.kind, "name": svc.account_label(a, user.lang),
                       "start_balance": a.start_balance, "is_default": a.is_default,
                       "currency": a.currency or "UZS", "bank": a.bank, "network": a.network} for a in accs],
@@ -196,9 +203,17 @@ class EntryIn(BaseModel):
     kind: str = Field(pattern="^(expense|income)$")
     amount: int = Field(gt=0, lt=10**13)
     category_id: int | None = None
+    subcategory_id: int | None = None
     account_id: int | None = None
     description: str = ""
     date: dt.date | None = None
+
+
+async def _valid_sub(uid: int, category_id, sub_id):
+    """The subcategory only if it belongs to this user and this category."""
+    if not sub_id or not category_id:
+        return None
+    return sub_id if any(x.id == sub_id and x.category_id == category_id for x in await svc.subcategories(uid)) else None
 
 
 async def _check_refs(uid: int, category_id, account_id):
@@ -211,19 +226,22 @@ async def _check_refs(uid: int, category_id, account_id):
 @router.get("/suggest-category")
 async def suggest_category(text: str = Query("", max_length=200), kind: str = Query("expense", pattern="^(expense|income)$"),
                            user=Depends(current_user)):
-    return {"category_id": await svc.suggest_category(user.id, text, kind)}
+    cat, sub = await svc.suggest(user.id, text, kind)
+    return {"category_id": cat, "subcategory_id": sub}
 
 
 @router.post("/entries")
 async def add_entry(body: EntryIn, user=Depends(current_user)):
     if not body.category_id:
-        body.category_id = await svc.suggest_category(user.id, body.description, body.kind) if body.description.strip() else None
+        if body.description.strip():
+            body.category_id, body.subcategory_id = await svc.suggest(user.id, body.description, body.kind)
         if not body.category_id:
             other = "other" if body.kind == "expense" else "other_in"
             body.category_id = next((c.id for c in await svc.categories(user.id, body.kind) if c.key == other), None)
     await _check_refs(user.id, body.category_id, body.account_id)
+    sub = await _valid_sub(user.id, body.category_id, body.subcategory_id)
     e = await svc.create_entry(user.id, body.kind, body.amount, body.category_id, body.account_id,
-                               body.description.strip()[:200], body.date)
+                               body.description.strip()[:200], body.date, subcategory_id=sub)
     return entry_json(e)
 
 
@@ -231,7 +249,8 @@ async def add_entry(body: EntryIn, user=Depends(current_user)):
 async def edit_entry(entry_id: int, body: EntryIn, user=Depends(current_user)):
     await _check_refs(user.id, body.category_id, body.account_id)
     fields = dict(kind=body.kind, amount=body.amount, category_id=body.category_id, account_id=body.account_id,
-                  description=body.description.strip()[:200])
+                  description=body.description.strip()[:200],
+                  subcategory_id=await _valid_sub(user.id, body.category_id, body.subcategory_id))
     old = await svc.get_entry(user.id, entry_id)
     if not old:
         raise HTTPException(404)
@@ -372,6 +391,31 @@ async def archive_category(cat_id: int, user=Depends(current_user)):
             raise HTTPException(400)
         c.archived = True
         await s.commit()
+    return {"ok": True}
+
+
+class SubcategoryIn(BaseModel):
+    category_id: int
+    name: str = Field(min_length=1, max_length=40)
+
+
+@router.post("/subcategories")
+async def add_subcategory(body: SubcategoryIn, user=Depends(current_user)):
+    if body.category_id not in {c.id for c in await svc.categories(user.id)}:
+        raise HTTPException(400, "category")
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(400, "name")
+    if any(x.category_id == body.category_id and subcategory_name(x, user.lang).lower() == name.lower()
+           for x in await svc.subcategories(user.id)):
+        raise HTTPException(400, "exists")
+    return sub_json(await svc.add_subcategory(user.id, body.category_id, name), user.lang)
+
+
+@router.delete("/subcategories/{sub_id}")
+async def remove_subcategory(sub_id: int, user=Depends(current_user)):
+    if not await svc.delete_subcategory(user.id, sub_id):
+        raise HTTPException(404)
     return {"ok": True}
 
 
@@ -528,17 +572,19 @@ async def export_xlsx(user=Depends(current_user)):
     rows = await svc.list_entries(user.id, limit=10**6)
     cats = {c.id: c for c in await svc.categories(user.id, include_archived=True)}
     accs = {a.id: a for a in await svc.accounts(user.id)}
-    head = (["Дата", "Время", "Тип", "Сумма, сум", "Категория", "Счёт", "Описание", "Валюта", "Сумма в валюте", "Курс"]
-            if ru else ["Sana", "Vaqt", "Turi", "Summa, so'm", "Kategoriya", "Hisob", "Izoh", "Valyuta",
+    subs = {x.id: x for x in await svc.subcategories(user.id)}
+    head = (["Дата", "Время", "Тип", "Сумма, сум", "Категория", "Подкатегория", "Счёт", "Описание", "Валюта", "Сумма в валюте", "Курс"]
+            if ru else ["Sana", "Vaqt", "Turi", "Summa, so'm", "Kategoriya", "Subkategoriya", "Hisob", "Izoh", "Valyuta",
                         "Valyutadagi summa", "Kurs"])
     data = [head]
     for e in rows:
         j = entry_json(e)
         data.append([j["date"], j["time"], tr("expense" if e.kind == "expense" else "income", user.lang),
                      e.amount if e.kind == "income" else -e.amount, category_name(cats.get(e.category_id), user.lang),
+                     subcategory_name(subs.get(e.subcategory_id), user.lang),
                      svc.account_label(accs.get(e.account_id), user.lang), e.description,
                      e.orig_currency or "", e.orig_amount if e.orig_amount is not None else "", e.fx_rate or ""])
-    body = xlsx.build(data, "Pulim Hisobot", [12, 8, 10, 14, 22, 16, 30, 8, 14, 10])
+    body = xlsx.build(data, "Pulim Hisobot", [12, 8, 10, 14, 22, 18, 16, 30, 8, 14, 10])
     return Response(body, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": "attachment; filename=pulim_hisobot.xlsx"})
 
@@ -548,13 +594,14 @@ async def export_csv(user=Depends(current_user)):
     rows = await svc.list_entries(user.id, limit=10**6)
     cats = {c.id: c for c in await svc.categories(user.id, include_archived=True)}
     accs = {a.id: a for a in await svc.accounts(user.id)}
+    subs = {x.id: x for x in await svc.subcategories(user.id)}
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["date", "time", "type", "amount", "category", "account", "description", "source"])
+    w.writerow(["date", "time", "type", "amount", "category", "subcategory", "account", "description", "source"])
     for e in rows:
         j = entry_json(e)
         w.writerow([j["date"], j["time"], e.kind, e.amount, category_name(cats.get(e.category_id), user.lang),
-                    svc.account_label(accs.get(e.account_id), user.lang), e.description, e.source])
+                    subcategory_name(subs.get(e.subcategory_id), user.lang), svc.account_label(accs.get(e.account_id), user.lang), e.description, e.source])
     return StreamingResponse(iter(["﻿" + buf.getvalue()]), media_type="text/csv",
                              headers={"Content-Disposition": "attachment; filename=pull_hisobot.csv"})
 

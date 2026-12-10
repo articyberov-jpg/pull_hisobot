@@ -27,6 +27,69 @@ INCOME_CATEGORIES = [
 
 BUILTIN = {k: {"uz": uz, "ru": ru} for k, _i, _c, uz, ru in EXPENSE_CATEGORIES + INCOME_CATEGORIES}
 
+# Default subcategories: parent key -> [(key, uz, ru, words that point to it)]
+SUBCATEGORIES = {
+    "food": [("food.bazaar", "Bozor", "Базар", ["bozor", "базар", "rynok", "рынок"]),
+             ("food.market", "Supermarket", "Супермаркет", ["korzinka", "makro", "havas", "carrefour", "супермаркет", "magazin", "магазин"]),
+             ("food.bread", "Non va sut", "Хлеб и молоко", ["non", "sut", "хлеб", "молок", "кефир", "yogurt", "йогурт"]),
+             ("food.meat", "Go'sht", "Мясо", ["go'sht", "gosht", "мясо", "курица", "tovuq"]),
+             ("food.fruit", "Meva-sabzavot", "Фрукты и овощи", ["meva", "sabzavot", "фрукт", "овощ", "olma", "яблок"])],
+    "cafe": [("cafe.breakfast", "Nonushta", "Завтрак", ["nonushta", "завтрак"]),
+             ("cafe.lunch", "Tushlik", "Обед", ["tushlik", "обед"]),
+             ("cafe.dinner", "Kechki ovqat", "Ужин", ["kechki", "ужин"]),
+             ("cafe.coffee", "Kofe", "Кофе", ["kofe", "кофе", "coffee", "чай", "choy"]),
+             ("cafe.delivery", "Yetkazib berish", "Доставка", ["dostavka", "доставк", "yetkazib", "wolt", "express24", "yandex eda"])],
+    "transport": [("transport.taxi", "Taksi", "Такси", ["taksi", "taxi", "такси", "yandex go", "uklon", "mytaxi"]),
+                  ("transport.fuel", "Yoqilg'i", "Бензин и газ", ["benzin", "бензин", "propan", "metan", "метан", "пропан", "zapravka", "заправк"]),
+                  ("transport.public", "Metro va avtobus", "Метро и автобус", ["metro", "метро", "avtobus", "автобус", "проезд"]),
+                  ("transport.parking", "Avtoturargoh", "Парковка", ["parkovka", "парковк", "turargoh"]),
+                  ("transport.repair", "Avto ta'mir", "Ремонт авто", ["moyka", "мойк", "шиномонтаж", "avto ta'mir", "ремонт авто", "автосервис"])],
+    "utilities": [("utilities.power", "Elektr", "Свет", ["svet", "свет", "elektr", "электр"]),
+                  ("utilities.gas", "Gaz", "Газ", ["gaz", "газ"]),
+                  ("utilities.water", "Suv", "Вода", ["suv", "вода", "voda"]),
+                  ("utilities.trash", "Chiqindi", "Вывоз мусора", ["chiqindi", "мусор"])],
+    "home": [("home.rent", "Ijara", "Аренда", ["ijara", "аренд", "kvartira", "квартир"]),
+             ("home.repair", "Ta'mir", "Ремонт", ["remont", "ремонт", "ta'mir"]),
+             ("home.furniture", "Mebel va texnika", "Мебель и техника", ["mebel", "мебел", "техник", "texnika"]),
+             ("home.goods", "Xo'jalik mollari", "Хозтовары", ["хозтовар", "бытов", "xo'jalik", "порошок", "посуд"])],
+    "clothing": [("clothing.clothes", "Kiyim", "Одежда", ["kiyim", "одежд", "куртк", "платье", "джинс", "футболк", "shim"]),
+                 ("clothing.shoes", "Poyabzal", "Обувь", ["poyabzal", "обув", "кроссов", "krossovka", "туфл"]),
+                 ("clothing.acc", "Aksessuarlar", "Аксессуары", ["aksessuar", "аксессуар", "сумк", "sumka", "часы"])],
+    "health": [("health.pharmacy", "Dorixona", "Аптека", ["dori", "apteka", "аптек", "лекар", "dorixona"]),
+               ("health.doctor", "Shifokor", "Врач", ["shifokor", "врач", "doktor", "клиник", "klinika", "анализ"]),
+               ("health.dentist", "Stomatolog", "Стоматолог", ["stomatolog", "стомат", "зуб"]),
+               ("health.sport", "Sport", "Спорт", ["sport", "спорт", "fitnes", "фитнес", "зал"])],
+    "education": [("education.courses", "Kurslar", "Курсы", ["kurs", "курс", "репетитор"]),
+                  ("education.books", "Kitoblar", "Книги", ["kitob", "книг"]),
+                  ("education.contract", "Kontrakt", "Контракт", ["kontrakt", "контракт", "universitet", "университет"]),
+                  ("education.school", "Maktab va bog'cha", "Школа и сад", ["maktab", "школ", "bog'cha", "садик", "детсад"])],
+    "entertainment": [("entertainment.cinema", "Kino", "Кино", ["kino", "кино"]),
+                      ("entertainment.subs", "Obunalar", "Подписки", ["obuna", "подписк", "netflix", "spotify", "youtube", "telegram premium"]),
+                      ("entertainment.travel", "Sayohat", "Путешествия", ["sayohat", "путешеств", "отель", "mehmonxona", "билет"]),
+                      ("entertainment.rest", "Dam olish", "Отдых", ["dam olish", "отдых", "парк", "боулинг", "театр"])],
+    "mobile": [("mobile.phone", "Mobil aloqa", "Мобильная связь", ["telefon", "телефон", "beeline", "ucell", "uzmobile", "mobiuz", "paynet"]),
+               ("mobile.internet", "Internet", "Интернет", ["internet", "интернет", "wifi"])],
+    "gifts": [("gifts.gifts", "Sovg'alar", "Подарки", ["sovg'a", "подар"]),
+              ("gifts.charity", "Xayriya", "Благотворительность", ["xayriya", "благотвор", "sadaqa", "садака"]),
+              ("gifts.events", "To'ylar", "Свадьбы и торжества", ["to'y", "свадьб", "tug'ilgan", "день рожд"])],
+    "salary": [("salary.main", "Oylik", "Оклад", ["oylik", "оклад", "зарплат", "maosh"]),
+               ("salary.advance", "Avans", "Аванс", ["avans", "аванс"]),
+               ("salary.bonus", "Mukofot", "Премия", ["bonus", "бонус", "премия", "mukofot"])],
+    "business": [("business.sales", "Savdo", "Продажи", ["savdo", "продаж", "выручк"]),
+                 ("business.services", "Xizmatlar", "Услуги", ["xizmat", "услуг"])],
+    "freelance": [("freelance.projects", "Loyihalar", "Проекты", ["loyiha", "проект", "заказ", "buyurtma"])],
+}
+SUB_BUILTIN = {k: {"uz": uz, "ru": ru} for subs in SUBCATEGORIES.values() for k, uz, ru, _w in subs}
+SUB_WORDS = {k: w for subs in SUBCATEGORIES.values() for k, _uz, _ru, w in subs}
+
+
+def subcategory_name(sub, lang: str) -> str:
+    if sub is None:
+        return ""
+    if sub.key and sub.key in SUB_BUILTIN:
+        return SUB_BUILTIN[sub.key][lang]
+    return sub.name
+
 
 def category_name(cat, lang: str) -> str:
     if cat is None:

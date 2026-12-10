@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select
 
 from .ai import ParsedEntry
 from .config import settings
-from .db import Account, Budget, Category, Entry, Session, User, utcnow
+from .db import Account, Budget, Category, Entry, Session, Subcategory, User, utcnow
 from .texts import EXPENSE_CATEGORIES, INCOME_CATEGORIES, category_name
 
 TZ = settings.tz
@@ -100,6 +100,80 @@ async def categories(uid: int, kind: str | None = None, include_archived=False) 
         return list((await s.scalars(q.order_by(Category.kind, Category.sort, Category.id))).all())
 
 
+# ---------- subcategories ----------
+
+async def subcategories(uid: int) -> list[Subcategory]:
+    """The user's subcategories; the default set is added once (for old users too)."""
+    from .texts import SUBCATEGORIES
+    async with Session() as s:
+        user = await s.get(User, uid)
+        if user is not None and not user.subcats_seeded:
+            cats = (await s.scalars(select(Category).where(Category.user_id == uid, Category.key.is_not(None)))).all()
+            have = set((await s.scalars(select(Subcategory.category_id).where(Subcategory.user_id == uid))).all())
+            for c in cats:
+                if c.id in have:
+                    continue
+                for i, (key, uz, _ru, _w) in enumerate(SUBCATEGORIES.get(c.key, [])):
+                    s.add(Subcategory(user_id=uid, category_id=c.id, key=key, name=uz, sort=i))
+            user.subcats_seeded = True
+            await s.commit()
+        return list((await s.scalars(select(Subcategory).where(Subcategory.user_id == uid)
+                                     .order_by(Subcategory.category_id, Subcategory.sort, Subcategory.id))).all())
+
+
+def _sub_words(sub: Subcategory) -> list[str]:
+    from .texts import SUB_BUILTIN, SUB_WORDS
+    words = list(SUB_WORDS.get(sub.key, [])) if sub.key else []
+    names = [sub.name] + (list(SUB_BUILTIN[sub.key].values()) if sub.key in SUB_BUILTIN else [])
+    return words + [n.lower() for n in names if n and len(n) >= 3]
+
+
+def _hits(words: list[str], low: str) -> bool:
+    """A keyword hits when some word of the text starts with it (phrases: plain substring)."""
+    tokens = re.findall(r"[\w']+", low)
+    for w in words:
+        if not w:
+            continue
+        if " " in w:
+            if w in low:
+                return True
+        elif any(t.startswith(w) for t in tokens):
+            return True
+    return False
+
+
+def match_subcategory(subs: list[Subcategory], category_id: int | None, text: str | None) -> int | None:
+    """Subcategory of category_id named or hinted in the text ("Обед с другом" -> Кафе › Обед)."""
+    low = (text or "").lower()
+    if not low or not category_id:
+        return None
+    for sub in subs:
+        if sub.category_id == category_id and _hits(_sub_words(sub), low):
+            return sub.id
+    return None
+
+
+async def add_subcategory(uid: int, category_id: int, name: str) -> Subcategory:
+    async with Session() as s:
+        sub = Subcategory(user_id=uid, category_id=category_id, name=name.strip()[:40], sort=500)
+        s.add(sub)
+        await s.commit()
+        return sub
+
+
+async def delete_subcategory(uid: int, sub_id: int) -> bool:
+    from sqlalchemy import update
+    async with Session() as s:
+        sub = await s.get(Subcategory, sub_id)
+        if not sub or sub.user_id != uid:
+            return False
+        await s.execute(update(Entry).where(Entry.user_id == uid, Entry.subcategory_id == sub_id)
+                        .values(subcategory_id=None))
+        await s.delete(sub)
+        await s.commit()
+        return True
+
+
 async def accounts(uid: int) -> list[Account]:
     async with Session() as s:
         return list((await s.scalars(select(Account).where(Account.user_id == uid).order_by(Account.id))).all())
@@ -161,6 +235,7 @@ async def save_parsed(uid: int, items: list[ParsedEntry], source: str, text: str
     cats = await categories(uid, include_archived=True)
     by_key = {c.key: c for c in cats if c.key}
     by_name = {c.name.lower(): c for c in cats}
+    subs = await subcategories(uid)
     accs = await accounts(uid)
     hint = account_hint(accs, text)
     if hint:
@@ -188,11 +263,13 @@ async def save_parsed(uid: int, items: list[ParsedEntry], source: str, text: str
             if cat is None or cat.kind != it.kind:
                 cat = by_key.get("other_in" if it.kind == "income" else "other")
             acc = match_account(accs, it.account)
+            sub_id = match_subcategory(subs, cat.id if cat else None, " ".join(
+                x for x in (it.description, getattr(it, "subcategory", None), text if len(items) == 1 else None) if x))
             when = now
             if it.when and it.when != now.date():
                 when = datetime.combine(it.when, time(12, 0), TZ)
             e = Entry(user_id=uid, kind=it.kind, amount=it.amount, category_id=cat.id if cat else None,
-                      account_id=acc.id if acc else None, description=it.description,
+                      subcategory_id=sub_id, account_id=acc.id if acc else None, description=it.description,
                       occurred_at=when.astimezone(timezone.utc), source=source, batch=batch)
             if it.orig_amount is not None and it.currency != "UZS":
                 e.orig_currency, e.orig_amount, e.fx_rate = it.currency, it.orig_amount, fx[it.currency]
@@ -205,7 +282,8 @@ async def save_parsed(uid: int, items: list[ParsedEntry], source: str, text: str
 
 
 async def create_entry(uid: int, kind: str, amount: int, category_id: int | None, account_id: int | None,
-                       description: str, day: date | None, source: str = "app") -> Entry:
+                       description: str, day: date | None, source: str = "app",
+                       subcategory_id: int | None = None) -> Entry:
     if account_id is None:
         accs = await accounts(uid)
         default = next((a for a in accs if a.is_default), accs[0] if accs else None)
@@ -213,7 +291,8 @@ async def create_entry(uid: int, kind: str, amount: int, category_id: int | None
     now = local_now()
     when = now if (day is None or day == now.date()) else datetime.combine(day, time(12, 0), TZ)
     async with Session() as s:
-        e = Entry(user_id=uid, kind=kind, amount=amount, category_id=category_id, account_id=account_id,
+        e = Entry(user_id=uid, kind=kind, amount=amount, category_id=category_id, subcategory_id=subcategory_id,
+                  account_id=account_id,
                   description=description, occurred_at=when.astimezone(timezone.utc), source=source,
                   batch=secrets.token_hex(6))
         s.add(e)
@@ -435,7 +514,7 @@ async def set_budget(uid: int, category_id: int | None, limit: int) -> None:
 
 async def delete_all_data(uid: int) -> None:
     async with Session() as s:
-        for model in (Entry, Budget, Category, Account):
+        for model in (Entry, Budget, Subcategory, Category, Account):
             await s.execute(delete(model).where(model.user_id == uid))
         await s.execute(delete(User).where(User.id == uid))
         await s.commit()
@@ -505,22 +584,35 @@ async def all_user_ids() -> list[int]:
 
 
 async def suggest_category(uid: int, text: str, kind: str) -> int | None:
-    """Category for a manual entry: 1) the user's own category named in the text, 2) the category used last time for
-    the same description, 3) keyword guess."""
+    return (await suggest(uid, text, kind))[0]
+
+
+async def suggest(uid: int, text: str, kind: str) -> tuple[int | None, int | None]:
+    """(category, subcategory) for a manual entry: 1) the user's own category named in the text, 2) what was used last
+    time for the same description, 3) a subcategory word ("обед" -> Кафе › Обед), 4) keyword guess."""
     from .ai import guess_category_key
     text = (text or "").strip()
     if len(text) < 2:
-        return None
+        return None, None
     low = text.lower()
     cats = await categories(uid, kind)
+    ids = {c.id for c in cats}
+    subs = [x for x in await subcategories(uid) if x.category_id in ids]
     for c in cats:  # a custom category whose name appears in the text
         if c.key is None and c.name and len(c.name) >= 3 and c.name.lower() in low:
-            return c.id
+            return c.id, match_subcategory(subs, c.id, low)
     async with Session() as s:
-        prev = await s.scalar(select(Entry.category_id).where(
+        prev = (await s.execute(select(Entry.category_id, Entry.subcategory_id).where(
             Entry.user_id == uid, Entry.kind == kind, Entry.deleted_at.is_(None), Entry.category_id.is_not(None),
-            func.lower(Entry.description) == low).order_by(Entry.occurred_at.desc()).limit(1))
-    if prev and any(c.id == prev for c in cats):
-        return prev
+            func.lower(Entry.description) == low).order_by(Entry.occurred_at.desc()).limit(1))).first()
+    if prev and prev[0] in ids:
+        sub = prev[1] if prev[1] and any(x.id == prev[1] for x in subs) else match_subcategory(subs, prev[0], low)
+        return prev[0], sub
     key = guess_category_key(text, kind)
-    return next((c.id for c in cats if c.key == key), None) if key else None
+    cat_id = next((c.id for c in cats if c.key == key), None) if key else None
+    if cat_id:
+        return cat_id, match_subcategory(subs, cat_id, low)
+    for x in subs:  # no category word, but a subcategory word
+        if _hits(_sub_words(x), low):
+            return x.category_id, x.id
+    return None, None

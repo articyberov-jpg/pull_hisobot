@@ -36,6 +36,7 @@ class User(Base):
     usage_ai: Mapped[int | None] = mapped_column(Integer, nullable=True, default=0)  # AI text entries today
     usage_media: Mapped[int | None] = mapped_column(Integer, nullable=True, default=0)  # voice + receipt photos today
     ref_rewarded: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)  # inviter got the bonus
+    subcats_seeded: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
 
 
 class Account(Base):
@@ -78,6 +79,16 @@ class Category(Base):
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class Subcategory(Base):
+    __tablename__ = "subcategories"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"), index=True)
+    key: Mapped[str | None] = mapped_column(String(48), nullable=True)  # built-in key, None for custom
+    name: Mapped[str] = mapped_column(String(64), default="")
+    sort: Mapped[int] = mapped_column(Integer, default=100)
+
+
 class Entry(Base):
     __tablename__ = "entries"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -85,6 +96,7 @@ class Entry(Base):
     kind: Mapped[str] = mapped_column(String(16))  # expense | income
     amount: Mapped[int] = mapped_column(BigInteger)  # in so'm
     category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"), nullable=True)
+    subcategory_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True)
     description: Mapped[str] = mapped_column(Text, default="")
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
@@ -116,13 +128,14 @@ async def init_db() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         # Light migration: add columns introduced after the first release.
-        for table, cols in (("entries", (("orig_currency", "VARCHAR(3)"), ("orig_amount", "FLOAT"), ("fx_rate", "FLOAT"))),
+        for table, cols in (("entries", (("orig_currency", "VARCHAR(3)"), ("orig_amount", "FLOAT"), ("fx_rate", "FLOAT"),
+                                         ("subcategory_id", "INTEGER"))),
                             ("accounts", (("currency", "VARCHAR(3)"), ("bank", "VARCHAR(32)"), ("network", "VARCHAR(16)"))),
                             ("users", (("report_time", "VARCHAR(5)"), ("theme", "VARCHAR(8)"), ("currency", "VARCHAR(3)"),
                                        ("pin_hash", "VARCHAR(64)"), ("referred_by", "BIGINT"),
                                        ("pro_until", "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "DATETIME"),
                                        ("usage_day", "VARCHAR(10)"), ("usage_ai", "INTEGER"), ("usage_media", "INTEGER"),
-                                       ("ref_rewarded", "BOOLEAN")))):
+                                       ("ref_rewarded", "BOOLEAN"), ("subcats_seeded", "BOOLEAN")))):
             existing = await conn.run_sync(lambda c, t=table: {col["name"] for col in inspect(c).get_columns(t)})
             for name, ddl in cols:
                 if name not in existing:

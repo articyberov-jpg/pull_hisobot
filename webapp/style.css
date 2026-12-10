@@ -254,3 +254,19 @@ body.sheet-open #toast { bottom: auto; top: calc(16px + env(safe-area-inset-top)
 #e-desc { scroll-margin: 80px; }
 @media (min-height: 560px) { .entry-foot { position: sticky; } }
 @media (max-height: 559px) { .entry-foot { box-shadow: none; border-top: 0; } }
+
+/* account strip + subcategories in the entry sheet */
+.e-label { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--hint); margin: 14px 4px 6px; }
+.acc-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; margin: 0 -2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.acc-strip::-webkit-scrollbar { display: none; }
+.chip.acc { flex: 0 0 auto; white-space: nowrap; padding: 6px 12px 6px 6px; }
+.chip.acc .mini { width: 22px; height: 15px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-style: normal; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.chip.acc small { opacity: .7; font-weight: 600; }
+.chip.acc.on { box-shadow: 0 0 0 2px var(--primary-soft); }
+.sub-chips { margin: 0 0 6px; }
+.sub-chips .chip { padding: 6px 12px; font-size: 13px; }
+.sub-chips .chip.add { color: var(--primary); border-style: dashed; }
+.sub-new { display: flex; gap: 8px; margin-bottom: 8px; }
+.sub-new .field { margin: 0; }
+.sub-new .btn { width: auto; padding: 0 16px; }
+.acc-strip { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); padding-right: 28px; }

@@ -13,7 +13,7 @@ from . import services as svc
 from .ai import AIError, check as ai_check, parse_media, parse_text
 from .config import settings
 from .db import Entry
-from .texts import category_name, money, t
+from .texts import category_name, money, subcategory_name, t
 
 log = logging.getLogger(__name__)
 
@@ -61,13 +61,16 @@ def entry_keyboard(entries: list[Entry], lang: str) -> dict:
     return inline(rows)
 
 
-def entry_line(e: Entry, cats: dict, accs: dict, lang: str) -> str:
-    """✅ −30 000 so'm · Питание (Обед) · Наличные · 09.12"""
+def entry_line(e: Entry, cats: dict, accs: dict, lang: str, subs: dict | None = None) -> str:
+    """✅ −30 000 so'm · Кафе › Обед (с другом) · Наличные · 09.12"""
     c = cats.get(e.category_id)
     sign = "+" if e.kind == "income" else "−"
     name = category_name(c, lang)
+    sub = subcategory_name((subs or {}).get(e.subcategory_id), lang)
     desc = (e.description or "").strip()
-    label = f"{name} ({html.escape(desc)})" if desc and desc.lower() != name.lower() else name
+    label = f"{name} › {sub}" if sub else name
+    if desc and desc.lower() not in (name.lower(), sub.lower()):
+        label += f" ({html.escape(desc)})"
     amount = f"<b>{sign}{money(e.amount, lang)}</b>"
     if e.orig_currency and e.orig_amount:
         amount += f" ({fmt_orig(e.orig_amount, e.orig_currency)} × {fmt_rate(e.fx_rate or 0)})"
@@ -82,14 +85,15 @@ def entry_line(e: Entry, cats: dict, accs: dict, lang: str) -> str:
 async def entries_text(uid: int, entries: list[Entry], lang: str, transcript: str = "") -> str:
     cats = {c.id: c for c in await svc.categories(uid, include_archived=True)}
     accs = {a.id: a for a in await svc.accounts(uid)}
+    subs = {x.id: x for x in await svc.subcategories(uid)}
     lines = [f"🎤 <i>{html.escape(transcript)}</i>", ""] if transcript else []
     if len(entries) == 1:
-        lines.append("✅ " + entry_line(entries[0], cats, accs, lang))
+        lines.append("✅ " + entry_line(entries[0], cats, accs, lang, subs))
         return "\n".join(lines)
     lines.append(t("saved_many", lang, n=len(entries)))
     for e in entries[:40]:
         c = cats.get(e.category_id)
-        lines.append(f"{c.icon if c else '📦'} " + entry_line(e, cats, accs, lang))
+        lines.append(f"{c.icon if c else '📦'} " + entry_line(e, cats, accs, lang, subs))
     if len(entries) > 40:
         lines.append(f"… +{len(entries) - 40}")
     exp = sum(e.amount for e in entries if e.kind == "expense")
@@ -315,7 +319,7 @@ async def cb_category_menu(c: CallbackQuery):
 async def cb_set_category(c: CallbackQuery):
     user = await _user(c)
     _, eid, cid = c.data.split(":")
-    e = await svc.update_entry(user.id, int(eid), category_id=int(cid))
+    e = await svc.update_entry(user.id, int(eid), category_id=int(cid), subcategory_id=None)
     if e:
         await c.message.edit_text(await entries_text(user.id, [e], user.lang), reply_markup=entry_keyboard([e], user.lang))
     await c.answer(t("category_changed", user.lang))
