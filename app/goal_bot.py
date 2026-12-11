@@ -24,7 +24,8 @@ def latin(text: str) -> str:  # "қарз Алишерга" -> "qarz alisherga"
     return uz_latin(text)
 GOT_BACK = re.compile(r"\bвернул\w* мне\b|\bмне вернул\w*|\bотдал\w* мне\b|qarzni qaytardi|\bqaytardi\b", re.I)
 PAID_BACK = re.compile(r"\b(вернул|вернула|отдал|отдала|погасил\w*)\b.*\bдолг|\bдолг\b.*\b(вернул|отдал)\w*|qarz(ni|imni)? (qaytardim|to'ladim|uzdim)", re.I)
-SAVE = re.compile(r"\bотложил\w*|\bв копилку\b|\bна цель\b|\bнакопил\w*|jamg'ardim|yig'dim|maqsadga", re.I)
+SAVE = re.compile(r"\bотлож\w*|\bотклад\w*|\bв копилк\w*|\bна цел\w*|\bнакопил\w*|\bкоплю\b|\bсэкономил\w*|\bположил\w* на\b"
+                  r"|jamg'?ard\w*|jamg'?arma\w*|yig'?dim|yig'?ib qo'?ydim|chetga qo'?ydim|maqsad\w*ga\b|maqsad\w* uchun", re.I)
 STOP = {"дал", "дала", "одолжил", "одолжила", "в", "долг", "взял", "взяла", "занял", "заняла", "у", "мне", "вернул",
         "вернула", "отдал", "отдала", "погасил", "погасила", "qarz", "qarzga", "berdim", "oldim", "qarzni", "qaytardi",
         "qaytardim", "to'ladim", "uzdim", "qarzimni", "karz", "karzga", "займ", "займа", "пластика", "пластик",

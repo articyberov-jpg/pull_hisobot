@@ -123,6 +123,20 @@ async def custom_categories(uid: int):
 async def _save_and_reply(m: Message, status: Message, user, items, source: str, text: str | None = None,
                           note: str = ""):
     transcript = getattr(items, "transcript", "") if source == "voice" else ""
+    if transcript:  # "отложил 100к на айфон" / "дал в долг Азизу 50к" said by voice: same as typed
+        from . import goal_bot
+
+        class _Said:
+            def __init__(self, text):
+                self.text = text
+
+            async def answer(self, text, reply_markup=None):
+                await status.edit_text(f"🎤 <i>{html.escape(transcript)}</i>\n\n" + text, reply_markup=reply_markup)
+        try:
+            if await goal_bot.handle(_Said(transcript), user):
+                return
+        except Exception:
+            log.exception("goal/debt phrase from voice failed")
     if not items:
         heard = f"🎤 <i>{html.escape(transcript)}</i>\n\n" if transcript else ""
         await status.edit_text(heard + t("not_understood", user.lang) + note,

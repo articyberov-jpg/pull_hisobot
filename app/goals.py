@@ -78,14 +78,36 @@ async def goal_move(uid: int, g: Goal, amount: float, account_id: int | None) ->
         await s.commit()
 
 
-async def find_goal(uid: int, text: str) -> Goal | None:
-    low = (text or "").lower()
+_RU2LAT = str.maketrans({"а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e", "ж": "j", "з": "z", "и": "i",
+                         "й": "y", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t",
+                         "у": "u", "ф": "f", "х": "x", "ц": "s", "ч": "ch", "ш": "sh", "щ": "sh", "ъ": "", "ы": "i", "ь": "",
+                         "э": "e", "ю": "yu", "я": "ya", "ў": "o", "қ": "q", "ғ": "g", "ҳ": "h"})
+_ALIASES = {"айфон": "iphone", "iphon": "iphone", "айфн": "iphone", "самсунг": "samsung", "макбук": "macbook",
+            "ноутбук": "noutbuk", "машин": "mashina", "квартир": "kvartira", "uy": "uy", "дом": "uy", "отпуск": "otpusk",
+            "sayohat": "sayohat", "путешеств": "sayohat", "свадьб": "toy", "to'y": "toy", "той": "toy"}
+
+
+def _norm(text: str) -> str:
+    low = (text or "").lower().replace("'", "").replace("`", "").replace("ʻ", "")
+    for k, v in _ALIASES.items():
+        low = low.replace(k, v)
+    return low.translate(_RU2LAT)
+
+
+async def find_goal(uid: int, text: str, allow_single: bool = True) -> Goal | None:
+    """Match a goal by name in Russian, Uzbek Latin or Cyrillic ("айфон" finds "iPhone 17").
+    With a single active goal and no other name in the phrase, that goal is used."""
+    low = _norm(text)
+    items = await goals(uid)
     best = None
-    for g in await goals(uid):
-        n = g["name"].lower().strip()
-        if n and (n in low or any(len(w) >= 4 and w[:5] in low for w in n.split())):
+    for g in items:
+        n = _norm(g["name"]).strip()
+        words = [w for w in n.split() if len(w) >= 3 and not w.isdigit()]
+        if n and (n in low or any(w[:5] in low for w in words if len(w) >= 4) or any(w == x for w in words for x in low.split())):
             best = g
             break
+    if not best and allow_single and len(items) == 1:
+        best = items[0]
     return await get_goal(uid, best["id"]) if best else None
 
 
