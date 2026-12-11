@@ -1,5 +1,6 @@
 import asyncio
 import html
+import re
 import os
 import io
 import logging
@@ -45,6 +46,10 @@ def pro_keyboard(lang: str, user_id: int, trial: bool = False) -> dict:
     if trial:
         rows.insert(0, [(t("trial_btn", lang, days=settings.trial_days), "trial:go")])
     return inline(rows)
+
+
+def advisor_keyboard(lang: str, user_id: int) -> dict:
+    return inline([[(t("btn_advisor", lang), web_app(apptoken.link(user_id) + "&open=advisor"))]])
 
 
 def lang_keyboard() -> dict:
@@ -425,8 +430,53 @@ async def cb_pay(c: CallbackQuery):
 
 # ---------- free-form input ----------
 
+async def cmd_ask(m: Message):
+    user = await _user(m)
+    q = (m.text or "").split(maxsplit=1)[1].strip() if len((m.text or "").split(maxsplit=1)) > 1 else ""
+    if not q:
+        await m.answer(t("adv_ask_hint", user.lang))
+        return
+    await _advisor_answer(m, user, q)
+
+
+async def _advisor_answer(m: Message, user, q: str):
+    from . import advisor
+    if not pro.is_pro(user):
+        await m.answer(t("adv_pro", user.lang), reply_markup=pro_keyboard(user.lang, user.id, trial=pro.trial_available(user)))
+        return
+    status = await m.answer(t("adv_thinking", user.lang))
+    try:
+        text = await advisor.ask(user.id, user.lang, q)
+    except AIError:
+        text = ""
+    await status.edit_text(text or t("adv_fail", user.lang), reply_markup=advisor_keyboard(user.lang, user.id))
+
+
+async def cmd_advice(m: Message):
+    from . import advisor
+    user = await _user(m)
+    if not pro.is_pro(user):
+        await m.answer(t("adv_pro", user.lang), reply_markup=pro_keyboard(user.lang, user.id, trial=pro.trial_available(user)))
+        return
+    status = await m.answer(t("adv_thinking", user.lang))
+    text = await advisor.digest(user.id, user.lang)
+    await status.edit_text(text or t("adv_empty", user.lang), reply_markup=advisor_keyboard(user.lang, user.id))
+
+
+def _is_question(text: str) -> bool:
+    """"сколько я потратил на такси?" is a question for the advisor; "обед 45к?" is still an entry."""
+    from .ai import _AMOUNT_RE
+    low = text.strip().lower()
+    if _AMOUNT_RE.search(low) and not re.search(r"\b(20\d\d)\b", low):
+        return False
+    return low.endswith("?") or bool(re.match(r"(сколько|на что|на чём|на чем|где|когда|почему|как|какие|какая|какой|qancha|nimaga|qachon|qayer|nega|qanday)\b", low))
+
+
 async def on_text(m: Message):
     user = await _user(m)
+    if _is_question(m.text or ""):
+        await _advisor_answer(m, user, m.text)
+        return
     from . import goal_bot
     try:
         if await goal_bot.handle(m, user):
@@ -509,7 +559,7 @@ async def on_photo(m: Message):
 async def report_loop(bot: Bot):
     """Daily report at each user's own time (Profile → report time), weekly report on Sundays."""
     sent: dict[int, str] = {}  # user id -> date of the last report
-    reminded_debts = pro_checked = ""
+    reminded_debts = pro_checked = rec_checked = adv_sent = ""
     while True:
         now = svc.local_now()
         today = now.date().isoformat()
@@ -536,6 +586,20 @@ async def report_loop(bot: Bot):
             except Exception as e:  # blocked bot, deleted account...
                 log.info("report to %s failed: %s", user.id, e)
             await asyncio.sleep(0.05)
+        if now.weekday() == 0 and now.hour >= 10 and adv_sent != today:  # Monday: weekly review for Pro users
+            adv_sent = today
+            try:
+                from . import advisor
+                await advisor.weekly(bot)
+            except Exception:
+                log.exception("weekly advisor failed")
+        if now.hour >= 9 and rec_checked != today:  # regular payments: record today's, remind about tomorrow's
+            rec_checked = today
+            try:
+                from . import recurring
+                await recurring.run(bot)
+            except Exception:
+                log.exception("recurring failed")
         if 10 <= now.hour < 21 and pro_checked != now.strftime("%Y-%m-%d %H"):  # Pro ends tomorrow / has ended
             pro_checked = now.strftime("%Y-%m-%d %H")
             try:
@@ -563,6 +627,7 @@ async def setup_bot(bot: Bot):
         BOT_USERNAME_ANY = me.get("username")
     cmds = [("start", "Boshlash / Начать"), ("today", "Bugun / Сегодня"), ("week", "Hafta / Неделя"),
             ("month", "Oy / Месяц"), ("balance", "Balans / Баланс"), ("undo", "Bekor qilish / Отменить"),
+            ("ask", "AI'dan so'rash / Спросить ИИ"), ("advice", "Haftalik tahlil / Разбор недели"),
             ("lang", "Til / Язык"), ("pro", "Pro"), ("support", "Yordam xizmati / Поддержка"), ("aicheck", "AI tekshiruvi / Проверка AI"), ("help", "Yordam / Помощь")]
     await bot.call("setMyCommands", commands=[{"command": c, "description": d} for c, d in cmds])
     if settings.webapp_url:
@@ -623,6 +688,20 @@ async def cmd_pro(m: Message):
     elif pro.is_pro(user):
         text = t("pro_active", user.lang, until=pro.until_text(user.pro_until)) + "\n\n" + text
     await m.answer(text, reply_markup=pro_keyboard(user.lang, user.id, trial=pro.trial_available(user)))
+
+
+async def cb_recurring(c: CallbackQuery):
+    """"✅ Да, записать" under a manual regular payment."""
+    from datetime import date
+    from . import recurring
+    user = await _user(c)
+    _, rid, day = c.data.split(":")
+    r = await recurring.get(user.id, int(rid))
+    await c.answer()
+    if not r:
+        return
+    e = await recurring.record(r, date.fromisoformat(day))
+    await c.message.edit_text(t("rec_done", user.lang) + " · " + html.escape(c.message.text or ""), reply_markup=entry_keyboard([e], user.lang))
 
 
 async def cb_trial(c: CallbackQuery):
@@ -730,12 +809,12 @@ async def on_successful_payment(m: Message):
 # ---------- routing ----------
 
 COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd_today, "week": cmd_week,
-            "month": cmd_month, "balance": cmd_balance, "aicheck": cmd_aicheck, "undo": cmd_undo,
+            "month": cmd_month, "ask": cmd_ask, "advice": cmd_advice, "balance": cmd_balance, "aicheck": cmd_aicheck, "undo": cmd_undo,
             "resetpin": cmd_resetpin, "pro": cmd_pro, "support": cmd_support}
 BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}
-CALLBACKS = [("trial:", cb_trial), ("sup:", cb_support), ("vid:", cb_tutorial), ("bc:", admin.cb_broadcast), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
+CALLBACKS = [("rec:", cb_recurring), ("trial:", cb_trial), ("sup:", cb_support), ("vid:", cb_tutorial), ("bc:", admin.cb_broadcast), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
              ("cat:", cb_category_menu), ("setacc:", cb_set_account), ("acc:", cb_account_menu)]
 
 

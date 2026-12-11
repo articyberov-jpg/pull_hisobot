@@ -587,6 +587,91 @@ async def remove_debt(did: int, user=Depends(current_user)):
     return {"ok": True}
 
 
+class AskIn(BaseModel):
+    q: str = Field(min_length=2, max_length=500)
+
+
+@router.post("/advisor/ask")
+async def advisor_ask(body: AskIn, user=Depends(current_user)):
+    from . import advisor
+    if not _is_pro(user):
+        raise HTTPException(402, "pro")
+    try:
+        return {"answer": await advisor.ask(user.id, user.lang, body.q)}
+    except AIError as e:
+        raise HTTPException(503, "limit" if str(e) == "limit" else "ai")
+
+
+@router.get("/advisor/digest")
+async def advisor_digest(user=Depends(current_user)):
+    from . import advisor
+    if not _is_pro(user):
+        raise HTTPException(402, "pro")
+    return {"text": await advisor.digest(user.id, user.lang)}
+
+
+class RecurringIn(BaseModel):
+    kind: str = Field(default="expense", pattern="^(expense|income)$")
+    amount: int = Field(gt=0, lt=10**13)
+    category_id: int | None = None
+    subcategory_id: int | None = None
+    account_id: int | None = None
+    description: str = Field(default="", max_length=120)
+    period: str = Field(default="month", pattern="^(month|week)$")
+    day: int = Field(ge=0, le=31)
+    start: dt.date | None = None
+    auto: bool = True
+    remind: bool = True
+    active: bool = True
+
+
+@router.get("/recurring")
+async def list_recurring(user=Depends(current_user)):
+    from . import recurring
+    return {"items": [recurring.as_json(r) for r in await recurring.items(user.id)], "pro": _is_pro(user)}
+
+
+async def _save_recurring(user, rid: int | None, body: RecurringIn):
+    from . import recurring
+    if not _is_pro(user):
+        raise HTTPException(402, "pro")
+    await _check_refs(user.id, body.category_id, body.account_id)
+    if body.subcategory_id and body.subcategory_id not in {x.id for x in await svc.subcategories(user.id)}:
+        raise HTTPException(400, "subcategory")
+    sub = body.subcategory_id or (svc.match_subcategory(await svc.subcategories(user.id), body.category_id, body.description)
+                                  if body.category_id else None)
+    day = body.day if body.period == "week" else max(1, body.day)
+    if body.period == "week" and day > 6:
+        raise HTTPException(400, "day")
+    if not rid and len(await recurring.items(user.id)) >= recurring.MAX_PER_USER:
+        raise HTTPException(400, "too many")
+    r = await recurring.save(user.id, rid, start=body.start, kind=body.kind, amount=body.amount, category_id=body.category_id,
+                             subcategory_id=sub, account_id=body.account_id,
+                             description=body.description.strip(), period=body.period, day=day, auto=body.auto,
+                             remind=body.remind, active=body.active)
+    if not r:
+        raise HTTPException(404)
+    return recurring.as_json(r)
+
+
+@router.post("/recurring")
+async def add_recurring(body: RecurringIn, user=Depends(current_user)):
+    return await _save_recurring(user, None, body)
+
+
+@router.put("/recurring/{rid}")
+async def put_recurring(rid: int, body: RecurringIn, user=Depends(current_user)):
+    return await _save_recurring(user, rid, body)
+
+
+@router.delete("/recurring/{rid}")
+async def del_recurring(rid: int, user=Depends(current_user)):
+    from . import recurring
+    if not await recurring.delete(user.id, rid):
+        raise HTTPException(404)
+    return {"ok": True}
+
+
 class BudgetIn(BaseModel):
     category_id: int | None = None
     limit: int = Field(ge=0, lt=10**13)

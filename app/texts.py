@@ -173,6 +173,7 @@ T = {
             "<b>9. Buyruqlar</b>\n"
             "/today · /week · /month — hisobot\n"
             "/balance — balans · /undo — oxirgi yozuvni bekor qilish\n"
+            "👑 Pro: /ask — AI'dan xarajatlar haqida so'rash · /advice — hafta tahlili\n"
             "/pro — Pro · /lang — til · /support — yordam xizmati\n\n"
             "💡 Xato bo'ldimi? Yozuv ostidagi 🗑 yoki /undo."
         ),
@@ -197,6 +198,7 @@ T = {
             "<b>9. Команды</b>\n"
             "/today · /week · /month — отчёт\n"
             "/balance — баланс · /undo — отменить последнюю запись\n"
+            "👑 Pro: /ask — спросить ИИ о своих тратах · /advice — разбор недели\n"
             "/pro — Pro · /lang — язык · /support — поддержка\n\n"
             "💡 Ошиблись? Нажмите 🗑 под записью или /undo."
         ),
@@ -316,6 +318,22 @@ T.update({
     "support_off": {"uz": "Qo'llab-quvvatlash hozircha ulanmagan.", "ru": "Поддержка пока не подключена."},
     "support_reply": {"uz": "💬 <b>Qo'llab-quvvatlash javobi:</b>\n\n{text}", "ru": "💬 <b>Ответ поддержки:</b>\n\n{text}"},
     "pro_btn": {"uz": "👑 Pro", "ru": "👑 Pro"},
+    "adv_digest_title": {"uz": "🧠 <b>Haftalik tahlil</b>", "ru": "🧠 <b>Разбор недели</b>"},
+    "adv_week_total": {"uz": "So'nggi 7 kunda: <b>{total}</b> (undan oldingi 7 kunda {prev})",
+                       "ru": "За последние 7 дней: <b>{total}</b> (неделей раньше {prev})"},
+    "adv_thinking": {"uz": "🧠 O'ylayapman...", "ru": "🧠 Думаю..."},
+    "adv_pro": {"uz": "🧠 Moliyaviy maslahatchi — Pro imkoniyati. Unga xarajatlaringiz haqida savol bering: «noyabrda taksiga qancha ketdi?»",
+                "ru": "🧠 ИИ-советник — возможность Pro. Ему можно задавать вопросы о своих тратах: «сколько ушло на такси в ноябре?»"},
+    "adv_fail": {"uz": "⚠️ Hozir javob bera olmadim. Birozdan so'ng qayta urinib ko'ring.", "ru": "⚠️ Сейчас не получилось ответить. Попробуйте чуть позже."},
+    "adv_empty": {"uz": "Bu hafta yozuvlar yo'q — tahlil uchun ma'lumot kam.", "ru": "За эту неделю записей нет — для разбора мало данных."},
+    "adv_ask_hint": {"uz": "Savolingizni yozing, masalan: <i>/ask noyabrda kafega qancha sarfladim?</i>",
+                     "ru": "Напишите вопрос, например: <i>/ask сколько я потратил на кафе в ноябре?</i>"},
+    "btn_advisor": {"uz": "🧠 Maslahatchi", "ru": "🧠 ИИ-советник"},
+    "rec_recorded": {"uz": "🔁 Doimiy to'lov yozildi: {what}", "ru": "🔁 Записал регулярный платёж: {what}"},
+    "rec_due_today": {"uz": "🔁 Bugun doimiy to'lov kuni: {what}. To'ladingizmi?", "ru": "🔁 Сегодня регулярный платёж: {what}. Оплатили?"},
+    "rec_tomorrow": {"uz": "⏰ Ertaga doimiy to'lov: {what}", "ru": "⏰ Завтра регулярный платёж: {what}"},
+    "rec_btn_record": {"uz": "✅ Ha, yozib qo'yish", "ru": "✅ Да, записать"},
+    "rec_done": {"uz": "✅ Yozildi", "ru": "✅ Записано"},
     "pro_extend_btn": {"uz": "👑 Pro'ni uzaytirish", "ru": "👑 Продлить Pro"},
     "trial_btn": {"uz": "🎁 {days} kun bepul sinab ko'rish", "ru": "🎁 Попробовать {days} дней бесплатно"},
     "trial_gift": {"uz": "🎁 Sizga <b>{days} kunlik Pro</b> sovg'a — {until} gacha: AI, ovozli xabarlar va cheklar cheklovsiz. Sinab ko'ring!",
@@ -338,6 +356,8 @@ T.update({
         "uz": ("👑 <b>Pulim Hisobot Pro</b>\n\n"
                "• 🤖 AI yozuvlar — cheklovsiz\n"
                "• 🎙 Ovozli xabarlar va 🧾 cheklar — cheklovsiz\n"
+               "• 🧠 AI maslahatchi: haftalik tahlil va savollarga javob (/ask)\n"
+               "• 🔁 Doimiy to'lovlar: ijara, internet, kredit — o'zi yoziladi, oldindan eslatadi\n"
                "• 📥 Excel'ga yuklab olish\n"
                "• 💜 Loyiha rivojiga yordam\n\n"
                "Bepul: kuniga {ai} ta AI yozuv va {media} ta ovoz/chek{limits}.\n\n"
@@ -346,6 +366,8 @@ T.update({
         "ru": ("👑 <b>Pulim Hisobot Pro</b>\n\n"
                "• 🤖 AI-записи — без ограничений\n"
                "• 🎙 Голосовые и 🧾 чеки — без ограничений\n"
+               "• 🧠 ИИ-советник: разбор недели и ответы на вопросы (/ask)\n"
+               "• 🔁 Регулярные платежи: аренда, интернет, кредит — записываются сами, бот напоминает заранее\n"
                "• 📥 Выгрузка в Excel\n"
                "• 💜 Поддержка развития проекта\n\n"
                "Бесплатно: {ai} AI-записей и {media} голосовых/чеков в день{limits}.\n\n"

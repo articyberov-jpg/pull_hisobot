@@ -78,7 +78,18 @@ const I18N = {
     pro_r_ai: "AI yozuvlar", pro_r_voice: "Ovozli xabarlar", pro_r_photo: "Chek rasmlari", pro_r_basic: "Oddiy yozuvlar va hisobotlar",
     per_day: "{n} / kun", shared_limit: "ovoz bilan birga", plan_month: "1 oy", plan_year: "1 yil", plan_m3: "3 oy", plan_m6: "6 oy",
     pz_need: "Bu Pro imkoniyati", pz_title: "Pro bilan ko'proq imkoniyat", pz_sub: "AI, ovoz va cheklar — cheklovsiz", pz_choose: "Tarifni tanlang", pz_best: "ENG FOYDALI", pz_mo: "oy",
-    pz_buy: "{p} ga sotib olish", pz_trial: "{n} kun bepul sinab ko'rish", pz_extend: "{p} ga uzaytirish", pz_once: "Bir martalik to'lov. Avtomatik yechib olinmaydi.",
+    pz_buy: "{p} ga sotib olish", pz_f_adv: "AI maslahatchi", pz_f_adv_s: "Haftalik tahlil va xarajatlar haqida savollar",
+    pz_f_rec: "Doimiy to'lovlar", pz_f_rec_s: "Ijara, internet, kredit — o'zi yoziladi va eslatadi",
+    advisor: "AI maslahatchi", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
+    adv_examples: "Shu oyda kafega qancha ketdi?|Qayerda tejashim mumkin?|Bu oyni o'tgan oy bilan solishtir|Eng katta xarajatlarim qaysi?",
+    adv_week_btn: "Hafta tahlili", adv_ph: "Savol yozing...", adv_pro_note: "Maslahatchi — Pro imkoniyati", adv_fail: "Hozir javob bera olmadim, keyinroq urinib ko'ring",
+    adv_limit: "Bugungi savollar limiti tugadi", adv_week_empty: "Bu hafta yozuvlar yo'q",
+    recurring: "Doimiy to'lovlar", rec_hint: "Ijara, internet, kredit, obunalar yoki oylik — kerakli kunda o'zi yoziladi, bir kun oldin eslatadi.",
+    rec_empty: "Hali doimiy to'lovlar yo'q", rec_add: "Doimiy to'lov qo'shish", rec_edit: "Doimiy to'lov", rec_pro: "Doimiy to'lovlar — Pro imkoniyati",
+    rec_name: "Nomi", rec_name_ph: "Masalan: Ijara", rec_repeat: "Takrorlash", rec_monthly: "Har oy", rec_weekly: "Har hafta", rec_day: "Oyning qaysi kuni",
+    rec_wd: "Hafta kuni", rec_auto: "O'zi yozib qo'yish", rec_auto_s: "O'chirilsa — faqat tugma bilan eslatadi", rec_remind: "Bir kun oldin eslatish",
+    rec_active: "Faol", rec_del_confirm: "Doimiy to'lovni o'chirasizmi?", rec_every_md: "har oyning {d}-kuni", rec_every_wd: "har hafta: {d}",
+    rec_next: "keyingisi", rec_manual_s: "tugma bilan", rec_month_total: "Oyiga jami: {x}", pz_trial: "{n} kun bepul sinab ko'rish", pz_extend: "{p} ga uzaytirish", pz_once: "Bir martalik to'lov. Avtomatik yechib olinmaydi.",
     pz_f_ai: "AI yozuvlar cheklovsiz", pz_free_n: "Bepul: kuniga {n} ta", pz_f_voice: "Ovozli xabarlar cheklovsiz",
     pz_f_photo: "Chek rasmlari cheklovsiz", pz_f_photo_s: "Bepul: ovoz bilan umumiy limit", pz_f_excel: "Excel'ga yuklab olish",
     pz_f_excel_s: "Barcha yozuvlar jadvalda", pz_f_support: "Loyiha rivojiga yordam", pz_f_support_s: "Bepul qismi hamma uchun ochiq qoladi",
@@ -152,7 +163,18 @@ const I18N = {
     pro_r_ai: "AI-записи", pro_r_voice: "Голосовые", pro_r_photo: "Фото чеков", pro_r_basic: "Простые записи и отчёты",
     per_day: "{n} / день", shared_limit: "вместе с голосом", plan_month: "1 месяц", plan_year: "1 год", plan_m3: "3 месяца", plan_m6: "6 месяцев",
     pz_need: "Это возможность Pro", pz_title: "Получите больше с Pro", pz_sub: "AI, голос и чеки — без ограничений", pz_choose: "Выберите тариф", pz_best: "ВЫГОДНЕЕ ВСЕГО", pz_mo: "мес",
-    pz_buy: "Купить за {p}", pz_trial: "Попробовать {n} дней бесплатно", pz_extend: "Продлить за {p}", pz_once: "Разовая оплата. Автоматического продления нет.",
+    pz_buy: "Купить за {p}", pz_f_adv: "ИИ-советник", pz_f_adv_s: "Разбор недели и ответы на вопросы о тратах",
+    pz_f_rec: "Регулярные платежи", pz_f_rec_s: "Аренда, интернет, кредит — записываются сами и напоминают",
+    advisor: "ИИ-советник", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
+    adv_examples: "Сколько ушло на кафе в этом месяце?|Где я могу сэкономить?|Сравни этот месяц с прошлым|Мои самые большие траты?",
+    adv_week_btn: "Разбор недели", adv_ph: "Напишите вопрос...", adv_pro_note: "ИИ-советник — возможность Pro", adv_fail: "Сейчас не получилось ответить, попробуйте позже",
+    adv_limit: "Лимит вопросов на сегодня закончился", adv_week_empty: "За неделю записей нет",
+    recurring: "Регулярные платежи", rec_hint: "Аренда, интернет, кредит, подписки или зарплата — запишутся сами в нужный день, а за день бот напомнит.",
+    rec_empty: "Регулярных платежей пока нет", rec_add: "Добавить регулярный платёж", rec_edit: "Регулярный платёж", rec_pro: "Регулярные платежи — возможность Pro",
+    rec_name: "Название", rec_name_ph: "Например: Аренда", rec_repeat: "Повтор", rec_monthly: "Каждый месяц", rec_weekly: "Каждую неделю", rec_day: "Число месяца",
+    rec_wd: "День недели", rec_auto: "Записывать автоматически", rec_auto_s: "Если выключить — бот пришлёт напоминание с кнопкой", rec_remind: "Напоминать за день",
+    rec_active: "Активен", rec_del_confirm: "Удалить регулярный платёж?", rec_every_md: "каждое {d} число", rec_every_wd: "каждую неделю: {d}",
+    rec_next: "следующий", rec_manual_s: "по кнопке", rec_month_total: "Всего в месяц: {x}", pz_trial: "Попробовать {n} дней бесплатно", pz_extend: "Продлить за {p}", pz_once: "Разовая оплата. Автоматического продления нет.",
     pz_f_ai: "AI-записи без ограничений", pz_free_n: "Бесплатно: {n} в день", pz_f_voice: "Голосовые без ограничений",
     pz_f_photo: "Фото чеков без ограничений", pz_f_photo_s: "Бесплатно: общий лимит с голосом", pz_f_excel: "Выгрузка в Excel",
     pz_f_excel_s: "Все записи в таблицу", pz_f_support: "Поддержка проекта", pz_f_support_s: "Бесплатная часть остаётся открытой для всех",
@@ -1066,6 +1088,8 @@ async function renderProfile() {
     <div class="card">
       <div class="row link" data-go="budgets"><div class="ico" style="background:#6C47FF22">🎯</div><div class="grow">${L("budgets")}</div>${chev}</div>
       <div class="row link" data-go="accounts"><div class="ico" style="background:#14B8A622">💳</div><div class="grow">${L("accounts")}</div>${chev}</div>
+      <div class="row link" data-go="recurring"><div class="ico" style="background:#F59E0B22">🔁</div><div class="grow">${L("recurring")}</div>${u.pro ? "" : `<span class="pro-tag">PRO</span>`}${chev}</div>
+      <div class="row link" data-go="advisor"><div class="ico" style="background:#8B5CF622">🧠</div><div class="grow">${L("advisor")}</div>${u.pro ? "" : `<span class="pro-tag">PRO</span>`}${chev}</div>
       <div class="row link" data-go="export"><div class="ico" style="background:#16A34A22">📊</div><div class="grow">${L("export_xlsx")}</div>${u.pro ? "" : `<span class="pro-tag">PRO</span>`}${chev}</div>
     </div>
     <div class="card">
@@ -1104,11 +1128,115 @@ async function renderProfile() {
     if (g === "lang") { const lang = S.lang === "uz" ? "ru" : "uz"; await api("/api/settings", { method: "PATCH", json: { lang } }); await boot(); }
     else if (g === "budgets") openBudgets();
     else if (g === "accounts") go("cards");
+    else if (g === "recurring") openRecurring();
+    else if (g === "advisor") openAdvisor();
     else if (g === "export") u.pro ? exportCsv() : openPro();
     else if (g === "pro") openPro();
     else if (g === "share") shareBot();
     else if (g === "delete") { if (await confirmDialog(L("delete_confirm"))) { await api("/api/data", { method: "DELETE" }); await boot(); } }
     else openCategories(g.split("-")[1]);
+  });
+}
+
+/* ---------------- AI advisor (Pro) ---------------- */
+function openAdvisor() {
+  const pro = S.me.user.pro;
+  const chips = L("adv_examples").split("|");
+  openSheet(`<div class="adv-head"><div class="adv-ico">🧠</div><div><div class="sheet-title" style="margin:0">${L("advisor")}</div>
+      <div class="muted" style="font-size:13px">${L("adv_sub")}</div></div></div>
+    <div id="adv-log" class="adv-log"><div class="adv-msg bot">${L("adv_hello")}</div></div>
+    <div class="adv-chips">${chips.map((c) => `<button class="chip" data-q="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+    <button class="btn ghost" id="adv-week" style="margin:4px 0 10px">📅 ${L("adv_week_btn")}</button>
+    <div class="adv-input"><input class="field" id="adv-q" maxlength="500" placeholder="${L("adv_ph")}"><button class="btn" id="adv-send">➤</button></div>
+    ${pro ? "" : `<div class="muted" style="text-align:center;font-size:13px;margin-top:8px">👑 ${L("adv_pro_note")}</div>`}`, (root) => {
+    const log = $("#adv-log", root);
+    const add = (cls, html) => { const d = document.createElement("div"); d.className = "adv-msg " + cls; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
+    const run = async (q, url, opts) => {
+      if (!pro) { openPro(); return; }
+      if (q) add("me", esc(q));
+      const wait = add("bot", `<span class="dots"><i></i><i></i><i></i></span>`);
+      try { const r = await api(url, opts); wait.innerHTML = (r.answer ?? r.text ?? L("adv_week_empty")).replace(/\n/g, "<br>"); }
+      catch (e) { wait.innerHTML = e.message.startsWith("503 limit") ? L("adv_limit") : L("adv_fail"); }
+      log.scrollTop = log.scrollHeight;
+    };
+    const send = () => { const q = $("#adv-q", root).value.trim(); if (q.length < 2) return; $("#adv-q", root).value = "";
+      run(q, "/api/advisor/ask", { method: "POST", json: { q } }); };
+    $("#adv-send", root).onclick = send;
+    $("#adv-q", root).onkeydown = (e) => { if (e.key === "Enter") send(); };
+    root.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => { haptic(); run(b.dataset.q, "/api/advisor/ask", { method: "POST", json: { q: b.dataset.q } }); });
+    $("#adv-week", root).onclick = () => { haptic(); run(L("adv_week_btn"), "/api/advisor/digest"); };
+  });
+}
+
+/* ---------------- Regular payments (Pro) ---------------- */
+const WEEKDAYS = { uz: ["Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba"],
+  ru: ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"] };
+function recWhen(r) { return r.period === "week" ? L("rec_every_wd", { d: WEEKDAYS[S.lang][r.day] }) : L("rec_every_md", { d: r.day }); }
+async function openRecurring() {
+  openSheet(`<div class="empty"><div class="spinner"></div></div>`);
+  let d; try { d = await api("/api/recurring"); } catch (e) { toast("Error"); closeSheet(); return; }
+  const row = (r) => { const c = catOf(r.category_id);
+    return `<div class="row link" data-rec="${r.id}" style="${r.active ? "" : "opacity:.5"}"><div class="ico" style="background:${c.color}22">${c.icon}</div>
+      <div class="grow"><b>${esc(r.description || c.name)}</b><div class="sub">${recWhen(r)} · ${L("rec_next")}: ${dmy(r.next_date)}${r.auto ? "" : " · " + L("rec_manual_s")}</div></div>
+      <b class="${r.kind === "income" ? "pos" : ""}">${r.kind === "income" ? "+" : "−"}${short(r.amount)}</b></div>`; };
+  const total = d.items.filter((r) => r.active && r.kind === "expense" && r.period === "month").reduce((a, r) => a + r.amount, 0);
+  $("#sheet-body").innerHTML = `<div class="sheet-title">🔁 ${L("recurring")}</div>
+    <div class="muted" style="margin:-6px 2px 12px;font-size:14px">${L("rec_hint")}</div>
+    ${d.items.length ? `<div class="card">${d.items.map(row).join("")}</div>
+      ${total ? `<div class="muted" style="text-align:center;font-size:13px;margin:8px 0">${L("rec_month_total", { x: money(total) })}</div>` : ""}`
+      : `<div class="empty-card"><div style="font-size:40px">🔁</div><div class="muted">${L("rec_empty")}</div></div>`}
+    <button class="btn" id="rec-add" style="margin-top:12px">＋ ${L("rec_add")}</button>
+    ${d.pro ? "" : `<div class="muted" style="text-align:center;font-size:13px;margin-top:8px">👑 ${L("rec_pro")}</div>`}`;
+  $("#rec-add").onclick = () => d.pro ? openRecurringSheet(null) : openPro();
+  document.querySelectorAll("[data-rec]").forEach((el) => el.onclick = () => openRecurringSheet(d.items.find((r) => r.id === +el.dataset.rec)));
+}
+function openRecurringSheet(r) {
+  const st = r ? { ...r } : { kind: "expense", period: "month", day: new Date().getDate(), auto: true, remind: true, active: true,
+    category_id: null, account_id: defAcc(), amount: 0, description: "" };
+  openSheet("", (root) => {
+    const draw = () => {
+      const keep = {}; root.querySelectorAll("[data-keep]").forEach((el) => keep[el.id] = el.value);
+      const cats = S.me.categories.filter((c) => c.kind === st.kind && !c.archived);
+      root.innerHTML = `<div class="sheet-title">🔁 ${r ? L("rec_edit") : L("rec_add")}</div>
+        <div class="seg" id="r-kind"><button data-k="expense" class="${st.kind === "expense" ? "on" : ""}">${L("expense")}</button><button data-k="income" class="${st.kind === "income" ? "on" : ""}">${L("income")}</button></div>
+        <div class="f-label">${L("rec_name")}</div><input class="field" id="r-desc" data-keep maxlength="120" placeholder="${L("rec_name_ph")}">
+        <div class="f-label">${L("amount")}</div><input class="field" id="r-amt" data-keep inputmode="numeric" placeholder="0">
+        <div class="f-label">${L("f_category")}</div><select class="field" id="r-cat" data-keep>${cats.map((c) => `<option value="${c.id}">${c.icon} ${esc(c.name)}</option>`).join("")}</select>
+        <div class="f-label">${st.kind === "income" ? L("to_card") : L("from_card")}</div><select class="field" id="r-acc" data-keep>${accOptions(null, false)}</select>
+        <div class="f-label">${L("rec_repeat")}</div>
+        <div class="seg" id="r-per"><button data-p="month" class="${st.period === "month" ? "on" : ""}">${L("rec_monthly")}</button><button data-p="week" class="${st.period === "week" ? "on" : ""}">${L("rec_weekly")}</button></div>
+        ${st.period === "month"
+          ? `<div class="f-label">${L("rec_day")}</div><select class="field" id="r-day">${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${i + 1 === st.day ? "selected" : ""}>${i + 1}</option>`).join("")}</select>`
+          : `<div class="f-label">${L("rec_wd")}</div><select class="field" id="r-day">${WEEKDAYS[S.lang].map((w, i) => `<option value="${i}" ${i === st.day ? "selected" : ""}>${w}</option>`).join("")}</select>`}
+        <div class="toggle-row"><span>${L("rec_auto")}<div class="sub muted" style="font-size:12px">${L("rec_auto_s")}</div></span><div class="switch ${st.auto ? "on" : ""}" id="r-auto"></div></div>
+        <div class="toggle-row"><span>${L("rec_remind")}</span><div class="switch ${st.remind ? "on" : ""}" id="r-rem"></div></div>
+        ${r ? `<div class="toggle-row"><span>${L("rec_active")}</span><div class="switch ${st.active ? "on" : ""}" id="r-act"></div></div>` : ""}
+        <button class="btn" id="r-save">${L("save")}</button>
+        ${r ? `<button class="btn danger" id="r-del" style="margin-top:8px">${L("delete")}</button>` : ""}`;
+      if (!Object.keys(keep).length) Object.assign(keep, { "r-desc": st.description, "r-amt": st.amount ? fmt(st.amount) : "",
+        "r-cat": st.category_id || "", "r-acc": st.account_id || "" });
+      Object.entries(keep).forEach(([id, v]) => { const el = root.querySelector("#" + id); if (el && v !== "") el.value = v; });
+      bindNum($("#r-amt", root));
+      $("#r-desc", root).addEventListener("change", async () => {  // "Интернет" -> Связь
+        const t = $("#r-desc", root).value.trim(); if (t.length < 3) return;
+        try { const s = await api(`/api/suggest-category?kind=${st.kind}&text=${encodeURIComponent(t)}`); if (s.category_id) $("#r-cat", root).value = s.category_id; } catch (e) {}
+      });
+      $("#r-day", root).onchange = (e) => { st.day = +e.target.value; };
+      $("#r-kind", root).onclick = (e) => { const b = e.target.closest("[data-k]"); if (b && b.dataset.k !== st.kind) { st.kind = b.dataset.k; haptic(); delete keep["r-cat"]; draw(); } };
+      $("#r-per", root).onclick = (e) => { const b = e.target.closest("[data-p]"); if (b && b.dataset.p !== st.period) { st.period = b.dataset.p; st.day = st.period === "week" ? new Date().getDay() === 0 ? 6 : new Date().getDay() - 1 : new Date().getDate(); haptic(); draw(); } };
+      [["r-auto", "auto"], ["r-rem", "remind"], ["r-act", "active"]].forEach(([id, k]) => { const el = $("#" + id, root); if (el) el.onclick = () => { st[k] = !st[k]; el.classList.toggle("on", st[k]); haptic(); }; });
+      $("#r-save", root).onclick = async () => {
+        const body = { kind: st.kind, amount: Math.round(numVal($("#r-amt", root))), category_id: +$("#r-cat", root).value || null,
+          account_id: +$("#r-acc", root).value || null, description: $("#r-desc", root).value.trim(), period: st.period, day: st.day,
+          auto: st.auto, remind: st.remind, active: st.active };
+        if (!body.amount) { toast(L("enter_amount")); return; }
+        try { await api(r ? `/api/recurring/${r.id}` : "/api/recurring", { method: r ? "PUT" : "POST", json: body });
+          tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); openRecurring(); }
+        catch (e) { if (!e.message.startsWith("402")) toast("Error " + e.message); }
+      };
+      if ($("#r-del", root)) $("#r-del", root).onclick = async () => { if (!(await confirmDialog(L("rec_del_confirm")))) return; await api(`/api/recurring/${r.id}`, { method: "DELETE" }); openRecurring(); };
+    };
+    draw();
   });
 }
 
@@ -1130,7 +1258,8 @@ async function openPro() {
   const best = P.plans.reduce((a, b) => (b.save > a.save ? b : a), P.plans[0]).id;
   const canPay = P.online || P.card;
   const meter = (used, limit) => `<span class="pz-meter"><i style="width:${Math.min(100, used / limit * 100)}%"></i></span><b>${used}/${limit}</b>`;
-  const feats = [["✨", L("pz_f_ai"), L("pz_free_n", { n: P.ai_limit })], ["🎙", L("pz_f_voice"), L("pz_free_n", { n: P.media_limit })],
+  const feats = [["🧠", L("pz_f_adv"), L("pz_f_adv_s")], ["🔁", L("pz_f_rec"), L("pz_f_rec_s")],
+    ["✨", L("pz_f_ai"), L("pz_free_n", { n: P.ai_limit })], ["🎙", L("pz_f_voice"), L("pz_free_n", { n: P.media_limit })],
     ["🧾", L("pz_f_photo"), L("pz_f_photo_s")], ["📥", L("pz_f_excel"), L("pz_f_excel_s")], ["💜", L("pz_f_support"), L("pz_f_support_s")]];
   $("#sheet-body").innerHTML = `<div class="pz">
     <div class="pz-hero"><div class="pz-star">★</div><h2>${L("pz_title")}</h2>
@@ -1614,6 +1743,8 @@ async function boot() {
   if (OPEN === "goals" || OPEN === "debts") { const o = OPEN; OPEN = ""; go(o); }
   else go(S.tab);
   if (OPEN === "pro") { OPEN = ""; openPro(); }
+  if (OPEN === "advisor") { OPEN = ""; openAdvisor(); }
+  if (OPEN === "recurring") { OPEN = ""; openRecurring(); }
 }
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { haptic(); go(b.dataset.tab); });
 $("#fab").onclick = () => { haptic("medium"); openEntrySheet(null, "expense"); };

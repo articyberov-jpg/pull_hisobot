@@ -570,8 +570,8 @@ async def set_budget(uid: int, category_id: int | None, limit: int) -> None:
 
 async def delete_all_data(uid: int) -> None:
     async with Session() as s:
-        from .db import Debt, Goal, Move
-        for model in (Move, Goal, Debt, Entry, Budget, Subcategory, Category, Account):
+        from .db import Debt, Goal, Move, Recurring
+        for model in (Recurring, Move, Goal, Debt, Entry, Budget, Subcategory, Category, Account):
             await s.execute(delete(model).where(model.user_id == uid))
         await s.execute(delete(User).where(User.id == uid))
         await s.commit()

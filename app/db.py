@@ -145,6 +145,27 @@ class Debt(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class Recurring(Base):
+    """A regular payment or income (rent, internet, salary): recorded by itself on its day, reminded the day before."""
+    __tablename__ = "recurring"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(16), default="expense")  # expense | income
+    amount: Mapped[int] = mapped_column(BigInteger)
+    category_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    subcategory_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    account_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    description: Mapped[str] = mapped_column(String(120), default="")
+    period: Mapped[str] = mapped_column(String(8), default="month")  # month | week
+    day: Mapped[int] = mapped_column(Integer, default=1)  # 1..31 for month, 0..6 (Mon..Sun) for week
+    next_date: Mapped[str] = mapped_column(String(10))  # YYYY-MM-DD, the next time it is due
+    auto: Mapped[bool] = mapped_column(Boolean, default=True)  # record by itself; False = only remind with a button
+    remind: Mapped[bool] = mapped_column(Boolean, default=True)  # a notice the day before
+    reminded_for: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Move(Base):
     """Money moving between a card and a goal or a debt. Changes card balances, never counts as income/expense.
     kind: goal | debt_open | debt_pay. amount is in the goal/debt currency (+ grows the goal / pays the debt);
