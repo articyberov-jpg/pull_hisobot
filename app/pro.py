@@ -291,8 +291,16 @@ async def notify_paid(pay_id: int, until, detail: str = "") -> None:
             log.info("admin pay notice failed: %s", e)
 
 
-def pay_link(pid: str) -> str:
-    return {"month": settings.pay_link_month, "year": settings.pay_link_year}.get(pid) or settings.pay_link
+def pay_link(pid: str, amount: int | None = None) -> str:
+    link = {"month": settings.pay_link_month, "year": settings.pay_link_year}.get(pid) or settings.pay_link
+    # a Click merchant link (my.click.uz/services/pay?service_id=..) can carry the sum; a QR/business link can't
+    if link and amount and "click.uz" in link and "service_id=" in link and "amount=" not in link:
+        link += ("&" if "?" in link else "?") + f"amount={amount}"
+    return link
+
+
+def is_click(link: str) -> bool:
+    return "click.uz" in (link or "").lower()
 
 
 def manual_enabled() -> bool:

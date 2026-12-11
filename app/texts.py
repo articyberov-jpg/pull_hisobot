@@ -406,6 +406,11 @@ T.update({
         "ru": "💳 <b>Pro — {plan}</b>\n\nСумма: <b>{amount}</b>\n\nОплатите по кнопке ниже (Click, Payme, любая карта).",
     },
     "pay_btn": {"uz": "💳 To'lash — {amount}", "ru": "💳 Оплатить — {amount}"},
+    "pay_link_click": {
+        "uz": "💳 <b>Pro — {plan}</b>\n\nSumma: <b>{amount}</b>\n\nPastdagi tugmani bosing: Click ochiladi. <b>Aynan shu summani</b> kiriting va to'lang.",
+        "ru": "💳 <b>Pro — {plan}</b>\n\nСумма: <b>{amount}</b>\n\nНажмите кнопку ниже, откроется Click. Введите <b>именно эту сумму</b> и оплатите.",
+    },
+    "pay_btn_click": {"uz": "🔵 Click orqali to'lash — {amount}", "ru": "🔵 Оплатить через Click — {amount}"},
     "pay_link_proof": {
         "uz": "📎 To'lovdan so'ng chek skrinshotini <b>shu xabarga javob qilib</b> yuboring — tekshirib, Pro'ni yoqamiz.",
         "ru": "📎 После оплаты отправьте скриншот чека <b>ответом на это сообщение</b> — проверим и включим Pro.",

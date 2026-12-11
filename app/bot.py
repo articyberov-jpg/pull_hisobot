@@ -774,12 +774,14 @@ async def cb_trial(c: CallbackQuery):
 
 async def send_card_request(bot: Bot, user, pay) -> None:
     """Bot message with the card number or payment link; the payer answers it with a screenshot of the payment."""
-    link = pro.pay_link(pay.plan)
+    link = pro.pay_link(pay.plan, pay.amount)
     uid = svc.real_of(user).id
     if link:
-        await bot.send_message(uid, t("pay_link", user.lang, plan=t("plan_" + pay.plan, user.lang),
+        click = pro.is_click(link)
+        await bot.send_message(uid, t("pay_link_click" if click else "pay_link", user.lang, plan=t("plan_" + pay.plan, user.lang),
                                           amount=money(pay.amount, user.lang)),
-                               reply_markup={"inline_keyboard": [[{"text": t("pay_btn", user.lang, amount=money(pay.amount, user.lang)), "url": link}]]})
+                               reply_markup={"inline_keyboard": [[{"text": t("pay_btn_click" if click else "pay_btn", user.lang,
+                                                                              amount=money(pay.amount, user.lang)), "url": link}]]})
         msg = await bot.send_message(uid, t("pay_link_proof", user.lang),
                                      reply_markup={"force_reply": True, "input_field_placeholder": "📎 скриншот / skrinshot"})
         await pro.update_payment(pay.id, prompt_msg_id=msg.message_id)

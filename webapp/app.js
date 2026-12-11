@@ -1899,18 +1899,28 @@ async function openPro() {
     b.disabled = false;
   };
 }
+function loadQR() {
+  if (window.qrcode) return Promise.resolve();
+  return new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "/static/qrcode.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+}
 function openCardPay(r, planId) {
+  const ru = S.lang === "ru";
   openSheet(`<div class="sheet-title" style="text-align:center">💳 ${r.link ? L("payment") : L("pay_by_card")}</div>
     <div class="card">
       <div class="row"><div class="grow">${L("plan")}</div><b>${L("plan_" + planId)}</b></div>
       <div class="row"><div class="grow">${L("amount")}</div><b>${fmt(r.amount)} ${L("currency")}</b></div>
       ${r.link ? "" : `<div class="row link" id="cp-copy"><div class="grow">${L("card_number")}<div class="sub">${esc(r.holder || "")}</div></div><b>${esc(r.card)}</b><span class="muted" style="margin-left:6px">⧉</span></div>`}
     </div>
-    ${r.link ? `<button class="btn" id="cp-pay">💳 ${L("pay_now")} — ${fmt(r.amount)} ${L("currency")}</button>` : ""}
-    <ol class="steps"><li>${r.link ? L("cl_1") : L("cp_1")}</li><li>${L("cp_2")}</li><li>${L("cp_3")}</li></ol>
+    ${r.link ? `<button class="btn${r.click ? " click-btn" : ""}" id="cp-pay">${r.click ? (ru ? "Оплатить через Click" : "Click orqali to'lash") : "💳 " + L("pay_now")} — ${fmt(r.amount)} ${L("currency")}</button>` : ""}
+    ${r.link ? `<div class="pay-qr"><div id="cp-qr"></div><span>${ru ? "Платите с другого телефона или с компьютера? Отсканируйте QR в приложении " + (r.click ? "Click" : "банка") + "." : "Boshqa telefon yoki kompyuterdan? QR'ni " + (r.click ? "Click" : "bank") + " ilovasida skanerlang."}</span></div>` : ""}
+    <ol class="steps"><li>${r.click ? (ru ? `Нажмите кнопку, откроется Click. Введите ровно ${fmt(r.amount)} ${L("currency")} и оплатите.` : `Tugmani bosing, Click ochiladi. Aynan ${fmt(r.amount)} ${L("currency")} kiriting va to'lang.`) : r.link ? L("cl_1") : L("cp_1")}</li><li>${L("cp_2")}</li><li>${L("cp_3")}</li></ol>
     <button class="btn ${r.link ? "ghost" : ""}" id="cp-chat">${L("go_chat")}</button>`, (root) => {
     if ($("#cp-copy", root)) $("#cp-copy", root).onclick = () => { navigator.clipboard?.writeText(r.card.replace(/\s/g, "")); haptic(); toast(L("copied")); };
     if ($("#cp-pay", root)) $("#cp-pay", root).onclick = () => { haptic("medium"); tg?.openLink ? tg.openLink(r.link) : window.open(r.link); };
+    if (r.link) loadQR().then(() => {
+      const q = qrcode(0, "M"); q.addData(r.link); q.make();
+      $("#cp-qr", root).innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    }).catch(() => $(".pay-qr", root)?.remove());
     $("#cp-chat", root).onclick = () => tg?.close ? tg.close() : closeSheet();
   });
 }
