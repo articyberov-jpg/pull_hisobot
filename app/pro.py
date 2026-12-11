@@ -74,7 +74,7 @@ async def owners_loop(bot) -> None:
 def usage(user: User) -> dict:
     today = svc.local_today().isoformat()
     fresh = user.usage_day != today
-    return {"pro": is_pro(user), "owner": is_owner(user.id, user.username), "trial": trial_available(user), "trial_days": settings.trial_days,
+    return {"pro": is_pro(user), "owner": is_owner(getattr(user, "real_id", user.id), user.username), "trial": trial_available(user), "trial_days": settings.trial_days,
             "pro_until": svc.as_utc(user.pro_until).isoformat() if is_pro(user) and user.pro_until else None,
             "ai_used": 0 if fresh else (user.usage_ai or 0), "ai_limit": settings.free_ai_daily,
             "media_used": 0 if fresh else (user.usage_media or 0), "media_limit": settings.free_media_daily}

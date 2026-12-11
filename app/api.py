@@ -147,7 +147,7 @@ async def me(request: Request, user=Depends(current_user)):
             "daily_report": user.daily_report, "weekly_report": user.weekly_report, "reminders": user.reminders,
             "report_time": user.report_time or settings.daily_report_time, "theme": user.theme or "auto",
             "currency": user.currency or "UZS", "pin": bool(user.pin_hash), "bio": bool(user.pin_hash and user.bio_hash),
-            "pro": _is_pro(user), "owner": _is_owner(user.id, user.username),
+            "pro": _is_pro(user), "owner": _is_owner(svc.real_of(user).id, user.username),
             "pro_until": svc.as_utc(user.pro_until).isoformat() if user.pro_until else None}
     if not request.state.pin_ok:
         return {"locked": True, "user": info}
@@ -495,7 +495,7 @@ async def add_goal(body: GoalIn, user=Depends(current_user)):
             from .texts import t as tr
             import html as _h
             word = _h.escape(g.name.split()[0]) if g.name.strip() else "iPhone"
-            await _bot().send_message(user.id, tr("goal_first_hint", user.lang, name=_h.escape(g.name), word=word))
+            await _bot().send_message(svc.real_of(user).id, tr("goal_first_hint", user.lang, name=_h.escape(g.name), word=word))
         except Exception as e:
             import logging; logging.getLogger(__name__).info("goal hint not sent: %s", e)
     return G.goal_json(g, 0)
@@ -1052,7 +1052,7 @@ async def export_send(body: ExportIn | None = None, user=Depends(current_user)):
         cap += f"\n🗓 {body.start:%d.%m.%Y} – {body.end:%d.%m.%Y}" if body.start and body.end else ""
     if body and (body.kind or body.category_id or body.q):
         cap += "\n🔎 " + ("с фильтрами из Истории" if ru else "Tarixdagi filtrlar bilan")
-    await _bot().send_document(user.id, data, f"pulim_hisobot_{date.today():%Y-%m-%d}.xlsx", cap)
+    await _bot().send_document(svc.real_of(user).id, data, f"pulim_hisobot_{date.today():%Y-%m-%d}.xlsx", cap)
     return {"ok": True}
 
 

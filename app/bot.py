@@ -245,7 +245,7 @@ async def cb_tutorial(c: CallbackQuery):
     if not video:
         return
     try:
-        res = await c._bot.call("sendVideo", chat_id=user.id, video=video, supports_streaming=True,
+        res = await c._bot.call("sendVideo", chat_id=svc.real_of(user).id, video=video, supports_streaming=True,
                                 caption=t("btn_tutorial", lang), width=720, height=1404)
         if isinstance(res, dict) and res.get("video"):
             TUTORIAL_IDS[key] = res["video"]["file_id"]
@@ -260,12 +260,13 @@ SUPPORT_TTL = 15 * 60
 
 
 async def start_support(bot: Bot, user) -> None:
+    uid = svc.real_of(user).id  # the person, not the shared budget they write into
     if not admin.CHAT:
-        await bot.send_message(user.id, t("support_off", user.lang))
+        await bot.send_message(uid, t("support_off", user.lang))
         return
     import time
-    SUPPORT_WAIT[user.id] = time.time()
-    await bot.send_message(user.id, t("support_ask", user.lang),
+    SUPPORT_WAIT[uid] = time.time()
+    await bot.send_message(uid, t("support_ask", user.lang),
                            reply_markup={"force_reply": True, "input_field_placeholder": "✍️"})
 
 
@@ -285,7 +286,7 @@ def _waiting_support(uid: int) -> bool:
 
 
 async def on_support_message(m: Message, user) -> None:
-    SUPPORT_WAIT.pop(user.id, None)
+    SUPPORT_WAIT.pop(svc.real_of(user).id, None)
     from . import support
     text = m.text or m.caption or ""
     head = support.ticket_head(user, text)
@@ -568,7 +569,7 @@ async def on_photo(m: Message):
     user = await _user(m)
     reply = m._d.get("reply_to_message")
     if reply and m.photo:
-        pay = await pro.payment_for_reply(user.id, reply.get("message_id"))
+        pay = await pro.payment_for_reply(svc.real_of(user).id, reply.get("message_id"))
         if pay:
             await on_payment_proof(m, user, pay)
             return
@@ -736,7 +737,7 @@ async def cmd_pro(m: Message):
     text = t("pro_info", user.lang, ai=settings.free_ai_daily, media=settings.free_media_daily, prices=prices, limits=extra)
     if settings.pay_stars:
         text += "\n\n⭐ " + ("Можно оплатить и через Telegram Stars." if user.lang == "ru" else "Telegram Stars orqali ham to'lash mumkin.")
-    if pro.is_owner(user.id, user.username):
+    if pro.is_owner(svc.real_of(user).id, user.username):
         text = t("pro_owner", user.lang) + "\n\n" + text
     elif pro.is_pro(user):
         text = t("pro_active", user.lang, until=pro.until_text(user.pro_until)) + "\n\n" + text
@@ -769,16 +770,17 @@ async def cb_trial(c: CallbackQuery):
 async def send_card_request(bot: Bot, user, pay) -> None:
     """Bot message with the card number or payment link; the payer answers it with a screenshot of the payment."""
     link = pro.pay_link(pay.plan)
+    uid = svc.real_of(user).id
     if link:
-        await bot.send_message(user.id, t("pay_link", user.lang, plan=t("plan_" + pay.plan, user.lang),
+        await bot.send_message(uid, t("pay_link", user.lang, plan=t("plan_" + pay.plan, user.lang),
                                           amount=money(pay.amount, user.lang)),
                                reply_markup={"inline_keyboard": [[{"text": t("pay_btn", user.lang, amount=money(pay.amount, user.lang)), "url": link}]]})
-        msg = await bot.send_message(user.id, t("pay_link_proof", user.lang),
+        msg = await bot.send_message(uid, t("pay_link_proof", user.lang),
                                      reply_markup={"force_reply": True, "input_field_placeholder": "📎 скриншот / skrinshot"})
         await pro.update_payment(pay.id, prompt_msg_id=msg.message_id)
         return
     holder = f"\n{html.escape(settings.pay_card_name)}" if settings.pay_card_name else ""
-    msg = await bot.send_message(user.id, t("pay_card", user.lang, plan=t("plan_" + pay.plan, user.lang),
+    msg = await bot.send_message(uid, t("pay_card", user.lang, plan=t("plan_" + pay.plan, user.lang),
                                             amount=money(pay.amount, user.lang), card=html.escape(settings.pay_card),
                                             holder=holder),
                                  reply_markup={"force_reply": True, "input_field_placeholder": "📎 скриншот / skrinshot"})
