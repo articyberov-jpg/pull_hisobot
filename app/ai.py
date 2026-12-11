@@ -206,9 +206,15 @@ FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3-f
 _working_model: str | None = None
 
 
+_missing: dict[str, float] = {}  # model -> when Google answered 404 for it; skipped for a day
+
+
 def _models() -> list[str]:
+    import time
     order = [_working_model, settings.gemini_model, *FALLBACK_MODELS]
-    return list(dict.fromkeys(m for m in order if m))
+    now = time.time()
+    good = [m for m in dict.fromkeys(m for m in order if m) if now - _missing.get(m, 0) > 86400]
+    return good or list(dict.fromkeys(m for m in order if m))
 
 
 def _reason(e: Exception) -> str:
@@ -242,6 +248,9 @@ async def generate(contents: list, json_mode: bool = False, purpose: str = "othe
             last = e
             code = getattr(e, "code", None)
             log.warning("Gemini %s failed: %s", model, str(e)[:300])
+            if code == 404:  # this model is not available for the key: do not ask it again today
+                import time
+                _missing[model] = time.time()
             if code in (400, 401, 403) and "model" not in str(e).lower():
                 break  # bad key or bad request: other models will fail the same way
     raise AIError(_reason(last) if last else "unknown") from last
