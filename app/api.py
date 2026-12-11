@@ -191,11 +191,11 @@ async def summary(user=Depends(current_user)):
     a, b = svc.month_bounds(today)
     ms, me_ = svc.local_range(a, b)
     # Independent reads run side by side: on a remote database each one is a network round trip.
-    from . import streaks
-    month, bal, recent, (all_in, all_out), accs, spent, st = await asyncio.gather(
+    from . import streaks, support
+    month, bal, recent, (all_in, all_out), accs, spent, st, sup = await asyncio.gather(
         svc.totals(user.id, ms, me_), svc.balance(user.id), svc.list_entries(user.id, limit=8),
         svc.all_time(user.id), svc.accounts(user.id), svc.today_spent(user.id),
-        streaks.info(svc.real_of(user).id, user.id))
+        streaks.info(svc.real_of(user).id, user.id), support.unread(svc.real_of(user).id))
     native = {}
     for a in accs:
         if (a.currency or "UZS") != "UZS":
@@ -204,7 +204,7 @@ async def summary(user=Depends(current_user)):
                 native[str(a.id)] = round(bal.get(a.id, 0) / (await cbu_rate(a.currency))[0], 2)
             except Exception:
                 pass
-    return {"today_spent": spent, "balance": sum(bal.values()), "streak": {"days": st["days"], "today": st["today"]},
+    return {"today_spent": spent, "balance": sum(bal.values()), "streak": {"days": st["days"], "today": st["today"]}, "support_unread": sup,
             "balances": {str(k): v for k, v in bal.items()},
             "month_income": month["income"], "month_expense": month["expense"],
             "all_income": all_in, "all_expense": all_out, "balances_native": native,
@@ -1021,7 +1021,16 @@ class SupportIn(BaseModel):
 @router.get("/support")
 async def support_history(user=Depends(current_user)):
     from . import admin, support
-    return {"messages": await support.history(user.id), "enabled": bool(admin.CHAT)}
+    uid = svc.real_of(user).id  # the person's own support chat, also inside a shared budget
+    msgs = await support.history(uid)
+    await support.mark_seen(uid)
+    return {"messages": msgs, "enabled": bool(admin.CHAT)}
+
+
+@router.get("/support/unread")
+async def support_unread(user=Depends(current_user)):
+    from . import support
+    return {"unread": await support.unread(svc.real_of(user).id)}
 
 
 @router.post("/support")
@@ -1032,7 +1041,7 @@ async def support_send(body: SupportIn, user=Depends(current_user)):
     text = body.text.strip()
     await support.save(svc.real_of(user).id, text, False)
     try:
-        await admin.send(_bot(), support.ticket_head(user, text, "📱 из приложения"))
+        await admin.send(_bot(), support.ticket_head(svc.real_of(user), text, "📱 из приложения"))
     except HTTPException:
         raise
     except Exception as e:

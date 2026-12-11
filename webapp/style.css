@@ -739,3 +739,14 @@ body[data-bg="confetti"]::after { content: ""; position: fixed; inset: 0; z-inde
 body.theme-dark .streak { background: linear-gradient(135deg, #7C2D12, #9A3412); color: #FFEDD5; }
 
 .tut-video { width: 100%; max-height: 62vh; border-radius: 16px; background: #000; display: block; }
+
+/* Support button with unread badge */
+.sup-btn { position: relative; }
+.sup-btn svg { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sup-badge { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #EF4444; color: #fff;
+  font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 2px solid var(--bg); box-sizing: content-box; }
+.sup-badge[hidden] { display: none; }
+.sup-btn.has { animation: sup-pulse 2s ease-in-out infinite; }
+.sup-btn.ring { animation: sup-ring .6s ease-in-out 2, sup-pulse 2s 1.2s ease-in-out infinite; }
+@keyframes sup-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .35); } 50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); } }
+@keyframes sup-ring { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }

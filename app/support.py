@@ -32,6 +32,34 @@ async def history(uid: int, limit: int = 100) -> list[dict]:
             for r in reversed(rows)]
 
 
+async def unread(uid: int) -> int:
+    """Admin replies the person has not opened yet in the app."""
+    from sqlalchemy import func
+    from .db import KV
+    try:
+        async with Session() as s:
+            seen = await s.get(KV, f"sup_seen:{uid}")
+            last = int(seen.value) if seen else 0
+            return await s.scalar(select(func.count()).select_from(SupportMsg).where(
+                SupportMsg.user_id == uid, SupportMsg.from_admin.is_(True), SupportMsg.id > last)) or 0
+    except Exception as e:
+        log.info("support unread failed: %s", e)
+        return 0
+
+
+async def mark_seen(uid: int) -> None:
+    from sqlalchemy import func
+    from .db import KV
+    async with Session() as s:
+        top = await s.scalar(select(func.max(SupportMsg.id)).where(SupportMsg.user_id == uid)) or 0
+        row = await s.get(KV, f"sup_seen:{uid}")
+        if row:
+            row.value = str(top)
+        else:
+            s.add(KV(key=f"sup_seen:{uid}", value=str(top)))
+        await s.commit()
+
+
 def ticket_head(user, text: str, source: str = "") -> str:
     who = admin._who(user.first_name, user.username, user.id)
     plan = "👑 Pro" if pro.is_pro(user) else "Free"

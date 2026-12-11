@@ -491,6 +491,24 @@ function exitSelect() {
 }
 
 /* ---------------- Home ---------------- */
+// Support chat button on Home: a red badge with the number of new answers, refreshed while Home is open.
+const SUP_ICO = `<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0v4a2 2 0 0 1-2 2h-1v-6h3M4 12v4a2 2 0 0 0 2 2h1v-6H4"/><path d="M18 18c0 1.7-2 3-5 3h-1"/></svg>`;
+function supBtn(n) {
+  return `<button class="icon-btn sup-btn${n ? " has" : ""}" id="sup-btn" aria-label="support">${SUP_ICO}<span class="sup-badge" id="sup-badge"${n ? "" : " hidden"}>${n > 9 ? "9+" : n || ""}</span></button>`;
+}
+let SUP_POLL = null, SUP_LAST = 0;
+function setSupBadge(n) {
+  const b = document.getElementById("sup-badge"); if (!b) return;
+  if (n > SUP_LAST) { tg?.HapticFeedback?.notificationOccurred?.("success"); b.parentElement.classList.remove("ring"); void b.offsetWidth; b.parentElement.classList.add("ring"); }
+  SUP_LAST = n; b.hidden = !n; b.textContent = n > 9 ? "9+" : n || ""; b.parentElement.classList.toggle("has", !!n);
+}
+function startSupPoll() {
+  clearInterval(SUP_POLL);
+  SUP_POLL = setInterval(async () => {
+    if (S.tab !== "home" || document.hidden || !document.getElementById("sup-badge")) return;
+    try { setSupBadge((await api("/api/support/unread")).unread); } catch (e) {}
+  }, 20000);
+}
 function streakChip(st) {
   if (!st || st.days < 2) return "";
   const ru = S.lang === "ru";
@@ -506,7 +524,7 @@ async function renderHome() {
   const initials = (u.first_name || "?").trim().slice(0, 2).toUpperCase();
   const heroAccs = sortAccounts((S.me.accounts || []).filter((a) => !a.archived));
   v.innerHTML = `
-    <div class="hello"><div class="avatar">${esc(initials)}</div><div class="grow"><small>${greet}</small><b>${esc(u.first_name || "")}</b></div>${streakChip(sum.streak)}${guideBtn("expense")}</div>
+    <div class="hello"><div class="avatar">${esc(initials)}</div><div class="grow"><small>${greet}</small><b>${esc(u.first_name || "")}</b></div>${streakChip(sum.streak)}${supBtn(sum.support_unread)}</div>
     <div class="hero-wrap"><div class="hero-track" id="hero-track"><div class="hero">
       <button class="eye" id="eye" aria-label="${L(hidden() ? "show_sums" : "hide_sums")}">${hidden() ? EYE_OFF : EYE_OPEN}</button>
       <div class="label">${L("spent_today")}</div>
@@ -577,6 +595,8 @@ async function renderHome() {
   }
   $("#eye").onclick = () => { localStorage.setItem("hideSums", hidden() ? "0" : "1"); haptic(); renderHome(); };
   if ($("#streak")) $("#streak").onclick = () => { haptic(); toast($("#streak").title); };
+  SUP_LAST = sum.support_unread || 0; startSupPoll();
+  $("#sup-btn").onclick = () => { haptic(); setSupBadge(0); SUP_LAST = 0; openSupport(); };
   loadRates(); loadOverview();
   $("#see-all").onclick = () => go("history");
   $("#adv-card").onclick = () => { haptic(); openAdvisor(); };

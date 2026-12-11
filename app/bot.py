@@ -291,7 +291,7 @@ async def on_support_message(m: Message, user) -> None:
     SUPPORT_WAIT.pop(svc.real_of(user).id, None)
     from . import support
     text = m.text or m.caption or ""
-    head = support.ticket_head(user, text)
+    head = support.ticket_head(svc.real_of(user), text)
     await support.save(svc.real_of(user).id, text or "📎", False)
     try:
         if not (m.text and not (m.photo or m.document or m.voice)):
