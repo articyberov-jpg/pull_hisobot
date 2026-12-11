@@ -714,3 +714,12 @@ body[data-bg="confetti"]::after { content: ""; position: fixed; inset: 0; z-inde
 .who-chips { margin: 8px 0 2px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .who-chips .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .who-dot { width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 10.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+
+.fam-rules { margin-top: 14px; background: var(--card); border-radius: 16px; padding: 12px 14px; }
+.fam-rules summary { font-weight: 700; font-size: 14.5px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+.fam-rules summary::-webkit-details-marker { display: none; }
+.fam-rules summary::after { content: "▾"; color: var(--hint); transition: transform .2s; }
+.fam-rules[open] summary::after { transform: rotate(180deg); }
+.fam-rules ol { margin: 10px 0 2px; padding-left: 20px; font-size: 13px; line-height: 1.45; color: var(--hint); }
+.fam-rules li { margin-bottom: 7px; }
+.fam-rules + .danger-link { margin-top: 10px; }
