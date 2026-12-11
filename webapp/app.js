@@ -333,6 +333,14 @@ function whoBlock(r) {
       <div class="bar"><i style="width:${total ? v * 100 / total : 0}%;background:${FAM_COLORS[i % FAM_COLORS.length]}"></i></div>
       <div class="sub">${total ? Math.round(v * 100 / total) : 0}%</div></div></div>`).join("")}</div>`;
 }
+function openVideo() {
+  const lang = S.lang === "ru" ? "ru" : "uz";
+  openSheet(`<div class="sheet-title">🎬 ${lang === "ru" ? "Видео-инструкция" : "Video-qo'llanma"}</div>
+    <video class="tut-video" src="/static/tutorial_${lang}.mp4?v=3" controls playsinline preload="metadata"></video>
+    <div class="muted" style="font-size:12.5px;margin:8px 2px 0">${lang === "ru" ? "Звук включается кнопкой на видео." : "Ovozni videodagi tugma bilan yoqing."}</div>`, (root) => {
+    root.querySelector("video").play?.().catch(() => {});
+  });
+}
 function famSub() {
   const f = S.me?.family, ru = S.lang === "ru";
   if (!f || f.role === "none") return ru ? "Ведите бюджет вместе с семьёй" : "Budjetni oila bilan birga yuriting";
@@ -739,7 +747,7 @@ function openSheet(html, onReady) {
   $("#sheet-body").innerHTML = html; document.body.classList.add("sheet-open");
   tg?.BackButton?.show(); onReady?.($("#sheet-body"));
 }
-function closeSheet() { document.body.classList.remove("sheet-open"); if (S.tab === "home") tg?.BackButton?.hide(); }
+function closeSheet() { document.querySelectorAll("#sheet video").forEach((v) => v.pause()); document.body.classList.remove("sheet-open"); if (S.tab === "home") tg?.BackButton?.hide(); }
 $("#sheet-backdrop").onclick = closeSheet;
 // The grabber on top of every sheet: tap closes, dragging it (or the sheet scrolled to the top) down closes.
 (() => {
@@ -1505,6 +1513,7 @@ async function renderProfile() {
     <div class="card">
       <div class="row link" data-go="family"><div class="ico" style="background:#F59E0B22">👨‍👩‍👧</div><div class="grow">${S.lang === "ru" ? "Общий бюджет" : "Umumiy budjet"}<div class="sub">${esc(famSub())}</div></div>${u.pro || S.me.family?.role !== "none" ? "" : `<span class="pro-tag">PRO</span>`}${chev}</div>
       <div class="row link" data-guide="expense"><div class="ico" style="background:#6C47FF22">📖</div><div class="grow">${S.lang === "ru" ? "Как писать боту" : "Botga qanday yozish"}<div class="sub">${S.lang === "ru" ? "Примеры для чата и голосовых" : "Chat va ovozli xabarlar uchun misollar"}</div></div>${chev}</div>
+      <div class="row link" data-go="video"><div class="ico" style="background:#EF444422">🎬</div><div class="grow">${S.lang === "ru" ? "Видео-инструкция" : "Video-qo'llanma"}<div class="sub">${S.lang === "ru" ? "3 минуты: всё о боте и приложении" : "3 daqiqa: bot va ilova haqida hammasi"}</div></div>${chev}</div>
       <div class="row link" data-go="support"><div class="ico" style="background:#22C55E22">💬</div><div class="grow">${L("sup_title")}<div class="sub">${L("sup_sub")}</div></div>${chev}</div>
       <div class="row link" data-go="share"><div class="ico" style="background:#0EA5E922">🎁</div><div class="grow">${L("share")}<div class="sub" id="st-invited"></div></div>${chev}</div>
       <div class="row link" data-go="offer"><div class="ico" style="background:#64748B22">📄</div><div class="grow">${L("legal_offer")}</div>${chev}</div>
@@ -1528,6 +1537,7 @@ async function renderProfile() {
     else if (g === "look") openLook();
     else if (g === "security") openSecurity();
     else if (g === "family") openFamily();
+    else if (g === "video") openVideo();
     else if (g === "support") openSupport();
     else if (g === "budgets") openBudgets();
     else if (g === "accounts") go("cards");
