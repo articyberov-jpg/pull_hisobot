@@ -390,15 +390,17 @@ async function renderHome() {
   const u = S.me.user; const h = new Date().getHours();
   const greet = L(h < 5 ? "night" : h < 12 ? "morning" : h < 18 ? "day" : h < 23 ? "evening" : "night");
   const initials = (u.first_name || "?").trim().slice(0, 2).toUpperCase();
+  const heroAccs = sortAccounts((S.me.accounts || []).filter((a) => !a.archived));
   v.innerHTML = `
     <div class="hello"><div class="avatar">${esc(initials)}</div><div class="grow"><small>${greet}</small><b>${esc(u.first_name || "")}</b></div>${guideBtn("expense")}</div>
-    <div class="hero">
+    <div class="hero-wrap"><div class="hero-track" id="hero-track"><div class="hero">
       <button class="eye" id="eye" aria-label="${L(hidden() ? "show_sums" : "hide_sums")}">${hidden() ? EYE_OFF : EYE_OPEN}</button>
       <div class="label">${L("spent_today")}</div>
       <div class="big">${hm(fmt(sum.today_spent))}<small>${L("currency")}</small></div>
       <div class="line"><span>${L("wallet")}</span><b>${hm(fmt(sum.balance))}</b></div>
       <div class="line" style="margin-top:4px;opacity:.85"><span>${L("this_month")}</span><span>${hm(`+${short(sum.month_income)} · −${short(sum.month_expense)}`)}</span></div>
-    </div>
+    </div>${heroAccs.map((a) => `<div class="hero-slide">${plastic(a, sum.balances?.[a.id] ?? 0, sum)}</div>`).join("")}</div>
+    ${heroAccs.length ? `<div class="hero-dots" id="hero-dots">${[0, ...heroAccs].map((_, i) => `<span class="${i ? "" : "on"}"></span>`).join("")}</div>` : ""}</div>
     <form class="quick" id="quick">
       <button type="button" id="q-photo" aria-label="photo"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
       <input id="q-text" placeholder="${L("quick_ph")}" autocomplete="off" enterkeyhint="send">
@@ -418,6 +420,21 @@ async function renderHome() {
     <div class="section-title">${L("rates")}</div>
     <div class="card rates" id="rates"><div class="row"><div class="spinner"></div></div></div>`;
   bindEntryRows($("#recent"), sum.recent);
+  const track = $("#hero-track");
+  if (track && heroAccs.length) {
+    const dots = [...document.querySelectorAll("#hero-dots span")];
+    const at = S.heroSlide || 0;
+    if (at) requestAnimationFrame(() => { track.scrollLeft = at * (track.firstElementChild.getBoundingClientRect().width + 10); });
+    let last = -1;
+    track.addEventListener("scroll", () => {
+      const w = track.firstElementChild.getBoundingClientRect().width + 10;
+      const i = Math.max(0, Math.min(dots.length - 1, Math.round(track.scrollLeft / w)));
+      if (i !== last) { last = i; S.heroSlide = i; dots.forEach((d, k) => d.classList.toggle("on", k === i)); if (at !== i) haptic(); }
+    }, { passive: true });
+    track.querySelectorAll(".hero-slide [data-acc]").forEach((el) => el.onclick = () => {
+      const a = S.me.accounts.find((x) => String(x.id) === el.dataset.acc); if (a) openCardSheet(a);
+    });
+  }
   $("#eye").onclick = () => { localStorage.setItem("hideSums", hidden() ? "0" : "1"); haptic(); renderHome(); };
   loadRates(); loadOverview();
   $("#see-all").onclick = () => go("history");

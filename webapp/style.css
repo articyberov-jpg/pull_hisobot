@@ -661,3 +661,17 @@ body[data-bg="confetti"]::after { content: ""; position: fixed; inset: 0; z-inde
 .gd-tips { margin: 14px 0 0; padding: 0 0 0 18px; color: var(--hint); font-size: 13px; line-height: 1.45; }
 .gd-tips li + li { margin-top: 4px; }
 .chat-hint small a { color: var(--primary); font-weight: 600; cursor: pointer; }
+
+/* Home: swipe from the totals to each card */
+.hero-wrap { margin-bottom: 14px; }
+.hero-track { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; scroll-padding: 0 16px; overscroll-behavior-x: contain; }
+.hero-track::-webkit-scrollbar { display: none; }
+.hero-track > * { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.hero-track > .hero { margin-bottom: 0; }
+.hero-slide { display: flex; }
+.hero-slide .plastic { min-height: 100%; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; }
+.hero-slide .pl-bottom { margin-top: auto; }
+.hero-slide .pl-bal { font-size: 34px; }
+.hero-dots { display: flex; justify-content: center; gap: 5px; margin-top: 9px; }
+.hero-dots span { width: 6px; height: 6px; border-radius: 3px; background: var(--hint); opacity: .35; transition: width .2s, opacity .2s, background .2s; }
+.hero-dots span.on { width: 16px; opacity: 1; background: var(--primary); }
