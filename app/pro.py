@@ -228,10 +228,6 @@ def trial_available(user: User) -> bool:
     return settings.trial_days > 0 and not user.trial_used and not is_pro(user)
 
 
-async def _new_user_trial(uid: int) -> None:
-    await start_trial(uid)
-
-
 async def pro_notices(bot) -> None:
     """"Pro ends tomorrow — extend?" one day before the end, and "Pro has ended" once after it (trial or paid)."""
     from .bot import pro_keyboard
@@ -266,7 +262,6 @@ def setup(bot) -> None:
     global BOT
     BOT = bot
     svc.ENTRY_HOOKS.append(check_referral)
-    svc.NEW_USER_HOOKS.append(_new_user_trial)
 
 
 async def notify_paid(pay_id: int, until, detail: str = "") -> None:

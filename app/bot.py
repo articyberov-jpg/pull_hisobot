@@ -214,10 +214,6 @@ async def cb_lang(c: CallbackQuery):
     await svc.set_user(c.from_user.id, lang=lang)
     await c.message.edit_text(t("lang_set", lang))
     await c.message.answer(t("welcome", lang, name=c.from_user.first_name or ""), reply_markup=main_keyboard(lang, c.from_user.id))
-    u = await svc.get_user(c.from_user.id)
-    if u and u.trial_used and pro.is_pro(u) and not u.pro_notice and not pro.is_owner(u.id):  # once, right after sign-up
-        await svc.set_user(u.id, pro_notice="gift")
-        await c.message.answer(t("trial_gift", lang, days=settings.trial_days, until=pro.until_text(u.pro_until)))
     await c.answer()
 
 
