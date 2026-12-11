@@ -487,7 +487,7 @@ async function renderHistory() {
     <div class="head-actions"><h1>${S.historyDeleted ? L("deleted") : L("history")}</h1>
       <div class="icons">
         ${S.historyDeleted ? `<button class="icon-btn" id="h-back"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>` :
-        `${guideBtn("expense")}<button class="xl-btn" id="h-export" aria-label="Excel"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Excel${S.me.user.pro ? "" : `<span class="xl-pro">PRO</span>`}</button>
+        `<button class="xl-btn" id="h-export" aria-label="Excel"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Excel${S.me.user.pro ? "" : `<span class="xl-pro">PRO</span>`}</button>
          <button class="icon-btn" id="h-deleted" aria-label="deleted"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}
       </div></div>
     <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="h-q" placeholder="${L("search")}" value="${esc(HF.q)}"></div>
@@ -826,8 +826,9 @@ function guideData() {
                : ["Yozgandek gapiring — summani so'z bilan aytsa ham bo'ladi", "Chek rasmi: bot summa va xaridlarni o'zi topadi", "Bepul — kuniga bir nechta ovoz va chek, Pro'da cheksiz"] },
   ];
 }
+const CHAT_ICO = `<svg viewBox="0 0 24 24"><path d="M5 18.5V6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H9l-4 2.5z"/><path d="M9 9h6M9 12h4"/></svg>`;
 function guideBtn(section) {
-  return `<button class="icon-btn guide-btn" data-guide="${section}" aria-label="help">?</button>`;
+  return `<button class="icon-btn guide-btn" data-guide="${section}" aria-label="help">${CHAT_ICO}</button>`;
 }
 function openGuide(section) {
   const data = guideData();
@@ -1919,7 +1920,7 @@ function nativeLabel(a, sum) {
 
 function viewHead(title, guide) {
   return `<div class="head-actions"><h1>${title}</h1>
-      <div class="icons">${guideBtn(guide || "expense")}<button class="icon-btn" id="c-add" aria-label="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>`;
+      <div class="icons">${guide ? guideBtn(guide) : ""}<button class="icon-btn" id="c-add" aria-label="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>`;
 }
 async function renderGoalsView() {
   const v = $("#view"); v.innerHTML = viewHead(L("tab_goals"), "goals") + `<div id="acc-body"><div class="empty"><div class="spinner"></div></div></div>`;
@@ -1946,7 +1947,7 @@ function plastic(a, bal, sum) {
 }
 async function renderCards() {
   const v = $("#view");
-  v.innerHTML = viewHead(L("acc_title"), "cards") + `<div id="acc-body"><div class="empty"><div class="spinner"></div></div></div>`;
+  v.innerHTML = viewHead(L("acc_title")) + `<div id="acc-body"><div class="empty"><div class="spinner"></div></div></div>`;
   $("#c-add").onclick = () => openCardSheet(null);
   const box = $("#acc-body");
   const sum = await api("/api/summary");
