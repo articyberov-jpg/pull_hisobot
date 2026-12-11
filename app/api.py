@@ -828,11 +828,23 @@ async def set_pin(body: PinSetIn, user=Depends(current_user)):
     return {"token": pin_token(user) if new_hash else None}
 
 
-async def _xlsx_bytes(user) -> bytes:
+class ExportIn(BaseModel):
+    start: dt.date | None = None
+    end: dt.date | None = None
+    q: str | None = None
+    kind: str | None = None
+    category_id: int | None = None
+
+
+async def _xlsx_bytes(user, f: "ExportIn | None" = None) -> bytes:
     from . import xlsx
     from .texts import t as tr
     ru = user.lang == "ru"
-    rows = await svc.list_entries(user.id, limit=10**6)
+    f = f or ExportIn()
+    s = svc.local_range(f.start, f.start)[0] if f.start else None
+    e_ = svc.local_range(f.end + timedelta(days=1), f.end)[0] if f.end else None
+    kind = f.kind if f.kind in ("expense", "income") else None
+    rows = await svc.list_entries(user.id, s, e_, f.q or None, kind, f.category_id, False, 10**6, 0)
     cats = {c.id: c for c in await svc.categories(user.id, include_archived=True)}
     accs = {a.id: a for a in await svc.accounts(user.id)}
     subs = {x.id: x for x in await svc.subcategories(user.id)}
@@ -861,15 +873,20 @@ async def export_xlsx(user=Depends(current_user)):
 
 
 @router.post("/export/send")
-async def export_send(user=Depends(current_user)):
+async def export_send(body: ExportIn | None = None, user=Depends(current_user)):
     """Send the Excel file to the user's chat with the bot: works in every Telegram client."""
     from datetime import date
     from . import pro
     if not pro.is_pro(user):
         raise HTTPException(402, "pro")
-    body = await _xlsx_bytes(user)
-    cap = "📊 Pulim Hisobot — " + ("выгрузка" if user.lang == "ru" else "yuklama") + f" {date.today():%d.%m.%Y}"
-    await _bot().send_document(user.id, body, f"pulim_hisobot_{date.today():%Y-%m-%d}.xlsx", cap)
+    data = await _xlsx_bytes(user, body)
+    ru = user.lang == "ru"
+    cap = "📊 Pulim Hisobot — " + ("выгрузка" if ru else "yuklama")
+    if body and (body.start or body.end):
+        cap += f"\n🗓 {body.start:%d.%m.%Y} – {body.end:%d.%m.%Y}" if body.start and body.end else ""
+    if body and (body.kind or body.category_id or body.q):
+        cap += "\n🔎 " + ("с фильтрами из Истории" if ru else "Tarixdagi filtrlar bilan")
+    await _bot().send_document(user.id, data, f"pulim_hisobot_{date.today():%Y-%m-%d}.xlsx", cap)
     return {"ok": True}
 
 
