@@ -71,6 +71,19 @@ class Bot:
                               reply_markup=reply_markup, link_preview_options={"is_disabled": True})
         return Message(self, res)
 
+    async def send_document(self, chat_id: int, data: bytes, filename: str, caption: str = "") -> dict:
+        form = aiohttp.FormData()
+        form.add_field("chat_id", str(chat_id))
+        if caption:
+            form.add_field("caption", caption)
+        form.add_field("document", data, filename=filename,
+                       content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        async with self.session.post(f"{API}/bot{self.token}/sendDocument", data=form) as r:
+            res = await r.json(content_type=None)
+        if not res.get("ok"):
+            raise TGError(f"sendDocument: {res.get('description', '')}", res.get("parameters"))
+        return res["result"]
+
     async def download(self, file_id: str) -> bytes:
         f = await self.call("getFile", file_id=file_id)
         async with self.session.get(f"{API}/file/bot{self.token}/{f['file_path']}") as r:

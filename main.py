@@ -19,7 +19,7 @@ log = logging.getLogger("pull_hisobot")
 WEBAPP = Path(__file__).parent / "webapp"
 # Secret for the webhook URL and header, derived from the token so nothing extra has to be configured.
 WEBHOOK_SECRET = hashlib.sha256(("wh:" + settings.bot_token).encode()).hexdigest()[:40]
-STATE: dict = {}
+from app.runtime import STATE
 _bg: set[asyncio.Task] = set()
 
 

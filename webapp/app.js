@@ -69,7 +69,7 @@ const I18N = {
     pin_wrong: "Noto'g'ri PIN-kod", pin_forgot: "Kodni unutdingizmi? Botga /resetpin yuboring",
     pin_off_confirm: "PIN-kod o'chirilsinmi?", share: "Botni ulashish", invited: "Taklif qilinganlar",
     enter_amount: "Summani kiriting", share_text: "Xarajatlarni bitta xabar bilan yozaman: matn, ovoz yoki chek rasmi. Sinab ko'ring!", days: "kun",
-    export_xlsx: "Excel'ga yuklash",
+    export_xlsx: "Excel'ga yuklash", export_sending: "Fayl tayyorlanmoqda…", export_sent: "✅ Excel fayl bot chatiga yuborildi",
     cards: "Kartalar", my_cards: "Mening kartalarim", total_balance: "Umumiy balans", all_time: "Butun davr",
     main: "Asosiy", new_card: "Yangi karta", add_card: "Karta qo'shish", card_name: "Karta nomi",
     card_name_ph: "masalan: Uzum Bank", initial_balance: "Boshlang'ich balans", currency_l: "Valyuta",
@@ -155,7 +155,7 @@ const I18N = {
     pin_wrong: "Неверный PIN-код", pin_forgot: "Забыли код? Отправьте боту /resetpin",
     pin_off_confirm: "Отключить PIN-код?", share: "Поделиться ботом", invited: "Приглашено",
     enter_amount: "Введите сумму", share_text: "Записываю расходы одним сообщением: текстом, голосом или фото чека. Попробуйте!", days: "дн.",
-    export_xlsx: "Выгрузить в Excel",
+    export_xlsx: "Выгрузить в Excel", export_sending: "Готовлю файл…", export_sent: "✅ Файл Excel отправлен в чат с ботом",
     cards: "Карты", my_cards: "Мои карты", total_balance: "Общий баланс", all_time: "За всё время",
     main: "Основная", new_card: "Новая карта", add_card: "Новая карта", card_name: "Название",
     card_name_ph: "например: Uzum Bank", initial_balance: "Начальный баланс", currency_l: "Валюта",
@@ -572,7 +572,10 @@ function openPeriodFilter() {
   });
 }
 
-function exportCsv() {
+async function exportCsv() {
+  toast(L("export_sending"));
+  try { await api("/api/export/send", { method: "POST" }); toast(L("export_sent")); tg?.HapticFeedback?.notificationOccurred?.("success"); return; }
+  catch (e) { if (String(e.message).includes("pro")) return; }
   const url = `${location.origin}/api/export.xlsx?init=${encodeURIComponent(INIT)}&t=${encodeURIComponent(LINK_TOKEN)}&pin=${encodeURIComponent(sessionStorage.getItem("ph_pin") || "")}`;
   if (tg?.downloadFile) tg.downloadFile({ url, file_name: "pulim_hisobot.xlsx" });
   else if (tg?.openLink) tg.openLink(url); else window.open(url);

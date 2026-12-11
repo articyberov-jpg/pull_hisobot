@@ -828,11 +828,8 @@ async def set_pin(body: PinSetIn, user=Depends(current_user)):
     return {"token": pin_token(user) if new_hash else None}
 
 
-@router.get("/export.xlsx")
-async def export_xlsx(user=Depends(current_user)):
-    from . import pro, xlsx
-    if not pro.is_pro(user):
-        raise HTTPException(402, "pro")
+async def _xlsx_bytes(user) -> bytes:
+    from . import xlsx
     from .texts import t as tr
     ru = user.lang == "ru"
     rows = await svc.list_entries(user.id, limit=10**6)
@@ -850,9 +847,30 @@ async def export_xlsx(user=Depends(current_user)):
                      subcategory_name(subs.get(e.subcategory_id), user.lang),
                      svc.account_label(accs.get(e.account_id), user.lang), e.description,
                      e.orig_currency or "", e.orig_amount if e.orig_amount is not None else "", e.fx_rate or ""])
-    body = xlsx.build(data, "Pulim Hisobot", [12, 8, 10, 14, 22, 18, 16, 30, 8, 14, 10])
+    return xlsx.build(data, "Pulim Hisobot", [12, 8, 10, 14, 22, 18, 16, 30, 8, 14, 10])
+
+
+@router.get("/export.xlsx")
+async def export_xlsx(user=Depends(current_user)):
+    from . import pro
+    if not pro.is_pro(user):
+        raise HTTPException(402, "pro")
+    body = await _xlsx_bytes(user)
     return Response(body, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": "attachment; filename=pulim_hisobot.xlsx"})
+
+
+@router.post("/export/send")
+async def export_send(user=Depends(current_user)):
+    """Send the Excel file to the user's chat with the bot: works in every Telegram client."""
+    from datetime import date
+    from . import pro
+    if not pro.is_pro(user):
+        raise HTTPException(402, "pro")
+    body = await _xlsx_bytes(user)
+    cap = "📊 Pulim Hisobot — " + ("выгрузка" if user.lang == "ru" else "yuklama") + f" {date.today():%d.%m.%Y}"
+    await _bot().send_document(user.id, body, f"pulim_hisobot_{date.today():%Y-%m-%d}.xlsx", cap)
+    return {"ok": True}
 
 
 @router.get("/export.csv")
@@ -885,7 +903,7 @@ class PlanIn(BaseModel):
 
 
 def _bot():
-    from main import STATE
+    from .runtime import STATE
     bot = STATE.get("bot")
     if not bot:
         raise HTTPException(503, "bot")
