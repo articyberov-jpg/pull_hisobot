@@ -1913,6 +1913,7 @@ function openCardPay(r, planId) {
     </div>
     ${r.link ? `<button class="btn${r.click ? " click-btn" : ""}" id="cp-pay">${r.click ? (ru ? "Оплатить через Click" : "Click orqali to'lash") : "💳 " + L("pay_now")} — ${fmt(r.amount)} ${L("currency")}</button>` : ""}
     ${r.link ? `<div class="pay-qr"><div id="cp-qr"></div><span>${ru ? "Платите с другого телефона или с компьютера? Отсканируйте QR в приложении " + (r.click ? "Click" : "банка") + "." : "Boshqa telefon yoki kompyuterdan? QR'ni " + (r.click ? "Click" : "bank") + " ilovasida skanerlang."}</span></div>` : ""}
+    ${r.ussd ? `<a class="pay-ussd" href="tel:${encodeURIComponent(r.ussd)}">📞 <span>${ru ? "Без интернета: наберите" : "Internetsiz: tering"} <b>${esc(r.ussd)}</b></span></a>` : ""}
     <ol class="steps"><li>${r.click ? (ru ? `Нажмите кнопку, откроется Click. Введите ровно ${fmt(r.amount)} ${L("currency")} и оплатите.` : `Tugmani bosing, Click ochiladi. Aynan ${fmt(r.amount)} ${L("currency")} kiriting va to'lang.`) : r.link ? L("cl_1") : L("cp_1")}</li><li>${L("cp_2")}</li><li>${L("cp_3")}</li></ol>
     <button class="btn ${r.link ? "ghost" : ""}" id="cp-chat">${L("go_chat")}</button>`, (root) => {
     if ($("#cp-copy", root)) $("#cp-copy", root).onclick = () => { navigator.clipboard?.writeText(r.card.replace(/\s/g, "")); haptic(); toast(L("copied")); };

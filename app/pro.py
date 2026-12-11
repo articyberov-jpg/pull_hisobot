@@ -303,6 +303,13 @@ def is_click(link: str) -> bool:
     return "click.uz" in (link or "").lower()
 
 
+def click_ussd(link: str, amount: int) -> str:
+    """Click Business QR link (indoor.click.uz/pay?id=0117435) -> USSD code *880*0117435*24900# with the exact sum."""
+    import re
+    m = re.search(r"indoor\.click\.uz/pay\?(?:.*&)?id=(\d+)", link or "")
+    return f"*880*{m.group(1)}*{amount}#" if m and amount else ""
+
+
 def manual_enabled() -> bool:
     """Manual payments (card transfer or payment link) checked by the admin in the group."""
     return bool(settings.pay_card or settings.pay_link or settings.pay_link_month or settings.pay_link_year)

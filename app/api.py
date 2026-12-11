@@ -1182,7 +1182,8 @@ async def pro_card(body: PlanIn, user=Depends(current_user)):
     pay = await pro.new_payment(svc.real_of(user).id, body.plan, "card")
     await send_card_request(_bot(), user, pay)
     link = pro.pay_link(body.plan, pay.amount)
-    return {"ok": True, "amount": pay.amount, "link": link, "click": pro.is_click(link), "card": "" if link else settings.pay_card,
+    return {"ok": True, "amount": pay.amount, "link": link, "click": pro.is_click(link),
+            "ussd": pro.click_ussd(link, pay.amount), "card": "" if link else settings.pay_card,
             "holder": "" if link else settings.pay_card_name}
 
 

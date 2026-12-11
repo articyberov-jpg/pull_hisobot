@@ -778,8 +778,10 @@ async def send_card_request(bot: Bot, user, pay) -> None:
     uid = svc.real_of(user).id
     if link:
         click = pro.is_click(link)
+        ussd = pro.click_ussd(link, pay.amount)
         await bot.send_message(uid, t("pay_link_click" if click else "pay_link", user.lang, plan=t("plan_" + pay.plan, user.lang),
-                                          amount=money(pay.amount, user.lang)),
+                                          amount=money(pay.amount, user.lang))
+                               + (t("pay_ussd", user.lang, code=html.escape(ussd)) if ussd else ""),
                                reply_markup={"inline_keyboard": [[{"text": t("pay_btn_click" if click else "pay_btn", user.lang,
                                                                               amount=money(pay.amount, user.lang)), "url": link}]]})
         msg = await bot.send_message(uid, t("pay_link_proof", user.lang),
