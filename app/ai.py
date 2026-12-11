@@ -361,7 +361,7 @@ _KEYWORDS = {
 _GUESS_EXTRA = {
     "cafe": ["обед", "ужин", "завтрак", "перекус", "столов", "fastfood", "фастфуд", "бургер", "burger", "пицц", "pizza", "суши", "sushi",
              "самса", "somsa", "чайхан", "choyxona", "кафе", "coffee", "evos", "kfc", "max way", "maxway", "oqtepa", "bellissimo", "chopar"],
-    "food": ["супермаркет", "овощ", "фрукт", "sabzavot", "meva", "havas", "baraka", "carrefour", "яйц", "сахар", "масло", "мука"],
+    "food": ["супермаркет", "пропитан", "еда", "еду", "продовол", "oziq-ovqat", "oziq", "ozuqa", "ovqatga", "овощ", "фрукт", "sabzavot", "meva", "havas", "baraka", "carrefour", "яйц", "сахар", "масло", "мука"],
     "transport": ["yandex go", "uklon", "mytaxi", "парковк", "parkovka", "проезд", "поезд", "poyezd", "авиа", "билет на самол", "топлив", "газ на"],
     "home": ["аренд", "ijara", "квартир", "kvartira", "ремонт", "remont", "мебел", "mebel", "посуд", "uy-ro'zg'or", "хозтовар", "бытов"],
     "health": ["стомат", "stomatolog", "анализ", "больниц", "shifoxona", "клиник", "klinika", "массаж", "витамин"],

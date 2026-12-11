@@ -77,6 +77,8 @@ def entry_line(e: Entry, cats: dict, accs: dict, lang: str, subs: dict | None = 
     sub = subcategory_name((subs or {}).get(e.subcategory_id), lang)
     desc = (e.description or "").strip()
     label = f"{name} › {sub}" if sub else name
+    if c is not None and getattr(c, "icon", None):
+        label = f"{c.icon} {label}"
     if desc and desc.lower() not in (name.lower(), sub.lower()):
         label += f" ({html.escape(desc)})"
     amount = f"<b>{sign}{money(e.amount, lang)}</b>"
@@ -101,7 +103,7 @@ async def entries_text(uid: int, entries: list[Entry], lang: str, transcript: st
     lines.append(t("saved_many", lang, n=len(entries)))
     for e in entries[:40]:
         c = cats.get(e.category_id)
-        lines.append(f"{c.icon if c else '📦'} " + entry_line(e, cats, accs, lang, subs))
+        lines.append("• " + entry_line(e, cats, accs, lang, subs))
     if len(entries) > 40:
         lines.append(f"… +{len(entries) - 40}")
     exp = sum(e.amount for e in entries if e.kind == "expense")
