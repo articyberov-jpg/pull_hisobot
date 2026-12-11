@@ -487,7 +487,7 @@ async function renderHistory() {
     <div class="head-actions"><h1>${S.historyDeleted ? L("deleted") : L("history")}</h1>
       <div class="icons">
         ${S.historyDeleted ? `<button class="icon-btn" id="h-back"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>` :
-        `<button class="xl-btn" id="h-export" aria-label="Excel"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Excel</button>
+        `<button class="xl-btn" id="h-export" aria-label="Excel"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Excel${S.me.user.pro ? "" : `<span class="xl-pro">PRO</span>`}</button>
          <button class="icon-btn" id="h-deleted" aria-label="deleted"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}
       </div></div>
     <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="h-q" placeholder="${L("search")}" value="${esc(HF.q)}"></div>
