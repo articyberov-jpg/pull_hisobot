@@ -1144,7 +1144,8 @@ async function renderReport() {
       ${r.biggest ? `<div class="row"><div class="ico" style="background:${big.color}22">${big.icon}</div><div class="grow">${L("biggest")} — <b>${esc(r.biggest.description || big.name)}</b>: ${short(r.biggest.amount)} (${r.expense ? Math.round(r.biggest.amount * 100 / r.expense) : 0}%)</div></div>` : ""}
       ${isCurrent && r.expense ? `<div class="row"><div class="ico" style="background:var(--primary-soft)">📈</div><div class="grow">${L("forecast", { x: short(r.forecast) })}</div></div>` : ""}
     </div>
-    ${isCurrent ? `<div class="card pad tip" id="tip"><div class="ico">✨</div><div class="grow"><div class="muted" style="font-size:13px">${L("tip")}</div><div id="tip-text"><div class="spinner" style="border-color:var(--primary-soft);border-top-color:var(--primary);margin-top:6px"></div></div></div></div>` : ""}
+    ${isCurrent ? `<div class="card pad tip" id="tip"><div class="ico">✨</div><div class="grow"><div class="muted" style="font-size:13px">${L("tip")}</div><div id="tip-text"><div class="spinner" style="border-color:var(--primary-soft);border-top-color:var(--primary);margin-top:6px"></div></div>
+      <button class="tip-ask" id="tip-ask">🧠 ${S.lang === "ru" ? "Спросить советника" : "Maslahatchidan so'rash"}${S.me.user.pro ? "" : ` <span class="xl-pro">PRO</span>`}</button></div></div>` : ""}
     <div class="seg" id="r-kind"><button data-k="expense" class="${S.reportKind === "expense" ? "on" : ""}">${L("expense")}</button><button data-k="income" class="${S.reportKind === "income" ? "on" : ""}">${L("income")}</button></div>
     <div class="card">${rows.length ? rows.map((row) => { const c = catOf(row.category_id); return `
       <div class="row"><div class="ico" style="background:${c.color}22">${c.icon}</div><div class="grow">
@@ -1160,6 +1161,7 @@ async function renderReport() {
   $("#m-next").onclick = () => { S.reportMonth = m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 }; renderReport(); };
   $("#r-kind")?.addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) { S.reportKind = b.dataset.k; renderReport(); } });
   if (r.count) bindReportCharts(r);
+  if ($("#tip-ask")) $("#tip-ask").onclick = () => { haptic(); S.me.user.pro ? openAdvisor() : openPro(); };
   if ($("#tip")) api(`/api/tip?month=${key}`).then((t) => { const el = $("#tip-text"); if (el) el.textContent = t.tip || L("no_tip"); }).catch(() => { const el = $("#tip-text"); if (el) el.textContent = L("no_tip"); });
 }
 

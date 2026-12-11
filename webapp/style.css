@@ -694,3 +694,6 @@ body[data-bg="confetti"]::after { content: ""; position: fixed; inset: 0; z-inde
   .hero-track { cursor: grab; }
   .hero-wrap:hover .hero-prev, .hero-wrap:hover .hero-next { display: flex; }
 }
+
+.tip-ask { margin-top: 10px; padding: 8px 14px; border-radius: 999px; background: var(--primary); color: #fff; font-weight: 700; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; }
+.tip-ask .xl-pro { font-size: 9px; font-weight: 800; background: rgba(255, 255, 255, .25); color: #fff; padding: 2px 5px; border-radius: 5px; }

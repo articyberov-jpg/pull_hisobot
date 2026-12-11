@@ -83,7 +83,17 @@ async def weekly_text() -> str:
         f"🧾 Записей за неделю: <b>{s['entries']}</b>", "",
         f"👥 Всего пользователей: <b>{s['total']}</b>",
         f"👑 С Pro сейчас: <b>{await pro_count()}</b>",
+        await _gemini_line(),
     ])
+
+
+async def _gemini_line() -> str:
+    try:
+        from .aiusage import week_usd
+        n, usd = await week_usd()
+        return f"🤖 Gemini за неделю: <b>{n}</b> запросов · ≈ <b>${usd:.2f}</b> (подробно: /gemini)"
+    except Exception:
+        return ""
 
 
 async def pro_count() -> int:
@@ -125,13 +135,14 @@ HELP = ("🛠 <b>Команды админ-группы</b>\n\n"
         "/takepro @username — забрать Pro\n"
         "/prolist — все с Pro и сколько дней осталось\n"
         "/expiring — у кого Pro заканчивается в ближайшие 7 дней\n"
+        "/gemini — запросы к ИИ и расходы в $ (сегодня, месяц, 30 дней)\n"
         "/chatid — ID этой группы\n"
         "↩️ Чтобы ответить на обращение в поддержку — ответьте (Reply) на сообщение бота «🆘 Обращение»\n"
         "/admin — этот список")
 ADMIN_COMMANDS = [("stats", "Итоги за 7 дней"), ("today", "За сегодня"), ("month", "За 30 дней"),
                   ("users", "Новые пользователи"), ("top", "Самые активные"), ("user", "Карточка пользователя"),
                   ("broadcast", "Рассылка всем"), ("givepro", "Выдать Pro"), ("takepro", "Забрать Pro"),
-                  ("prolist", "Pro-пользователи и дни"), ("expiring", "Pro заканчивается"), ("chatid", "ID группы"), ("admin", "Список команд")]
+                  ("prolist", "Pro-пользователи и дни"), ("expiring", "Pro заканчивается"), ("gemini", "Расходы на ИИ"), ("chatid", "ID группы"), ("admin", "Список команд")]
 _pending: dict[str, str] = {}  # broadcast key -> text waiting for confirmation
 
 
@@ -172,6 +183,9 @@ async def handle_command(bot: Bot, cmd: str, arg: str) -> bool:
         await say(HELP)
     elif cmd == "stats":
         await say(await weekly_text())
+    elif cmd in ("gemini", "ai"):
+        from .aiusage import report
+        await say(await report())
     elif cmd == "today":
         midnight = svc.local_now().replace(hour=0, minute=0, second=0, microsecond=0)
         await say(await period_text(f"Сегодня, {midnight:%d.%m}", since=midnight))

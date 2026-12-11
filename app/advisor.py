@@ -86,7 +86,7 @@ async def ask(uid: int, lang: str, question: str) -> str:
               f"as thousand separators and «so'm»/«сум». Use <b>…</b> for key numbers, no other markup. If the data does not "
               f"contain the answer, say so briefly and suggest what to record. Give a practical tip only if it is asked or obviously "
               f"useful.\n\nUSER DATA:\n{data}\n\nQUESTION: {question.strip()[:500]}")
-    resp = await generate([prompt])
+    resp = await generate([prompt], purpose="advisor")
     _asked[key] = _asked.get(key, 0) + 1
     return _clean(resp.text or "")
 
@@ -119,7 +119,7 @@ async def digest(uid: int, lang: str) -> str | None:
                   f"3) 1-2 concrete, realistic tips to save money next week. Max ~10 lines, bullets start with «•», key numbers "
                   f"in <b>…</b>, no other markup, no greetings.\n\nLast 7 days spent: {total}. Previous 7 days: {before}.\n\n"
                   f"USER DATA:\n{data}")
-        body = _clean((await generate([prompt])).text or "")
+        body = _clean((await generate([prompt], purpose="weekly")).text or "")
         if body:
             return t("adv_digest_title", lang) + "\n\n" + body
     except AIError as e:

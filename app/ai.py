@@ -50,15 +50,18 @@ def _part(p) -> dict:
     return {"inline_data": {"mime_type": mime, "data": base64.b64encode(data).decode()}}
 
 
-async def _call(model: str, contents: list, json_mode: bool) -> _Resp:
+async def _call(model: str, contents: list, json_mode: bool, purpose: str = "other") -> _Resp:
     body = {"contents": [{"role": "user", "parts": [_part(p) for p in contents]}],
             "generationConfig": {"temperature": 0.1, **({"responseMimeType": "application/json"} if json_mode else {})}}
     async with _gemini().post(f"{GEMINI_API}/{model}:generateContent", json=body,
                               headers={"x-goog-api-key": settings.gemini_api_key}) as r:
         data = await r.json(content_type=None)
+    from . import aiusage
     if r.status != 200 or "error" in data:
+        aiusage.record(model, purpose, None, ok=False)
         err = data.get("error", {}) if isinstance(data, dict) else {}
         raise GeminiError(err.get("code", r.status), err.get("status", ""), err.get("message", "")[:300])
+    aiusage.record(model, purpose, data.get("usageMetadata"))
     cands = data.get("candidates") or []
     parts = (cands[0].get("content") or {}).get("parts", []) if cands else []
     return _Resp("".join(p.get("text", "") for p in parts))
@@ -222,7 +225,7 @@ def _reason(e: Exception) -> str:
     return type(e).__name__
 
 
-async def generate(contents: list, json_mode: bool = False):
+async def generate(contents: list, json_mode: bool = False, purpose: str = "other"):
     """Call Gemini, falling back to other free models when one is missing, overloaded or out of quota."""
     global _working_model
     if _gemini() is None:
@@ -230,7 +233,7 @@ async def generate(contents: list, json_mode: bool = False):
     last: Exception | None = None
     for model in _models():
         try:
-            resp = await _call(model, contents, json_mode)
+            resp = await _call(model, contents, json_mode, purpose)
             if _working_model != model:
                 log.info("Gemini model in use: %s", model)
             _working_model = model
@@ -245,7 +248,7 @@ async def generate(contents: list, json_mode: bool = False):
 
 
 async def _ask(parts: list, today: date, custom, mode: str, lang: str = "ru", default_cur: str = "UZS") -> ParseResult:
-    resp = await generate(parts + [_prompt(today, custom, mode, lang, default_cur)], json_mode=True)
+    resp = await generate(parts + [_prompt(today, custom, mode, lang, default_cur)], json_mode=True, purpose=mode)
     try:
         return _parse_json(resp.text or "{}", default_cur)
     except (ValueError, AttributeError) as e:
@@ -258,7 +261,7 @@ async def check() -> str:
     if _gemini() is None:
         return "GEMINI_API_KEY не задан / not set"
     try:
-        await generate(["Reply with the single word: ok"])
+        await generate(["Reply with the single word: ok"], purpose="check")
         return f"OK · {_working_model}"
     except AIError as e:
         return f"Ошибка / Xato: {e}"
@@ -332,7 +335,7 @@ async def monthly_tip(summary: str, lang: str) -> str | None:
         f"Mention real numbers in so'm with spaces as thousand separators.\n\n{summary}"
     )
     try:
-        resp = await generate([prompt])
+        resp = await generate([prompt], purpose="tip")
         return (resp.text or "").strip() or None
     except AIError:
         return None
