@@ -542,6 +542,22 @@ async def add_debt(body: DebtIn, user=Depends(current_user)):
     return G.debt_json(d, 0)
 
 
+@router.put("/debts/{did}")
+async def update_debt(did: int, body: DebtIn, user=Depends(current_user)):
+    from . import goals as G
+    await _check_refs(user.id, None, body.account_id)
+    try:
+        d = await G.edit_debt(user.id, did, direction=body.direction, person=body.person.strip(), amount=body.amount,
+                              interest=body.interest, currency=body.currency, account_id=body.account_id,
+                              due=body.due.isoformat() if body.due else None, note=body.note.strip())
+    except RateError:
+        raise HTTPException(503, "rate")
+    if not d:
+        raise HTTPException(404)
+    paid = (await G._sums(user.id, ("debt_pay",))).get(d.id, 0)
+    return G.debt_json(d, paid)
+
+
 @router.post("/debts/{did}/pay")
 async def pay_debt(did: int, body: MoveIn, user=Depends(current_user)):
     from . import goals as G
@@ -804,6 +820,17 @@ async def pro_status(user=Depends(current_user)):
     return {**pro.usage(user), "plans": pro.plans(), "limits": pro.limits(), "online": multicard.enabled(),
             "card": pro.manual_enabled() and not multicard.enabled(), "stars": settings.pay_stars,
             "invited": invited, "rewarded": rewarded, "ref_days": pro.REF_BONUS_DAYS, "ref_entries": pro.REF_ENTRIES}
+
+
+@router.post("/pro/trial")
+async def pro_trial(user=Depends(current_user)):
+    from . import pro
+    until = await pro.start_trial(user.id)
+    if until:
+        await svc.set_user(user.id, pro_notice="gift")
+    if not until:
+        raise HTTPException(409, "trial used")
+    return {"pro_until": until.isoformat()}
 
 
 @router.post("/pro/stars")

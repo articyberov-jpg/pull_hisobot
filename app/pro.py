@@ -69,7 +69,7 @@ async def owners_loop(bot) -> None:
 def usage(user: User) -> dict:
     today = svc.local_today().isoformat()
     fresh = user.usage_day != today
-    return {"pro": is_pro(user), "owner": is_owner(user.id),
+    return {"pro": is_pro(user), "owner": is_owner(user.id), "trial": trial_available(user), "trial_days": settings.trial_days,
             "pro_until": svc.as_utc(user.pro_until).isoformat() if is_pro(user) and user.pro_until else None,
             "ai_used": 0 if fresh else (user.usage_ai or 0), "ai_limit": settings.free_ai_daily,
             "media_used": 0 if fresh else (user.usage_media or 0), "media_limit": settings.free_media_daily}
@@ -203,10 +203,65 @@ async def check_referral(uid: int) -> None:
             log.info("bonus notice failed: %s", e)
 
 
+# ---------- free trial and end-of-Pro notices ----------
+
+async def start_trial(uid: int) -> datetime | None:
+    """settings.trial_days of Pro, once per user. None if already used, already Pro, or trials are off."""
+    if settings.trial_days <= 0:
+        return None
+    async with Session() as s:
+        user = await s.get(User, uid)
+        if not user or user.trial_used or is_pro(user):
+            return None
+        user.trial_used = True
+        user.pro_until = utcnow() + timedelta(days=settings.trial_days)
+        await s.commit()
+        return user.pro_until
+
+
+def trial_available(user: User) -> bool:
+    return settings.trial_days > 0 and not user.trial_used and not is_pro(user)
+
+
+async def _new_user_trial(uid: int) -> None:
+    await start_trial(uid)
+
+
+async def pro_notices(bot) -> None:
+    """"Pro ends tomorrow — extend?" one day before the end, and "Pro has ended" once after it (trial or paid)."""
+    from .bot import pro_keyboard
+    from .texts import t
+    now = utcnow()
+    async with Session() as s:
+        users = (await s.scalars(select(User).where(User.pro_until.is_not(None),
+                                                    User.pro_until > now - timedelta(days=2),
+                                                    User.pro_until < now + timedelta(days=1)))).all()
+    for u in users:
+        if is_owner(u.id):
+            continue
+        until = svc.as_utc(u.pro_until)
+        stamp = until.strftime("%Y%m%d%H%M")
+        if until > now:
+            key, text = f"1d:{stamp}", t("pro_ends_soon", u.lang, until=until_text(until), days=settings.trial_days)
+        else:
+            key, text = f"end:{stamp}", t("pro_ended", u.lang, ai=settings.free_ai_daily, media=settings.free_media_daily)
+        if u.pro_notice == key:
+            continue
+        try:
+            await bot.send_message(u.id, text, reply_markup=pro_keyboard(u.lang, u.id))
+        except Exception as e:
+            log.info("pro notice to %s failed: %s", u.id, e)
+        async with Session() as s:
+            x = await s.get(User, u.id)
+            x.pro_notice = key
+            await s.commit()
+
+
 def setup(bot) -> None:
     global BOT
     BOT = bot
     svc.ENTRY_HOOKS.append(check_referral)
+    svc.NEW_USER_HOOKS.append(_new_user_trial)
 
 
 async def notify_paid(pay_id: int, until, detail: str = "") -> None:

@@ -40,8 +40,11 @@ def main_keyboard(lang: str, user_id: int | None = None) -> dict:
     return {"keyboard": rows, "resize_keyboard": True, "input_field_placeholder": "tushlik 45k"}
 
 
-def pro_keyboard(lang: str, user_id: int) -> dict:
-    return inline([[(t("pro_btn", lang), web_app(apptoken.link(user_id) + "&open=pro"))]])
+def pro_keyboard(lang: str, user_id: int, trial: bool = False) -> dict:
+    rows = [[(t("pro_btn", lang), web_app(apptoken.link(user_id) + "&open=pro"))]]
+    if trial:
+        rows.insert(0, [(t("trial_btn", lang, days=settings.trial_days), "trial:go")])
+    return inline(rows)
 
 
 def lang_keyboard() -> dict:
@@ -160,6 +163,10 @@ async def cb_lang(c: CallbackQuery):
     await svc.set_user(c.from_user.id, lang=lang)
     await c.message.edit_text(t("lang_set", lang))
     await c.message.answer(t("welcome", lang, name=c.from_user.first_name or ""), reply_markup=main_keyboard(lang, c.from_user.id))
+    u = await svc.get_user(c.from_user.id)
+    if u and u.trial_used and pro.is_pro(u) and not u.pro_notice and not pro.is_owner(u.id):  # once, right after sign-up
+        await svc.set_user(u.id, pro_notice="gift")
+        await c.message.answer(t("trial_gift", lang, days=settings.trial_days, until=pro.until_text(u.pro_until)))
     await c.answer()
 
 
@@ -502,7 +509,7 @@ async def on_photo(m: Message):
 async def report_loop(bot: Bot):
     """Daily report at each user's own time (Profile → report time), weekly report on Sundays."""
     sent: dict[int, str] = {}  # user id -> date of the last report
-    reminded_debts = ""
+    reminded_debts = pro_checked = ""
     while True:
         now = svc.local_now()
         today = now.date().isoformat()
@@ -529,6 +536,12 @@ async def report_loop(bot: Bot):
             except Exception as e:  # blocked bot, deleted account...
                 log.info("report to %s failed: %s", user.id, e)
             await asyncio.sleep(0.05)
+        if 10 <= now.hour < 21 and pro_checked != now.strftime("%Y-%m-%d %H"):  # Pro ends tomorrow / has ended
+            pro_checked = now.strftime("%Y-%m-%d %H")
+            try:
+                await pro.pro_notices(bot)
+            except Exception:
+                log.exception("pro notices failed")
         if now.hour == 10 and reminded_debts != today:  # debts due tomorrow / today, once a day at 10:00
             reminded_debts = today
             try:
@@ -609,7 +622,16 @@ async def cmd_pro(m: Message):
         text = t("pro_owner", user.lang) + "\n\n" + text
     elif pro.is_pro(user):
         text = t("pro_active", user.lang, until=pro.until_text(user.pro_until)) + "\n\n" + text
-    await m.answer(text, reply_markup=pro_keyboard(user.lang, user.id))
+    await m.answer(text, reply_markup=pro_keyboard(user.lang, user.id, trial=pro.trial_available(user)))
+
+
+async def cb_trial(c: CallbackQuery):
+    user = await _user(c)
+    until = await pro.start_trial(user.id)
+    if until:
+        await svc.set_user(user.id, pro_notice="gift")
+    await c.answer()
+    await c.message.answer(t("trial_started", user.lang, until=pro.until_text(until)) if until else t("trial_used", user.lang))
 
 
 async def send_card_request(bot: Bot, user, pay) -> None:
@@ -713,7 +735,7 @@ COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd
 BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}
-CALLBACKS = [("sup:", cb_support), ("vid:", cb_tutorial), ("bc:", admin.cb_broadcast), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
+CALLBACKS = [("trial:", cb_trial), ("sup:", cb_support), ("vid:", cb_tutorial), ("bc:", admin.cb_broadcast), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
              ("cat:", cb_category_menu), ("setacc:", cb_set_account), ("acc:", cb_account_menu)]
 
 

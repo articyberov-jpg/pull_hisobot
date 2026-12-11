@@ -473,4 +473,5 @@ body.selecting #tabbar, body.selecting #fab { display: none; }
 .pz-buy { position: sticky; bottom: calc(-16px - var(--safe-b)); margin: 8px -16px calc(-16px - var(--safe-b));
   padding: 14px 16px calc(14px + var(--safe-b)); display: grid; gap: 8px; background: var(--bg);
   box-shadow: 0 -10px 18px var(--bg); }
+.pz-buy .pz-trial { background: linear-gradient(90deg, #F59E0B, #EC4899) !important; box-shadow: 0 8px 22px rgba(236, 72, 153, .3); }
 .pz-buy .btn:first-child { background: linear-gradient(90deg, #7C3AED, #6C47FF); box-shadow: 0 8px 22px rgba(108, 71, 255, .35); font-size: 16px; }

@@ -29,7 +29,7 @@ const I18N = {
     quick_ph: "masalan: tushlik 45k", expense: "Xarajat", income: "Daromad", budget: "Budjet", report: "Hisobot",
     recent: "So'nggi yozuvlar", see_all: "Hammasi", no_entries: "Hali yozuvlar yo'q. Birinchisini qo'shing!",
     history: "Tarix", search: "Qidirish", entries_n: "ta yozuv", deleted: "O'chirilganlar", back: "Orqaga",
-    today: "Bugun", yesterday: "Kecha", description: "Izoh (ixtiyoriy)", save: "Saqlash", delete: "O'chirish",
+    today: "Bugun", yesterday: "Kecha", description: "Izoh (ixtiyoriy)", save: "Saqlash", delete: "O'chirish", edit_debt: "Qarzni tahrirlash", edit: "Tahrirlash", add_comment: "Izoh qo'shish",
     restore: "Tiklash", saved: "Saqlandi", removed: "O'chirildi", restored: "Tiklandi",
     spent_in: "Sarflandi", income_label: "Daromad", highlights: "Asosiy", biggest: "Eng katta xarajat",
     forecast: "Shu sur'atda oy oxirigacha ~{x} sarflanadi", tip: "Maslahat", running: "Oy davomida jami",
@@ -78,7 +78,7 @@ const I18N = {
     pro_r_ai: "AI yozuvlar", pro_r_voice: "Ovozli xabarlar", pro_r_photo: "Chek rasmlari", pro_r_basic: "Oddiy yozuvlar va hisobotlar",
     per_day: "{n} / kun", shared_limit: "ovoz bilan birga", plan_month: "1 oy", plan_year: "1 yil", plan_m3: "3 oy", plan_m6: "6 oy",
     pz_need: "Bu Pro imkoniyati", pz_title: "Pro bilan ko'proq imkoniyat", pz_sub: "AI, ovoz va cheklar — cheklovsiz", pz_choose: "Tarifni tanlang", pz_best: "ENG FOYDALI", pz_mo: "oy",
-    pz_buy: "{p} ga sotib olish", pz_extend: "{p} ga uzaytirish", pz_once: "Bir martalik to'lov. Avtomatik yechib olinmaydi.",
+    pz_buy: "{p} ga sotib olish", pz_trial: "{n} kun bepul sinab ko'rish", pz_extend: "{p} ga uzaytirish", pz_once: "Bir martalik to'lov. Avtomatik yechib olinmaydi.",
     pz_f_ai: "AI yozuvlar cheklovsiz", pz_free_n: "Bepul: kuniga {n} ta", pz_f_voice: "Ovozli xabarlar cheklovsiz",
     pz_f_photo: "Chek rasmlari cheklovsiz", pz_f_photo_s: "Bepul: ovoz bilan umumiy limit", pz_f_excel: "Excel'ga yuklab olish",
     pz_f_excel_s: "Barcha yozuvlar jadvalda", pz_f_support: "Loyiha rivojiga yordam", pz_f_support_s: "Bepul qismi hamma uchun ochiq qoladi",
@@ -103,7 +103,7 @@ const I18N = {
     quick_ph: "например: обед 45к", expense: "Расход", income: "Доход", budget: "Бюджет", report: "Отчёт",
     recent: "Последние записи", see_all: "Все", no_entries: "Записей пока нет. Добавьте первую!",
     history: "История", search: "Поиск", entries_n: "записей", deleted: "Удалённые", back: "Назад",
-    today: "Сегодня", yesterday: "Вчера", description: "Описание (необязательно)", save: "Сохранить", delete: "Удалить",
+    today: "Сегодня", yesterday: "Вчера", description: "Описание (необязательно)", save: "Сохранить", delete: "Удалить", edit_debt: "Изменить долг", edit: "Изменить", add_comment: "Добавить комментарий",
     restore: "Восстановить", saved: "Сохранено", removed: "Удалено", restored: "Восстановлено",
     spent_in: "Потрачено", income_label: "Доход", highlights: "Главное", biggest: "Самый крупный расход",
     forecast: "При таком темпе к концу месяца уйдёт ~{x}", tip: "Совет", running: "Нарастающий итог за месяц",
@@ -152,7 +152,7 @@ const I18N = {
     pro_r_ai: "AI-записи", pro_r_voice: "Голосовые", pro_r_photo: "Фото чеков", pro_r_basic: "Простые записи и отчёты",
     per_day: "{n} / день", shared_limit: "вместе с голосом", plan_month: "1 месяц", plan_year: "1 год", plan_m3: "3 месяца", plan_m6: "6 месяцев",
     pz_need: "Это возможность Pro", pz_title: "Получите больше с Pro", pz_sub: "AI, голос и чеки — без ограничений", pz_choose: "Выберите тариф", pz_best: "ВЫГОДНЕЕ ВСЕГО", pz_mo: "мес",
-    pz_buy: "Купить за {p}", pz_extend: "Продлить за {p}", pz_once: "Разовая оплата. Автоматического продления нет.",
+    pz_buy: "Купить за {p}", pz_trial: "Попробовать {n} дней бесплатно", pz_extend: "Продлить за {p}", pz_once: "Разовая оплата. Автоматического продления нет.",
     pz_f_ai: "AI-записи без ограничений", pz_free_n: "Бесплатно: {n} в день", pz_f_voice: "Голосовые без ограничений",
     pz_f_photo: "Фото чеков без ограничений", pz_f_photo_s: "Бесплатно: общий лимит с голосом", pz_f_excel: "Выгрузка в Excel",
     pz_f_excel_s: "Все записи в таблицу", pz_f_support: "Поддержка проекта", pz_f_support_s: "Бесплатная часть остаётся открытой для всех",
@@ -860,12 +860,13 @@ async function renderDebts(box) {
   box.querySelectorAll("[data-debt]").forEach((el) => el.onclick = () => openDebtDetail([...d.debts, ...d.closed_debts].find((x) => x.id == el.dataset.debt)));
 }
 
-function openDebtSheet(_debt, dir = "owe") {
-  const st = { direction: dir, interest: false };
+function openDebtSheet(debt, dir = "owe") {
+  const st = { direction: debt?.direction || dir, interest: !!debt?.interest };
+  let first = !!debt;
   openSheet("", (root) => {
     const draw = () => {
       const keep = {}; root.querySelectorAll("[data-keep]").forEach((el) => keep[el.id] = el.value);
-      root.innerHTML = `<div class="sheet-title">${L("add_debt")}</div>
+      root.innerHTML = `<div class="sheet-title">${debt ? L("edit_debt") : L("add_debt")}</div>
         <div class="seg" id="d-dir"><button data-d="owe" class="${st.direction === "owe" ? "on" : ""}">${L("i_owe")}</button><button data-d="lent" class="${st.direction === "lent" ? "on" : ""}">${L("owed_me")}</button></div>
         <div class="f-label">${st.direction === "owe" ? L("creditor") : L("debtor")}</div><input class="field" id="d-person" data-keep maxlength="64" placeholder="${L("person_ph")}">
         <div class="two"><div><div class="f-label">${L("amount")}</div><input class="field" id="d-amt" data-keep inputmode="decimal" placeholder="0"></div>
@@ -876,7 +877,12 @@ function openDebtSheet(_debt, dir = "owe") {
         ${st.interest ? `<div class="f-label">${L("interest")}</div><input class="field" id="d-int" data-keep inputmode="decimal" placeholder="0">` : ""}
         <div class="f-label">${L("due_date")}</div>${dateField("d-due", "", { clear: true, keep: true })}
         <div class="f-label">${L("comment")}</div><textarea class="field" id="d-note" data-keep rows="2" maxlength="300" placeholder="${L("note_ph")}"></textarea>
-        <button class="btn" id="d-save" disabled>${L("add_debt")}</button>`;
+        <button class="btn" id="d-save" disabled>${debt ? L("save") : L("add_debt")}</button>`;
+      if (first) {  // editing: fill in the debt once
+        first = false;
+        Object.assign(keep, { "d-person": debt.person, "d-amt": fmt(debt.amount), "d-cur": debt.currency, "d-acc": debt.account_id || "",
+          "d-int": debt.interest ? fmt(debt.interest) : "", "d-due": debt.due || "", "d-note": debt.note || "" });
+      }
       Object.entries(keep).forEach(([id, v]) => { const el = root.querySelector("#" + id); if (el) el.value = v; });
       refreshDateBtns(root);
       bindNum($("#d-amt", root)); if (st.interest) bindNum($("#d-int", root));
@@ -889,7 +895,7 @@ function openDebtSheet(_debt, dir = "owe") {
         const body = { direction: st.direction, person: $("#d-person", root).value.trim(), amount: numVal($("#d-amt", root)),
           interest: st.interest ? numVal($("#d-int", root)) : 0, currency: $("#d-cur", root).value, account_id: +$("#d-acc", root).value || null,
           due: $("#d-due", root).value || null, note: $("#d-note", root).value.trim() };
-        try { await api("/api/debts", { method: "POST", json: body }); tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); closeSheet(); go("debts"); }
+        try { await api(debt ? `/api/debts/${debt.id}` : "/api/debts", { method: debt ? "PUT" : "POST", json: body }); tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); closeSheet(); go("debts"); }
         catch (e) { btn.disabled = false; toast("Error"); }
       };
     };
@@ -907,11 +913,14 @@ function openDebtDetail(x) {
         ${x.paid ? `<div class="row"><div class="grow">${x.direction === "owe" ? L("debt_pay") : L("debt_got")}</div><b>${money(x.paid, x.currency)}</b></div>` : ""}
         <div class="row"><div class="grow">${L("debt_left")}</div><b class="${x.direction === "lent" ? "pos" : "neg"}">${money(x.left, x.currency)}</b></div>
         ${acc ? `<div class="row"><div class="grow muted">${x.direction === "owe" ? L("credit_to") : L("debit_from")}</div><span>${esc(acc.name)}</span></div>` : ""}
-        ${x.note ? `<div class="row"><div class="grow muted">${esc(x.note)}</div></div>` : ""}</div>
+        <div class="row link" id="dd-note"><div class="grow ${x.note ? "" : "muted"}">💬 ${x.note ? esc(x.note) : L("add_comment")}</div><span class="muted">✏️</span></div></div>
       <div class="goal-bar" style="margin:12px 4px"><i style="width:${x.progress}%;background:var(--primary)"></i></div>
       ${x.closed ? "" : `<button class="btn" id="dd-pay">${x.direction === "owe" ? L("debt_pay") : L("debt_got")}</button>
       <div class="two" style="margin-top:8px"><button class="btn ghost" id="dd-close">✓ ${L("debt_close")}</button><button class="btn danger" id="dd-del">${L("delete")}</button></div>`}
-      ${x.closed ? `<button class="btn danger" id="dd-del">${L("delete")}</button>` : ""}`;
+      ${x.closed ? `<button class="btn danger" id="dd-del">${L("delete")}</button>` : ""}
+      <button class="btn ghost" id="dd-edit" style="margin-top:8px">✏️ ${L("edit")}</button>`;
+    $("#dd-edit", root).onclick = () => openDebtSheet(x);
+    $("#dd-note", root).onclick = () => { openDebtSheet(x); setTimeout(() => $("#d-note")?.focus(), 250); };
     $("#dd-pay", root) && ($("#dd-pay", root).onclick = () => openMoveSheet({ title: `${x.person}: ${x.direction === "owe" ? L("debt_pay") : L("debt_got")}`, cur: x.currency,
       accLabel: x.direction === "owe" ? L("from_card") : L("to_card"), url: `/api/debts/${x.id}/pay`, preset: x.currency === "UZS" ? x.left : 0, after: "debts" }));
     $("#dd-close", root) && ($("#dd-close", root).onclick = async () => { await api(`/api/debts/${x.id}/close`, { method: "POST" }); toast(L("saved")); closeSheet(); go("debts"); });
@@ -1140,7 +1149,8 @@ async function openPro() {
       <svg class="chev" viewBox="0 0 24 24" style="width:18px"><path d="M9 6l6 6-6 6"/></svg></div></div>
     ${P.owner ? "" : `<div class="pz-note">${L("pz_once")}${P.online ? "<br>Payme · Click · Uzum · Humo · Uzcard · Visa" : ""}</div>
     <div class="pz-buy">
-      <button class="btn" id="pz-pay" ${canPay ? "" : "disabled"}></button>
+      ${P.trial ? `<button class="btn pz-trial" id="pz-trial">🎁 ${L("pz_trial", { n: P.trial_days })}</button>` : ""}
+      <button class="btn${P.trial ? " ghost" : ""}" id="pz-pay" ${canPay ? "" : "disabled"}></button>
       ${P.stars ? `<button class="btn ghost" id="pz-stars"></button>` : ""}
     </div>`}</div>`;
   const body = $("#sheet-body");
@@ -1152,6 +1162,11 @@ async function openPro() {
   };
   paint();
   $("#pro-ref", body).onclick = shareBot;
+  if ($("#pz-trial", body)) $("#pz-trial", body).onclick = async (ev) => {
+    ev.currentTarget.disabled = true; haptic("medium");
+    try { await api("/api/pro/trial", { method: "POST" }); tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("pro_on")); await reloadMe(); closeSheet(); render(); }
+    catch (e) { toast("Error " + e.message); ev.currentTarget.disabled = false; }
+  };
   body.querySelectorAll(".pz-plan").forEach((b) => b.onclick = () => { haptic(); sel = b.dataset.plan; paint(); });
   if ($("#pz-stars", body)) $("#pz-stars", body).onclick = async () => {
     haptic("medium");

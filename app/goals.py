@@ -126,6 +126,28 @@ async def create_debt(uid: int, **fields) -> Debt:
         return d
 
 
+async def edit_debt(uid: int, did: int, **fields) -> Debt | None:
+    """Change a debt. Its effect on the card (the "debt_open" move) is rebuilt from the new amount, card and direction."""
+    from sqlalchemy import delete
+    async with Session() as s:
+        d = await s.get(Debt, did)
+        if not d or d.user_id != uid:
+            return None
+        for k, v in fields.items():
+            setattr(d, k, v)
+        await s.execute(delete(Move).where(Move.user_id == uid, Move.kind == "debt_open", Move.ref_id == did))
+        if d.account_id:
+            uzs = await to_uzs(d.amount, d.currency)
+            s.add(Move(user_id=uid, kind="debt_open", ref_id=d.id, account_id=d.account_id, amount=d.amount,
+                       amount_uzs=uzs if d.direction == "owe" else -uzs))
+        await s.commit()
+    paid = (await _sums(uid, ("debt_pay",))).get(did, 0)
+    d = await get_debt(uid, did)
+    if d and d.closed != (paid >= d.amount + (d.interest or 0) - 0.005):
+        d = await set_debt(uid, did, closed=not d.closed)
+    return d
+
+
 async def pay_debt(uid: int, d: Debt, amount: float, account_id: int | None) -> dict:
     """A payment on the debt: I pay back (card −) or I get paid back (card +). Closes the debt when fully paid."""
     uzs = await to_uzs(amount, d.currency)

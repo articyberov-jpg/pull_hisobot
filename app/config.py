@@ -39,6 +39,7 @@ class Settings:
     free_goals: int = int(os.getenv("FREE_GOALS") or 0)
     free_cat_budgets: bool = (os.getenv("FREE_CAT_BUDGETS") or "1").lower() in ("1", "true", "yes", "on")
     free_ai_daily: int = int(os.getenv("FREE_AI_DAILY") or 10)
+    trial_days: int = int(os.getenv("TRIAL_DAYS") or 7)  # free Pro for new users (0 = off)
     free_media_daily: int = int(os.getenv("FREE_MEDIA_DAILY") or 2)
     pay_card: str = os.getenv("PAY_CARD", "")  # card number for transfers, e.g. "8600 1234 5678 9012"
     pay_card_name: str = os.getenv("PAY_CARD_NAME", "")  # card holder shown to the payer

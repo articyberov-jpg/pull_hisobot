@@ -36,6 +36,8 @@ class User(Base):
     usage_ai: Mapped[int | None] = mapped_column(Integer, nullable=True, default=0)  # AI text entries today
     usage_media: Mapped[int | None] = mapped_column(Integer, nullable=True, default=0)  # voice + receipt photos today
     ref_rewarded: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)  # inviter got the bonus
+    trial_used: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)  # the free Pro trial was given
+    pro_notice: Mapped[str | None] = mapped_column(String(48), nullable=True)  # last Pro notice sent ("1d:<until>", "end:<until>")
     subcats_seeded: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
 
 
@@ -185,7 +187,8 @@ async def init_db() -> None:
                                        ("pin_hash", "VARCHAR(64)"), ("referred_by", "BIGINT"),
                                        ("pro_until", "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "DATETIME"),
                                        ("usage_day", "VARCHAR(10)"), ("usage_ai", "INTEGER"), ("usage_media", "INTEGER"),
-                                       ("ref_rewarded", "BOOLEAN"), ("subcats_seeded", "BOOLEAN")))):
+                                       ("ref_rewarded", "BOOLEAN"), ("subcats_seeded", "BOOLEAN"),
+                                       ("trial_used", "BOOLEAN"), ("pro_notice", "VARCHAR(48)")))):
             existing = await conn.run_sync(lambda c, t=table: {col["name"] for col in inspect(c).get_columns(t)})
             for name, ddl in cols:
                 if name not in existing:
