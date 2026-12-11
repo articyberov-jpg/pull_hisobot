@@ -635,3 +635,11 @@ body[data-bg="confetti"]::after { content: ""; position: fixed; inset: 0; z-inde
 .adv-msg .sup-t { display: block; font-size: 10.5px; opacity: .6; margin-top: 3px; text-align: right; }
 .adv-msg .sup-from { display: block; font-size: 11px; color: var(--primary); margin-bottom: 2px; }
 #sup-in { resize: none; }
+
+.chat-hint { position: relative; margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: var(--primary-soft); font-size: 13.5px; }
+.chat-hint b { display: block; margin-bottom: 2px; padding-right: 22px; }
+.chat-hint span { color: var(--hint); }
+.chat-hint .hint-ex { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
+.chat-hint code { background: var(--card); border-radius: 10px; padding: 5px 9px; font: 600 12.5px/1.2 inherit; font-family: inherit; color: var(--primary); }
+.chat-hint small { color: var(--hint); font-size: 12px; }
+.chat-hint .x { position: absolute; top: 8px; right: 10px; color: var(--hint); font-size: 13px; padding: 4px; }

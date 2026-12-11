@@ -81,7 +81,7 @@ const I18N = {
     pz_buy: "{p} ga sotib olish", pz_offer: "To'lov orqali siz ommaviy ofertani qabul qilasiz", legal_offer: "Ommaviy oferta",
     legal_privacy: "Maxfiylik siyosati", legal_privacy_s: "Barcha ma'lumotlar maxfiy saqlanadi", thanks: "Biz bilan ekaningiz uchun rahmat!", close: "Yopish", pz_f_adv: "AI maslahatchi", pz_f_adv_s: "Haftalik tahlil va xarajatlar haqida savollar",
     pz_f_rec: "Doimiy to'lovlar", pz_f_rec_s: "Ijara, internet, kredit — o'zi yoziladi va eslatadi",
-    advisor: "AI maslahatchi", notif: "Bildirishnomalar", accent: "Rang mavzusi", bg: "Fon", look: "Ko'rinish", sup_title: "Yordam chati", sup_sub: "Bizga yozing — shu yerda javob beramiz", sup_hint: "Odatda bir kun ichida javob beramiz", sup_ph: "Savol yoki muammoni yozing…", sup_hello: "Assalomu alaykum! 👋 Nima bo'lganini yoki taklifingizni yozing. Javob shu yerga va bot chatiga keladi.", sup_team: "Yordam xizmati", sup_sent: "✅ Yuborildi", sup_fail: "Yuborib bo'lmadi, keyinroq urinib ko'ring", sup_off: "Yordam xizmati hali ulanmagan", done: "Tayyor", acc_sample: "Oziq-ovqat", acc_violet: "Binafsha", acc_pink: "Pushti", acc_blue: "Ko'k", acc_green: "Yashil", acc_orange: "To'q sariq", acc_teal: "Feruza", acc_graphite: "Grafit", bg_none: "fonsiz", bg_aurora: "Shafaq", bg_sunset: "Quyosh botishi", bg_ocean: "Okean", bg_mint: "Yalpiz", bg_lavender: "Lavanda", bg_doodle: "Naqsh", bg_peach: "Shaftoli", bg_sky: "Osmon", bg_sakura: "Sakura", bg_forest: "O'rmon", bg_candy: "Karamel", bg_night: "Tun", bg_ornament: "Ornament", bg_confetti: "Konfetti", bg_pro_note: "Yana 11 ta fon Pro'da mavjud", pz_f_bg: "Chiroyli fonlar", pz_f_bg_s: "11 ta qo'shimcha fon va naqsh", notif_off: "O'chirilgan", adv_card_s: "Xarajatlaringiz haqida so'rang yoki hafta tahlilini oling", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
+    advisor: "AI maslahatchi", notif: "Bildirishnomalar", accent: "Rang mavzusi", bg: "Fon", look: "Ko'rinish", hint_title: "Bot chatidan ham bo'ladi", hint_goals: "Botga summa va maqsad nomini yozing, masalan:", hint_debts: "Botga kimga va qancha ekanini yozing, masalan:", hint_voice: "Ovozli xabar bilan ham ishlaydi", sup_title: "Yordam chati", sup_sub: "Bizga yozing — shu yerda javob beramiz", sup_hint: "Odatda bir kun ichida javob beramiz", sup_ph: "Savol yoki muammoni yozing…", sup_hello: "Assalomu alaykum! 👋 Nima bo'lganini yoki taklifingizni yozing. Javob shu yerga va bot chatiga keladi.", sup_team: "Yordam xizmati", sup_sent: "✅ Yuborildi", sup_fail: "Yuborib bo'lmadi, keyinroq urinib ko'ring", sup_off: "Yordam xizmati hali ulanmagan", done: "Tayyor", acc_sample: "Oziq-ovqat", acc_violet: "Binafsha", acc_pink: "Pushti", acc_blue: "Ko'k", acc_green: "Yashil", acc_orange: "To'q sariq", acc_teal: "Feruza", acc_graphite: "Grafit", bg_none: "fonsiz", bg_aurora: "Shafaq", bg_sunset: "Quyosh botishi", bg_ocean: "Okean", bg_mint: "Yalpiz", bg_lavender: "Lavanda", bg_doodle: "Naqsh", bg_peach: "Shaftoli", bg_sky: "Osmon", bg_sakura: "Sakura", bg_forest: "O'rmon", bg_candy: "Karamel", bg_night: "Tun", bg_ornament: "Ornament", bg_confetti: "Konfetti", bg_pro_note: "Yana 11 ta fon Pro'da mavjud", pz_f_bg: "Chiroyli fonlar", pz_f_bg_s: "11 ta qo'shimcha fon va naqsh", notif_off: "O'chirilgan", adv_card_s: "Xarajatlaringiz haqida so'rang yoki hafta tahlilini oling", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
     adv_examples: "Shu oyda kafega qancha ketdi?|Qayerda tejashim mumkin?|Bu oyni o'tgan oy bilan solishtir|Eng katta xarajatlarim qaysi?",
     adv_week_btn: "Hafta tahlili", adv_ph: "Savol yozing...", adv_pro_note: "Maslahatchi — Pro imkoniyati", adv_fail: "Hozir javob bera olmadim, keyinroq urinib ko'ring",
     adv_limit: "Bugungi savollar limiti tugadi", adv_week_empty: "Bu hafta yozuvlar yo'q",
@@ -167,7 +167,7 @@ const I18N = {
     pz_buy: "Купить за {p}", pz_offer: "Оплачивая, вы принимаете публичную оферту", legal_offer: "Публичная оферта",
     legal_privacy: "Политика конфиденциальности", legal_privacy_s: "Все данные хранятся конфиденциально", thanks: "Спасибо, что вы с нами!", close: "Закрыть", pz_f_adv: "ИИ-советник", pz_f_adv_s: "Разбор недели и ответы на вопросы о тратах",
     pz_f_rec: "Регулярные платежи", pz_f_rec_s: "Аренда, интернет, кредит — записываются сами и напоминают",
-    advisor: "ИИ-советник", notif: "Уведомления", accent: "Цвет оформления", bg: "Фон", look: "Оформление", sup_title: "Чат поддержки", sup_sub: "Напишите нам — ответим здесь", sup_hint: "Обычно отвечаем в течение дня", sup_ph: "Опишите вопрос или проблему…", sup_hello: "Здравствуйте! 👋 Напишите, что случилось или что хотите предложить. Ответ придёт сюда и в чат с ботом.", sup_team: "Поддержка", sup_sent: "✅ Отправлено", sup_fail: "Не удалось отправить, попробуйте позже", sup_off: "Поддержка пока не подключена", done: "Готово", acc_sample: "Продукты", acc_violet: "Фиолетовый", acc_pink: "Розовый", acc_blue: "Синий", acc_green: "Зелёный", acc_orange: "Оранжевый", acc_teal: "Бирюзовый", acc_graphite: "Графит", bg_none: "без фона", bg_aurora: "Сияние", bg_sunset: "Закат", bg_ocean: "Океан", bg_mint: "Мята", bg_lavender: "Лаванда", bg_doodle: "Узор", bg_peach: "Персик", bg_sky: "Небо", bg_sakura: "Сакура", bg_forest: "Лес", bg_candy: "Карамель", bg_night: "Ночь", bg_ornament: "Орнамент", bg_confetti: "Конфетти", bg_pro_note: "Ещё 11 фонов доступны в Pro", pz_f_bg: "Красивые фоны", pz_f_bg_s: "11 дополнительных фонов и узоров", notif_off: "Выключены", adv_card_s: "Спросите о своих тратах или получите разбор недели", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
+    advisor: "ИИ-советник", notif: "Уведомления", accent: "Цвет оформления", bg: "Фон", look: "Оформление", hint_title: "Можно прямо из чата с ботом", hint_goals: "Напишите боту сумму и название цели, например:", hint_debts: "Напишите боту, кому и сколько, например:", hint_voice: "Голосовым тоже работает", sup_title: "Чат поддержки", sup_sub: "Напишите нам — ответим здесь", sup_hint: "Обычно отвечаем в течение дня", sup_ph: "Опишите вопрос или проблему…", sup_hello: "Здравствуйте! 👋 Напишите, что случилось или что хотите предложить. Ответ придёт сюда и в чат с ботом.", sup_team: "Поддержка", sup_sent: "✅ Отправлено", sup_fail: "Не удалось отправить, попробуйте позже", sup_off: "Поддержка пока не подключена", done: "Готово", acc_sample: "Продукты", acc_violet: "Фиолетовый", acc_pink: "Розовый", acc_blue: "Синий", acc_green: "Зелёный", acc_orange: "Оранжевый", acc_teal: "Бирюзовый", acc_graphite: "Графит", bg_none: "без фона", bg_aurora: "Сияние", bg_sunset: "Закат", bg_ocean: "Океан", bg_mint: "Мята", bg_lavender: "Лаванда", bg_doodle: "Узор", bg_peach: "Персик", bg_sky: "Небо", bg_sakura: "Сакура", bg_forest: "Лес", bg_candy: "Карамель", bg_night: "Ночь", bg_ornament: "Орнамент", bg_confetti: "Конфетти", bg_pro_note: "Ещё 11 фонов доступны в Pro", pz_f_bg: "Красивые фоны", pz_f_bg_s: "11 дополнительных фонов и узоров", notif_off: "Выключены", adv_card_s: "Спросите о своих тратах или получите разбор недели", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
     adv_examples: "Сколько ушло на кафе в этом месяце?|Где я могу сэкономить?|Сравни этот месяц с прошлым|Мои самые большие траты?",
     adv_week_btn: "Разбор недели", adv_ph: "Напишите вопрос...", adv_pro_note: "ИИ-советник — возможность Pro", adv_fail: "Сейчас не получилось ответить, попробуйте позже",
     adv_limit: "Лимит вопросов на сегодня закончился", adv_week_empty: "За неделю записей нет",
@@ -783,6 +783,23 @@ function bindNum(el) {  // "1500000" -> "1 500 000" while typing
 
 async function loadGoals() { S.gd = await api("/api/goals"); return S.gd; }
 
+// "You can also do this from the chat": examples of bot phrases, shown under goals and debts until dismissed.
+function chatHint(kind, goalName) {
+  if (localStorage.getItem("hint_" + kind) === "off") return "";
+  const n = esc((goalName || "iPhone").split(" ")[0]);
+  const ex = kind === "goals"
+    ? (S.lang === "ru" ? [`отложил 100к на ${n}`, `коплю на ${n} 50 тысяч`] : [`${n} uchun 100k yig'dim`, `${n} uchun 50 ming jamg'ardim`])
+    : (S.lang === "ru" ? ["дал в долг Азизу 200к", "взял в долг у Сардора 1 млн", "Азиз вернул 50к"] : ["qarzga berdim Aziz 200k", "qarz oldim Sardor 1 mln", "Aziz qarzni qaytardi 50k"]);
+  return `<div class="chat-hint" data-hint="${kind}"><button class="x" data-hint-x="${kind}" aria-label="close">✕</button>
+    <b>💬 ${L("hint_title")}</b><span>${L(kind === "goals" ? "hint_goals" : "hint_debts")}</span>
+    <div class="hint-ex">${ex.map((e) => `<code>${e}</code>`).join("")}</div><small>🎤 ${L("hint_voice")}</small></div>`;
+}
+function bindChatHint(box) {
+  box.querySelectorAll("[data-hint-x]").forEach((b) => b.onclick = (e) => {
+    e.stopPropagation(); localStorage.setItem("hint_" + b.dataset.hintX, "off"); b.closest(".chat-hint").remove();
+  });
+}
+
 async function renderGoals(box) {
   const d = await loadGoals();
   if (!d.goals.length) {
@@ -801,8 +818,9 @@ async function renderGoals(box) {
         <span>${L("goal_saved_of", { a: money(g.saved, g.currency), b: money(g.target, g.currency) })}</span></div><div class="goal-pct">${g.progress}%</div></div>
       <div class="goal-bar"><i style="width:${g.progress}%"></i></div>
       ${meta ? `<div class="goal-meta">${meta}${g.deadline ? ` · ${dmy(g.deadline)}` : ""}</div>` : ""}</div>`;
-  }).join("") + `<button class="btn ghost" id="g-new" style="margin-top:4px">＋ ${L("new_goal")}</button>`;
+  }).join("") + `<button class="btn ghost" id="g-new" style="margin-top:4px">＋ ${L("new_goal")}</button>` + chatHint("goals", d.goals[0].name);
   $("#g-new").onclick = () => openGoalSheet(null);
+  bindChatHint(box);
   box.querySelectorAll("[data-goal]").forEach((el) => el.onclick = () => openGoalDetail(d.goals.find((g) => g.id == el.dataset.goal)));
 }
 
@@ -888,9 +906,10 @@ async function renderDebts(box) {
   const section = (title, list, cls) => list.length ? `<div class="section-title">${title} <span class="${cls}" style="letter-spacing:0">${list.some((x) => x.currency !== "UZS") ? "" : money(sumUZS(list), "UZS")}</span></div><div class="card">${list.map(row).join("")}</div>` : "";
   box.innerHTML = (d.debts.length ? section(L("i_owe"), owe, "neg") + section(L("owed_me"), lent, "pos")
       : `<div class="empty-card"><div style="font-size:42px">🤝</div><div class="muted">${L("debts_empty")}</div></div>`)
-    + `<button class="btn ghost" id="d-new" style="margin-top:12px">＋ ${L("add_debt")}</button>`
+    + `<button class="btn ghost" id="d-new" style="margin-top:12px">＋ ${L("add_debt")}</button>` + chatHint("debts")
     + (d.closed_debts.length ? `<details class="closed"><summary>${L("closed_debts")} (${d.closed_debts.length})</summary><div class="card">${d.closed_debts.map(row).join("")}</div></details>` : "");
   $("#d-new").onclick = () => openDebtSheet(null);
+  bindChatHint(box);
   box.querySelectorAll("[data-debt]").forEach((el) => el.onclick = () => openDebtDetail([...d.debts, ...d.closed_debts].find((x) => x.id == el.dataset.debt)));
 }
 

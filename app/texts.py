@@ -287,6 +287,11 @@ T = {
     "debt_saved_owe": {"uz": "🤝 Qarz olindi: <b>{person}</b> — {amount}", "ru": "🤝 Взяли в долг: <b>{person}</b> — {amount}"},
     "debt_paid": {"uz": "✅ Qarz bo'yicha to'lov: <b>{person}</b> — {amount}. Qoldi: {left}", "ru": "✅ Платёж по долгу: <b>{person}</b> — {amount}. Осталось: {left}"},
     "debt_closed": {"uz": "🎉 Qarz to'liq yopildi: <b>{person}</b>", "ru": "🎉 Долг закрыт полностью: <b>{person}</b>"},
+    "goal_first_hint": {
+        "uz": "🎯 «{name}» maqsadi yaratildi!\n\nEndi uni shu chatdan to'ldirish mumkin — summa va maqsad nomini yozing:\n"
+              "• <i>{word} uchun 100k yig'dim</i>\n• <i>{word} uchun 50 ming jamg'ardim</i>\n\n🎤 Ovozli xabar bilan ham ishlaydi.",
+        "ru": "🎯 Цель «{name}» создана!\n\nТеперь её можно пополнять прямо из этого чата — напишите сумму и название цели:\n"
+              "• <i>отложил 100к на {word}</i>\n• <i>коплю на {word} 50 тысяч</i>\n\n🎤 Голосовым тоже работает."},
     "goal_saved": {"uz": "🎯 «{goal}» maqsadiga qo'shildi: {amount}. Yig'ildi: {saved} / {target} ({pct}%)", "ru": "🎯 Отложено на «{goal}»: {amount}. Накоплено: {saved} из {target} ({pct}%)"},
     "goal_none": {"uz": "🎯 Hali maqsad yo'q. Pastdagi tugma orqali maqsad yarating, so'ng «100k iPhone uchun yig'dim» deb yozing.",
                   "ru": "🎯 Целей пока нет. Создайте цель кнопкой ниже, потом пишите: «отложил 100к на iPhone»."},

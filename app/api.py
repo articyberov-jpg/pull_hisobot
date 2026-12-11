@@ -475,7 +475,16 @@ async def add_goal(body: GoalIn, user=Depends(current_user)):
     lim = pro.limits()["goals"]
     if lim and not pro.is_pro(user) and len([x for x in await G.goals(user.id) if not x.get("archived")]) >= lim:
         raise HTTPException(402, "pro")
+    first = not await G.goals(user.id)
     g = await G.save_goal(user.id, None, **_goal_fields(body))
+    if first:  # teach the chat phrase right away, with the goal's own name
+        try:
+            from .texts import t as tr
+            import html as _h
+            word = _h.escape(g.name.split()[0]) if g.name.strip() else "iPhone"
+            await _bot().send_message(user.id, tr("goal_first_hint", user.lang, name=_h.escape(g.name), word=word))
+        except Exception as e:
+            import logging; logging.getLogger(__name__).info("goal hint not sent: %s", e)
     return G.goal_json(g, 0)
 
 
