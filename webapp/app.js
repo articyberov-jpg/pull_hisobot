@@ -1895,8 +1895,7 @@ function bioUnlock(onFail) {
     if (!ok || !secret) { onFail?.(); return; }
     try {
       const r = await api("/api/bio/verify", { method: "POST", json: { secret } });
-      tg?.HapticFeedback?.notificationOccurred?.("success");
-      sessionStorage.setItem("ph_pin", r.token); document.body.classList.remove("locked"); S.preMe = r.me || null; S.preSumData = r.summary || null; boot();
+      unlockOk(r);
     } catch (e) { onFail?.(); }
   });
 }
@@ -1940,13 +1939,21 @@ function openSecurity() {
   openSheet("", (root) => bioInit(() => draw(root)));
 }
 
+// Right PIN or fingerprint: a short green tick, then the app (its data came with the answer).
+function unlockOk(r) {
+  sessionStorage.setItem("ph_pin", r.token); S.preMe = r.me || null; S.preSumData = r.summary || null;
+  tg?.HapticFeedback?.notificationOccurred?.("success");
+  $("#view").innerHTML = `<div class="unlock-ok"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg>
+    <div>${S.lang === "ru" ? "Готово" : "Tayyor"}</div></div>`;
+  setTimeout(() => { document.body.classList.remove("locked"); boot(); }, 520);
+}
 function showLock() {
   document.body.classList.add("locked");
   const v = $("#view");
   const pad = pinPad(L("pin_enter"), async (code, root) => {
     try {
       const r = await api("/api/pin/verify", { method: "POST", json: { pin: code } });
-      sessionStorage.setItem("ph_pin", r.token); document.body.classList.remove("locked"); S.preMe = r.me || null; S.preSumData = r.summary || null; boot();
+      unlockOk(r);
     } catch (e) {
       tg?.HapticFeedback?.notificationOccurred?.("error");
       $("#pin-msg", root).textContent = e.message.startsWith("429") ? "⏳ 5 min" : L("pin_wrong");
