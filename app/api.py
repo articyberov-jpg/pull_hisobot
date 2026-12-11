@@ -1140,8 +1140,9 @@ async def pro_status(user=Depends(current_user)):
         rewarded = await s.scalar(select(func.count()).select_from(User).where(
             User.referred_by == user.id, User.ref_rewarded.is_(True))) or 0
     from . import multicard
-    return {**pro.usage(user), "plans": pro.plans(), "limits": pro.limits(), "online": multicard.enabled(),
-            "card": pro.manual_enabled() and not multicard.enabled(), "stars": settings.pay_stars,
+    online = multicard.enabled() and not settings.pay_link  # a Click / payment link set in .env wins over Multicard
+    return {**pro.usage(user), "plans": pro.plans(), "limits": pro.limits(), "online": online,
+            "card": pro.manual_enabled() and not online, "manual": pro.manual_enabled(), "stars": settings.pay_stars,
             "invited": invited, "rewarded": rewarded, "ref_days": pro.REF_BONUS_DAYS, "ref_entries": pro.REF_ENTRIES}
 
 

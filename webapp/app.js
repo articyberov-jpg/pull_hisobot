@@ -1887,8 +1887,9 @@ async function openPro() {
   if ($("#pz-pay", body) && canPay) $("#pz-pay", body).onclick = async (ev) => {
     const b = ev.currentTarget; haptic("medium"); b.disabled = true;
     try {
-      if (P.online) {
-        const { url } = await api("/api/pro/online", { method: "POST", json: { plan: sel } });
+      let url = "";
+      if (P.online) url = (await api("/api/pro/online", { method: "POST", json: { plan: sel } }).catch((e) => { if (!P.manual) throw e; return {}; })).url;
+      if (url) {
         if (tg?.openLink) tg.openLink(url); else window.open(url);
         toast(L("pay_opened"));
       } else {
