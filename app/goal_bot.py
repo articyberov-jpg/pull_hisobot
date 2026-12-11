@@ -5,7 +5,7 @@ import html
 import re
 
 from . import apptoken, emoji, goals as G, services as svc
-from .ai import _AMOUNT_RE, _currency_of, _to_float, _to_int
+from .ai import _AMOUNT_RE, _currency_of, _to_float, _to_int, spoken_numbers
 from .texts import money, t
 
 LENT = re.compile(r"\b(дал\w*|одолжил\w*)\b.*\b(в )?(долг|займ)\b|\b(в )?(долг|займ)\b.*\b(дал\w*|одолжил\w*)\b"
@@ -14,7 +14,7 @@ LENT = re.compile(r"\b(дал\w*|одолжил\w*)\b.*\b(в )?(долг|зай�
 OWE = re.compile(r"\bвзял\w*\b.*\b(в )?(долг|займ)\b|\b(в )?(долг|займ)\b.*\bвзял\w*|\bзанял\w*\b.*\bу\b|\bодолжил\w*\b.*\bу\b"
                  r"|\b[qk]arz\w*\b.*\boldi|\boldi\w*\b.*\b[qk]arz|\b[qk]arz \w+dan\b|\b\w+dan [qk]arz\b", re.I)
 DEBT_RU = re.compile(r"\bв долг\b|^\s*(долг|займ)\s+(?!у\b|от\b|за\b|по\b)\w+[уюе]\b", re.I)  # "в долг Алишеру", "Долг Азизу 28000": we lent
-OWE_RU = re.compile(r"^\s*(долг|займ)\s+(у|от)\b", re.I)  # "долг у Азиза 50к": we owe
+OWE_RU = re.compile(r"^\s*(долг|займ)\s+(у|от)\b|\bдолж(ен|на)\b", re.I)  # "долг у Азиза 50к": we owe
 
 _UZ_CYR = re.compile(r"[ўқғҳ]|\b[қк]арз|\b[qk]arz|бердим|олдим", re.I)
 
@@ -23,14 +23,14 @@ def latin(text: str) -> str:  # "қарз Алишерга" -> "qarz alisherga"
     from .texts import uz_latin
     return uz_latin(text)
 GOT_BACK = re.compile(r"\bвернул\w* мне\b|\bмне вернул\w*|\bотдал\w* мне\b|qarzni qaytardi|\bqaytardi\b", re.I)
-PAID_BACK = re.compile(r"\b(вернул|вернула|отдал|отдала|погасил\w*)\b.*\bдолг|\bдолг\b.*\b(вернул|отдал)\w*|qarz(ni|imni)? (qaytardim|to'ladim|uzdim)", re.I)
-SAVE = re.compile(r"\bотлож\w*|\bотклад\w*|\bв копилк\w*|\bна цел\w*|\bнакопил\w*|\bкоплю\b|\bсэкономил\w*|\bположил\w* на\b"
+PAID_BACK = re.compile(r"\b(вернул|вернула|отдал|отдала|погасил\w*)\b.*\bдолг|\bдолг\b.*\b(вернул|отдал)\w*|qarz(ni|imni)? (qaytardim|to'ladim|uzdim)|\bqaytardim\b|\bqaytarib berdim", re.I)
+SAVE = re.compile(r"\bотлож\w*|\bотклад\w*|\bв копилк\w*|\bкопилк\w*|\bна цел\w*|\bнакопил\w*|\bкоплю\b|\bсэкономил\w*|\bположил\w* на\b"
                   r"|jamg'?ard\w*|jamg'?arma\w*|yig'?dim|yig'?ib qo'?ydim|chetga qo'?ydim|maqsad\w*ga\b|maqsad\w* uchun", re.I)
 STOP = {"дал", "дала", "одолжил", "одолжила", "в", "долг", "взял", "взяла", "занял", "заняла", "у", "мне", "вернул",
         "вернула", "отдал", "отдала", "погасил", "погасила", "qarz", "qarzga", "berdim", "oldim", "qarzni", "qaytardi",
         "qaytardim", "to'ladim", "uzdim", "qarzimni", "karz", "karzga", "займ", "займа", "пластика", "пластик",
         "карты", "картой", "карте", "карту", "по", "наличными", "наличные", "налом", "naqd", "naqdga", "с", "со", "plastik", "plastikdan", "kartadan", "karta", "bilan", "дал", "долг", "сум", "so'm", "som", "сумов", "и", "ga", "dan", "долга", "часть",
-        "отложил", "отложила", "на", "копилку", "цель", "накопил", "jamg'ardim", "yig'dim", "maqsadga", "uchun"}
+        "отложил", "отложила", "должен", "должна", "я", "копилка", "qaytardim", "весь", "на", "копилку", "цель", "накопил", "jamg'ardim", "yig'dim", "maqsadga", "uchun"}
 
 
 def _amount(text: str) -> tuple[float, str, re.Match] | None:
@@ -74,7 +74,7 @@ async def _default_account(uid: int, text: str):
 async def handle(m, user) -> bool:
     """True when the message was a debt or a savings phrase and is handled here."""
     # "к,арз" -> "карз": a stray comma or dot inside a word is a typo
-    text = re.sub(r"(?<=[^\W\d_])[,.](?=[^\W\d_])", "", (m.text or "").strip())
+    text = spoken_numbers(re.sub(r"(?<=[^\W\d_])[,.](?=[^\W\d_])", "", (m.text or "").strip()))
     if len(text) > 200:
         return False
     low = text.lower()
@@ -123,6 +123,8 @@ async def handle(m, user) -> bool:
                        reply_markup=_kb(user.id, lang, "debts"))
         return True
     d = await G.find_debt(user.id, person, "owe" if kind == "paid_back" else "lent")
+    if not d:  # "Алишер вернул долг": the words say "paid", but only Алишер owes us
+        d = await G.find_debt(user.id, person, "lent" if kind == "paid_back" else "owe")
     if not d:
         return False  # no such open debt: let the normal parser record it
     res = await G.pay_debt(user.id, d, amount, acc.id if acc else None)

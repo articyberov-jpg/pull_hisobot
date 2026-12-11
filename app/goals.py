@@ -82,7 +82,7 @@ _RU2LAT = str.maketrans({"а": "a", "б": "b", "в": "v", "г": "g", "д": "d", 
                          "й": "y", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t",
                          "у": "u", "ф": "f", "х": "x", "ц": "s", "ч": "ch", "ш": "sh", "щ": "sh", "ъ": "", "ы": "i", "ь": "",
                          "э": "e", "ю": "yu", "я": "ya", "ў": "o", "қ": "q", "ғ": "g", "ҳ": "h"})
-_ALIASES = {"айфон": "iphone", "iphon": "iphone", "айфн": "iphone", "самсунг": "samsung", "макбук": "macbook",
+_ALIASES = {"айфон": "iphone", "iphon": "iphone", "айфн": "iphone", "ayfon": "iphone", "aifon": "iphone", "самсунг": "samsung", "макбук": "macbook",
             "ноутбук": "noutbuk", "машин": "mashina", "квартир": "kvartira", "uy": "uy", "дом": "uy", "отпуск": "otpusk",
             "sayohat": "sayohat", "путешеств": "sayohat", "свадьб": "toy", "to'y": "toy", "той": "toy"}
 
@@ -209,8 +209,10 @@ async def delete_debt(uid: int, did: int) -> bool:
 
 async def find_debt(uid: int, person: str, direction: str) -> Debt | None:
     low = (person or "").lower()[:5]
+    key = _norm(person)[:4]  # "Sanjar" finds "Санжар" and back
     for x in await debts(uid):
-        if x["direction"] == direction and low and x["person"].lower().startswith(low[:4]):
+        if x["direction"] == direction and low and (x["person"].lower().startswith(low[:4])
+                                                    or (len(key) >= 3 and _norm(x["person"]).startswith(key))):
             return await get_debt(uid, x["id"])
     return None
 

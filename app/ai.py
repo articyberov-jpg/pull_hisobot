@@ -338,6 +338,78 @@ async def monthly_tip(summary: str, lang: str) -> str | None:
         return None
 
 
+# ---------- Spoken numbers ("сто пятьдесят тысяч", "yuz ming", "бир ярим миллион") ----------
+
+_NUMW = {}
+for _w, _v in {
+    "ноль": 0, "один": 1, "одна": 1, "одну": 1, "два": 2, "две": 2, "три": 3, "четыре": 4, "пять": 5, "шесть": 6,
+    "семь": 7, "восемь": 8, "девять": 9, "десять": 10, "одиннадцать": 11, "двенадцать": 12, "тринадцать": 13,
+    "четырнадцать": 14, "пятнадцать": 15, "шестнадцать": 16, "семнадцать": 17, "восемнадцать": 18,
+    "девятнадцать": 19, "двадцать": 20, "тридцать": 30, "сорок": 40, "пятьдесят": 50, "шестьдесят": 60,
+    "семьдесят": 70, "восемьдесят": 80, "девяносто": 90, "сто": 100, "двести": 200, "триста": 300,
+    "четыреста": 400, "пятьсот": 500, "шестьсот": 600, "семьсот": 700, "восемьсот": 800, "девятьсот": 900,
+    "bir": 1, "ikki": 2, "uch": 3, "to'rt": 4, "tort": 4, "besh": 5, "olti": 6, "yetti": 7, "sakkiz": 8,
+    "to'qqiz": 9, "toqqiz": 9, "o'n": 10, "on": 10, "yigirma": 20, "o'ttiz": 30, "ottiz": 30, "qirq": 40,
+    "ellik": 50, "oltmish": 60, "yetmish": 70, "sakson": 80, "to'qson": 90, "toqson": 90, "yuz": 100,
+}.items():
+    _NUMW[_w] = _v
+_SCALEW = {"тысяча": 1000, "тысячи": 1000, "тысяч": 1000, "тыщ": 1000, "тыщи": 1000, "ming": 1000,
+           "миллион": 10**6, "миллиона": 10**6, "миллионов": 10**6, "лимон": 10**6, "лимона": 10**6,
+           "лимонов": 10**6, "million": 10**6, "millon": 10**6, "mln": 10**6, "млн": 10**6}
+_HALFW = {"полтора": 1.5, "полторы": 1.5}
+_TOKEN_RE = re.compile(r"\d+(?:[.,]\d+)?|[\w'ʻ’`]+|\S", re.U)
+
+
+def _num_key(tok: str) -> str:
+    from .texts import uz_latin
+    k = re.sub(r"[ʻ’`]", "'", tok.lower())
+    if re.search(r"[а-яёўқғҳ]", k):
+        lat = uz_latin(k)
+        if k not in _NUMW and k not in _SCALEW and k not in _HALFW and k != "пол":
+            return lat
+    return k
+
+
+def spoken_numbers(text: str) -> str:
+    """Turn number words into digits so the rules can read voice-like text: "сто пятьдесят тысяч" -> "150000"."""
+    if not text or not re.search(r"[a-zа-яё]", text, re.I):
+        return text
+    toks = [(m.start(), m.end(), _num_key(m.group())) for m in _TOKEN_RE.finditer(text)]
+    out, i, last = [], 0, 0
+    while i < len(toks):
+        j, total, cur, used, half = i, 0, 0, False, False
+        while j < len(toks):
+            k = toks[j][2]
+            nxt = toks[j + 1][2] if j + 1 < len(toks) else ""
+            if k == "yuz" and used and 0 < cur % 100 < 10:  # "ikki yuz" = 200
+                cur = cur - cur % 100 + (cur % 100) * 100
+            elif k in _NUMW and not (k == "on" and not used and nxt not in _NUMW and nxt not in _SCALEW):
+                cur += _NUMW[k]; used = True
+            elif re.fullmatch(r"\d+(?:[.,]\d+)?", k) and not used and nxt in _SCALEW:
+                cur += float(k.replace(",", ".")); used = True
+            elif k in _HALFW and not used:
+                cur, used, half = 1.5, True, True
+            elif k in ("пол", "yarim") and not used and nxt in _SCALEW:
+                cur, used = 0.5, True
+            elif k == "yarim" and used and cur:
+                cur += 0.5
+            elif k in _SCALEW and (used or nxt == "" or True):
+                total += (cur or 1) * _SCALEW[k]; cur = 0; used = True
+                if j + 1 < len(toks) and toks[j + 1][2] in ("yarim", "ярим"):
+                    total += _SCALEW[k] / 2; j += 1
+            else:
+                break
+            j += 1
+        if used and j > i and (total + cur) > 0 and not (j - i == 1 and toks[i][2] in ("mln", "млн")):
+            val = int(round(total + cur))
+            out.append(text[last:toks[i][0]]); out.append(str(val)); last = toks[j - 1][1]
+            i = j
+        else:
+            i += 1
+    out.append(text[last:])
+    return "".join(out)
+
+
 # ---------- Rule-based fallback (no AI key or AI down) ----------
 
 _NUM = r"(\d+(?:[ \u00a0.,]\d{3})*(?:[.,]\d+)?)"
@@ -347,7 +419,7 @@ _AMOUNT_RE = re.compile(_NUM + r"\s*" + _MULT + r"(?![\w])", re.I)
 _KEYWORDS = {
     "food": ["non", "sut", "go'sht", "gosht", "bozor", "market", "makro", "korzinka", "хлеб", "молоко", "продукт", "мясо", "базар", "magazin", "магазин"],
     "cafe": ["tushlik", "nonushta", "kechki", "kafe", "cafe", "restoran", "osh", "lavash", "kofe", "обед", "ужин", "завтрак", "кафе", "ресторан", "кофе", "плов", "шаурм"],
-    "transport": ["taksi", "taxi", "такси", "yandex", "metro", "метро", "avtobus", "автобус", "benzin", "бензин", "propan", "метан", "metan", "zapravka"],
+    "transport": ["taksi", "taxi", "такси", "yandex", "metro", "метро", "avtobus", "автобус", "benzin", "бензин", "propan", "метан", "metan", "zapravka", "заправ"],
     "utilities": ["kommunal", "коммунал", "svet", "свет", "gaz", "газ", "suv", "вода", "elektr"],
     "mobile": ["internet", "интернет", "telefon", "телефон", "paynet", "beeline", "ucell", "uzmobile", "mobiuz"],
     "health": ["dori", "apteka", "аптека", "лекар", "shifokor", "врач", "doktor"],
@@ -355,7 +427,7 @@ _KEYWORDS = {
     "education": ["kurs", "курс", "kitob", "книг", "kontrakt", "репетитор", "maktab"],
     "entertainment": ["kino", "кино", "o'yin", "игр", "konsert", "концерт"],
     "gifts": ["sovg'a", "sovga", "подар", "gul", "цвет"],
-    "salary": ["oylik", "maosh", "зарплат", "зп", "avans", "аванс"],
+    "salary": ["oylik", "maosh", "зарплат", "зп", "avans", "аванс", "преми", "бонус", "bonus", "mukofot"],
 }
 # Extra words used only to guess a category from a free-text description (manual entries).
 _GUESS_EXTRA = {
@@ -443,6 +515,7 @@ def _currency_of(text: str) -> str:
 
 
 def rule_parse(text: str, today: date, default_cur: str = "UZS") -> list[ParsedEntry]:
+    text = spoken_numbers(text)
     low = text.lower()
     when = None
     if any(w in low for w in ("kecha", "вчера")):
@@ -475,7 +548,8 @@ def rule_parse(text: str, today: date, default_cur: str = "UZS") -> list[ParsedE
         desc = desc[:1].upper() + desc[1:]
         inc_key, inc_n = _guess(chunk, "income")
         exp_key, exp_n = _guess(chunk, "expense")
-        income = chunk.strip().startswith("+") or (inc_key in ("salary", "gift_in", "debt_back") and inc_n >= exp_n)
+        income = chunk.strip().startswith("+") or (inc_key in ("salary", "gift_in", "debt_back") and inc_n >= exp_n) or bool(
+            re.search(r"фриланс|freelance|подработ|\bполучил\w*|\bпришл\w*|\bпоступил\w*|\btushdi\b|\bтушди\b", chunk, re.I))
         cat = (inc_key or "other_in") if income else (exp_key or "other")
         if income and cat not in ("salary",) and BUILTIN.get(cat) and cat not in [c[0] for c in INCOME_CATEGORIES]:
             cat = "other_in"

@@ -41,7 +41,7 @@ SUBCATEGORIES = {
              ("cafe.coffee", "Kofe", "Кофе", ["kofe", "кофе", "coffee", "чай", "choy"]),
              ("cafe.delivery", "Yetkazib berish", "Доставка", ["dostavka", "доставк", "yetkazib", "wolt", "express24", "yandex eda"])],
     "transport": [("transport.taxi", "Taksi", "Такси", ["taksi", "taxi", "такси", "yandex go", "uklon", "mytaxi"]),
-                  ("transport.fuel", "Yoqilg'i", "Бензин и газ", ["benzin", "бензин", "propan", "metan", "метан", "пропан", "zapravka", "заправк"]),
+                  ("transport.fuel", "Yoqilg'i", "Бензин и газ", ["benzin", "бензин", "propan", "metan", "метан", "пропан", "zapravka", "заправ"]),
                   ("transport.public", "Metro va avtobus", "Метро и автобус", ["metro", "метро", "avtobus", "автобус", "проезд"]),
                   ("transport.parking", "Avtoturargoh", "Парковка", ["parkovka", "парковк", "turargoh"]),
                   ("transport.repair", "Avto ta'mir", "Ремонт авто", ["moyka", "мойк", "шиномонтаж", "avto ta'mir", "ремонт авто", "ремонт маш", "автосервис", "mashina ta'mir"])],
