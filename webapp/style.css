@@ -778,4 +778,3 @@ svg.ava-svg { stroke: none; fill: #000; width: 100%; height: 100%; }
 .pay-qr #cp-qr svg { width: 100%; height: 100%; stroke: none; }
 .pay-qr span { font-size: 13px; color: var(--hint); line-height: 1.35; }
 .pay-ussd { display: flex; gap: 8px; align-items: center; background: var(--card); border-radius: 14px; padding: 12px; margin: 0 0 10px; color: var(--text); text-decoration: none; font-size: 14px; } .pay-ussd b { color: var(--primary); }
-.btn.ghost.click-ghost { color: #0074D9; }
