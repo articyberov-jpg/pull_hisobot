@@ -478,7 +478,8 @@ function exitSelect() {
 /* ---------------- Home ---------------- */
 async function renderHome() {
   const v = $("#view");
-  const sum = await api("/api/summary");
+  const pre = S.preSum; S.preSum = null;
+  const sum = (pre && await pre) || await api("/api/summary");
   const u = S.me.user; const h = new Date().getHours();
   const greet = L(h < 5 ? "night" : h < 12 ? "morning" : h < 18 ? "day" : h < 23 ? "evening" : "night");
   const initials = (u.first_name || "?").trim().slice(0, 2).toUpperCase();
@@ -1895,7 +1896,7 @@ function bioUnlock(onFail) {
     try {
       const r = await api("/api/bio/verify", { method: "POST", json: { secret } });
       tg?.HapticFeedback?.notificationOccurred?.("success");
-      sessionStorage.setItem("ph_pin", r.token); document.body.classList.remove("locked"); boot();
+      sessionStorage.setItem("ph_pin", r.token); document.body.classList.remove("locked"); S.preMe = r.me || null; S.preSumData = r.summary || null; boot();
     } catch (e) { onFail?.(); }
   });
 }
@@ -1945,7 +1946,7 @@ function showLock() {
   const pad = pinPad(L("pin_enter"), async (code, root) => {
     try {
       const r = await api("/api/pin/verify", { method: "POST", json: { pin: code } });
-      sessionStorage.setItem("ph_pin", r.token); document.body.classList.remove("locked"); boot();
+      sessionStorage.setItem("ph_pin", r.token); document.body.classList.remove("locked"); S.preMe = r.me || null; S.preSumData = r.summary || null; boot();
     } catch (e) {
       tg?.HapticFeedback?.notificationOccurred?.("error");
       $("#pin-msg", root).textContent = e.message.startsWith("429") ? "⏳ 5 min" : L("pin_wrong");
@@ -2303,13 +2304,21 @@ async function render() {
   catch (e) { if (n !== RENDER_N) return; /* a newer screen is already drawn */ $("#view").innerHTML = `<div class="empty">⚠️ ${e.message === "401" ? "Telegram orqali oching / Откройте через Telegram" : "Error " + esc(e.message)}</div>`; }
 }
 async function reloadMe() {
-  S.me = await api("/api/me"); S.lang = S.me.user.lang;
+  const pre = S.preMe; S.preMe = null;
+  S.me = pre || await api("/api/me"); S.lang = S.me.user.lang;
   if (S.me.locked) return;
   S.cats = Object.fromEntries(S.me.categories.map((c) => [c.id, c]));
   S.accs = Object.fromEntries(S.me.accounts.map((a) => [a.id, a]));
   S.subs = Object.fromEntries((S.me.subcategories || []).map((x) => [x.id, x]));
 }
+// Start a read early, in parallel with /api/me; errors (e.g. still locked) just mean "load it normally later".
+function prefetch(path) {
+  const headers = { "X-Telegram-Init-Data": INIT, "X-App-Token": INIT ? "" : LINK_TOKEN, "X-Pin-Token": sessionStorage.getItem("ph_pin") || "" };
+  return fetch(path, { headers }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+}
 async function boot() {
+  const home = (S.tab || "home") === "home" && OPEN !== "goals" && OPEN !== "debts";
+  S.preSum = home ? (S.preSumData ? Promise.resolve(S.preSumData) : prefetch("/api/summary")) : null; S.preSumData = null;
   try { await reloadMe(); }
   catch (e) {
     const hint = INIT ? "Telegram orqali oching / Откройте через Telegram"

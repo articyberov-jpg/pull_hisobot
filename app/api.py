@@ -1,4 +1,6 @@
 """REST API for the Mini App. Every request is authenticated with Telegram WebApp initData."""
+import asyncio
+import logging
 import csv
 import hashlib
 import hmac
@@ -149,9 +151,8 @@ async def me(request: Request, user=Depends(current_user)):
             "pro_until": svc.as_utc(user.pro_until).isoformat() if user.pro_until else None}
     if not request.state.pin_ok:
         return {"locked": True, "user": info}
-    cats = await svc.categories(user.id)
-    accs = await svc.accounts(user.id)
-    subs = await svc.subcategories(user.id)
+    cats, accs, subs, fam = await asyncio.gather(svc.categories(user.id), svc.accounts(user.id),
+                                                 svc.subcategories(user.id), _family_brief(user))
     from .bot import BOT_USERNAME_ANY
     return {
         "user": info,
@@ -163,7 +164,7 @@ async def me(request: Request, user=Depends(current_user)):
                       "currency": a.currency or "UZS", "bank": a.bank, "network": a.network, "color": a.color,
                       "private": bool(a.private_to)} for a in accs],
         "ai": bool(settings.gemini_api_key),
-        "family": await _family_brief(user),
+        "family": fam,
     }
 
 
@@ -189,19 +190,19 @@ async def summary(user=Depends(current_user)):
     today = svc.local_today()
     a, b = svc.month_bounds(today)
     ms, me_ = svc.local_range(a, b)
-    month = await svc.totals(user.id, ms, me_)
-    bal = await svc.balance(user.id)
-    recent = await svc.list_entries(user.id, limit=8)
-    all_in, all_out = await svc.all_time(user.id)
+    # Independent reads run side by side: on a remote database each one is a network round trip.
+    month, bal, recent, (all_in, all_out), accs, spent = await asyncio.gather(
+        svc.totals(user.id, ms, me_), svc.balance(user.id), svc.list_entries(user.id, limit=8),
+        svc.all_time(user.id), svc.accounts(user.id), svc.today_spent(user.id))
     native = {}
-    for a in await svc.accounts(user.id):
+    for a in accs:
         if (a.currency or "UZS") != "UZS":
             try:
                 from .rates import rate as cbu_rate
                 native[str(a.id)] = round(bal.get(a.id, 0) / (await cbu_rate(a.currency))[0], 2)
             except Exception:
                 pass
-    return {"today_spent": await svc.today_spent(user.id), "balance": sum(bal.values()),
+    return {"today_spent": spent, "balance": sum(bal.values()),
             "balances": {str(k): v for k, v in bal.items()},
             "month_income": month["income"], "month_expense": month["expense"],
             "all_income": all_in, "all_expense": all_out, "balances_native": native,
@@ -831,16 +832,27 @@ class PinIn(BaseModel):
     pin: str = Field(pattern="^[0-9]{4}$")
 
 
+async def _unlocked(request: Request, view, token: str) -> dict:
+    """Unlock answer with the app data in it, so the app does not wait for more round trips after the PIN."""
+    request.state.pin_ok = True
+    try:
+        data, summ = await asyncio.gather(me(request, view), summary(view))
+        return {"token": token, "me": data, "summary": summ}
+    except Exception as e:
+        logging.getLogger(__name__).warning("unlock preload failed: %s", e)
+        return {"token": token}
+
+
 @router.post("/pin/verify")
-async def verify_pin(body: PinIn, user=Depends(current_user)):
-    user = svc.real_of(user)
+async def verify_pin(body: PinIn, request: Request, user=Depends(current_user)):
+    view, user = user, svc.real_of(user)
     now = time.time()
     fails = [x for x in _pin_fails.get(user.id, []) if now - x < 300]
     if len(fails) >= 5:
         raise HTTPException(429, "too many attempts")
     if not user.pin_hash or hmac.compare_digest(pin_hash(user.id, body.pin), user.pin_hash):
         _pin_fails.pop(user.id, None)
-        return {"token": pin_token(user)}
+        return await _unlocked(request, view, pin_token(user))
     fails.append(now)
     _pin_fails[user.id] = fails
     raise HTTPException(403, f"wrong pin {5 - len(fails)}")
@@ -934,15 +946,15 @@ async def bio_disable(user=Depends(current_user)):
 
 
 @router.post("/bio/verify")
-async def bio_verify(body: BioIn, user=Depends(current_user)):
-    user = svc.real_of(user)
+async def bio_verify(body: BioIn, request: Request, user=Depends(current_user)):
+    view, user = user, svc.real_of(user)
     now = time.time()
     fails = [x for x in _pin_fails.get(user.id, []) if now - x < 300]
     if len(fails) >= 5:
         raise HTTPException(429, "too many attempts")
     if user.pin_hash and user.bio_hash and hmac.compare_digest(_bio_hash(user.id, body.secret), user.bio_hash):
         _pin_fails.pop(user.id, None)
-        return {"token": pin_token(user)}
+        return await _unlocked(request, view, pin_token(user))
     fails.append(now)
     _pin_fails[user.id] = fails
     raise HTTPException(403, "wrong key")
