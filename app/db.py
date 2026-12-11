@@ -32,6 +32,8 @@ class User(Base):
     pin_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     bio_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     family_owner: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # shared budget: whose data this user sees
+    avatar: Mapped[str | None] = mapped_column(String(16), nullable=True)  # "" | m0..m7 | f0..f7 | tg | photo
+    avatar_img: Mapped[str | None] = mapped_column(Text, nullable=True)  # own photo, small JPEG data URL
     family_token: Mapped[str | None] = mapped_column(String(24), nullable=True)  # owner's invite code; set = family is on  # fingerprint / Face ID unlock key (hash)
     referred_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     pro_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -232,7 +234,8 @@ async def init_db() -> None:
                                        ("usage_day", "VARCHAR(10)"), ("usage_ai", "INTEGER"), ("usage_media", "INTEGER"),
                                        ("ref_rewarded", "BOOLEAN"), ("subcats_seeded", "BOOLEAN"),
                                        ("trial_used", "BOOLEAN"), ("pro_notice", "VARCHAR(48)"),
-                                       ("family_owner", "BIGINT"), ("family_token", "VARCHAR(24)")))):
+                                       ("family_owner", "BIGINT"), ("family_token", "VARCHAR(24)"),
+                                       ("avatar", "VARCHAR(16)"), ("avatar_img", "TEXT")))):
             existing = await conn.run_sync(lambda c, t=table: {col["name"] for col in inspect(c).get_columns(t)})
             for name, ddl in cols:
                 if name not in existing:

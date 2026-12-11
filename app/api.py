@@ -148,7 +148,8 @@ async def me(request: Request, user=Depends(current_user)):
             "report_time": user.report_time or settings.daily_report_time, "theme": user.theme or "auto",
             "currency": user.currency or "UZS", "pin": bool(user.pin_hash), "bio": bool(user.pin_hash and user.bio_hash),
             "pro": _is_pro(user), "owner": _is_owner(svc.real_of(user).id, user.username),
-            "pro_until": svc.as_utc(user.pro_until).isoformat() if user.pro_until else None}
+            "pro_until": svc.as_utc(user.pro_until).isoformat() if user.pro_until else None,
+            "avatar": user.avatar or "", "avatar_img": user.avatar_img if user.avatar == "photo" else None}
     if not request.state.pin_ok:
         return {"locked": True, "user": info}
     cats, accs, subs, fam = await asyncio.gather(svc.categories(user.id), svc.accounts(user.id),
@@ -390,6 +391,17 @@ class SettingsIn(BaseModel):
     report_time: str | None = Field(default=None, pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$")
     theme: str | None = Field(default=None, pattern="^(auto|light|dark)$")
     currency: str | None = Field(default=None, pattern="^[A-Z]{3}$")
+    avatar: str | None = Field(default=None, pattern="^(|tg|photo|[mf][0-9]{1,2})$")
+
+
+class AvatarIn(BaseModel):
+    img: str = Field(min_length=100, max_length=150_000, pattern="^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$")
+
+
+@router.post("/avatar")
+async def upload_avatar(body: AvatarIn, user=Depends(current_user)):
+    await svc.set_user(svc.real_of(user).id, avatar="photo", avatar_img=body.img)
+    return {"ok": True}
 
 
 @router.patch("/settings")
@@ -397,6 +409,8 @@ async def update_settings(body: SettingsIn, user=Depends(current_user)):
     fields = {k: v for k, v in body.model_dump().items() if v is not None}
     if "currency" in fields:  # the budget's default currency belongs to the budget owner
         await svc.set_user(user.id, currency=fields.pop("currency"))
+    if fields.get("avatar") is not None and fields["avatar"] != "photo":
+        fields["avatar_img"] = None  # switching away from an own photo drops it
     if fields:
         await svc.set_user(svc.real_of(user).id, **fields)
     return {"ok": True}

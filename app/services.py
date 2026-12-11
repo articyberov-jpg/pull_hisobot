@@ -681,7 +681,7 @@ async def delete_all_data(uid: int) -> None:
         user = await s.get(User, uid)
         if user is not None:
             user.pin_hash = user.bio_hash = None
-            user.currency = user.report_time = user.theme = None
+            user.currency = user.report_time = user.theme = user.avatar = user.avatar_img = None
             user.daily_report = user.weekly_report = user.reminders = True
             user.subcats_seeded = False  # built-in subcategories come back on the next request
             await s.flush()

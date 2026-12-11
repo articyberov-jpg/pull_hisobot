@@ -750,3 +750,25 @@ body.theme-dark .streak { background: linear-gradient(135deg, #7C2D12, #9A3412);
 .sup-btn.ring { animation: sup-ring .6s ease-in-out 2, sup-pulse 2s 1.2s ease-in-out infinite; }
 @keyframes sup-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .35); } 50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); } }
 @keyframes sup-ring { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+
+/* avatars */
+.avatar.pic { background: none; padding: 0; overflow: hidden; }
+.avatar svg, .avatar img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.ava-edit { position: relative; border: 0; cursor: pointer; overflow: visible; }
+.ava-edit.pic > svg, .ava-edit.pic > img { border-radius: inherit; }
+.ava-pen { position: absolute; right: -4px; bottom: -4px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--card, #fff); box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.ava-pen svg { width: 16px !important; height: 16px !important; fill: none; stroke: var(--primary); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ava-preview { margin: 4px auto 14px; }
+.ava-src { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 14px; }
+.ava-btn { border: 0; border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  background: var(--chip, rgba(127,127,127,.12)); color: var(--text); }
+.ava-tabs { margin-bottom: 12px; }
+.ava-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.ava-opt { border: 0; padding: 0; aspect-ratio: 1; border-radius: 20px; overflow: hidden; cursor: pointer; background: none;
+  outline: 3px solid transparent; outline-offset: 2px; transition: transform .15s; }
+.ava-opt:active { transform: scale(.94); }
+.ava-opt.on { outline-color: var(--primary); }
+.ava-opt svg { width: 100%; height: 100%; display: block; }
+svg.ava-svg { stroke: none; fill: #000; width: 100%; height: 100%; }
+.avatar.ava-edit.pic { overflow: visible; } .ava-edit.pic > svg, .ava-edit.pic > img { border-radius: inherit; overflow: hidden; }
