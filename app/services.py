@@ -52,6 +52,76 @@ def month_bounds(d: date) -> tuple[date, date]:
 
 # ---------- users ----------
 
+# ---------- shared (family) budget ----------
+import contextvars
+
+AUTHOR: contextvars.ContextVar = contextvars.ContextVar("author", default=None)  # real user writing right now
+
+
+class FamilyView:
+    """A family member seen through the budget owner's data: `.id` is the owner's id (all data calls use it),
+    everything personal (name, language, PIN, limits) stays the member's own. `.real` is the member's User."""
+
+    def __init__(self, real, owner):
+        object.__setattr__(self, "real", real)
+        object.__setattr__(self, "owner", owner)
+
+    def __getattr__(self, k):
+        return getattr(self.real, k)
+
+    def __setattr__(self, k, v):
+        setattr(self.real, k, v)
+
+    @property
+    def id(self):
+        return self.owner.id
+
+    @property
+    def real_id(self):
+        return self.real.id
+
+    @property
+    def pro_until(self):  # the owner's Pro covers the family
+        a, b = self.real.pro_until, self.owner.pro_until
+        return max((x for x in (a, b) if x), key=lambda x: as_utc(x), default=None)
+
+    @property
+    def currency(self):
+        return self.owner.currency
+
+    @property
+    def subcats_seeded(self):
+        return self.owner.subcats_seeded
+
+
+def real_of(user):
+    """The member's own User (for PIN, language, payments): unwraps FamilyView."""
+    return getattr(user, "real", user)
+
+
+def data_uid(user) -> int:
+    """Whose data a plain User sees: the family owner's for members."""
+    return user.family_owner or user.id
+
+
+async def resolve(user):
+    """Wrap a family member so data calls go to the owner's budget; also remembers who is writing."""
+    AUTHOR.set(user.id)
+    if not user.family_owner:
+        return user
+    owner = await get_user(user.family_owner)
+    if not owner or not owner.family_token or owner.family_owner:
+        await set_user(user.id, family_owner=None)  # the family was stopped: back to own data
+        user.family_owner = None
+        return user
+    return FamilyView(user, owner)
+
+
+async def family_members(owner_id: int) -> list[User]:
+    async with Session() as s:
+        return list((await s.scalars(select(User).where(User.family_owner == owner_id).order_by(User.created_at))).all())
+
+
 def _seed_defaults(s, uid: int) -> None:
     """Built-in categories and the two starting accounts of a fresh profile."""
     for i, (key, icon, color, uz, _ru) in enumerate(EXPENSE_CATEGORIES):
@@ -324,7 +394,7 @@ async def save_parsed(uid: int, items: list[ParsedEntry], source: str, text: str
             when = now
             if it.when and it.when != now.date():
                 when = datetime.combine(it.when, time(12, 0), TZ)
-            e = Entry(user_id=uid, kind=it.kind, amount=it.amount, category_id=cat.id if cat else None,
+            e = Entry(user_id=uid, author_id=AUTHOR.get(), kind=it.kind, amount=it.amount, category_id=cat.id if cat else None,
                       subcategory_id=sub_id, account_id=acc.id if acc else None, description=it.description,
                       occurred_at=when.astimezone(timezone.utc), source=source, batch=batch)
             if it.orig_amount is not None and it.currency != "UZS":
@@ -347,7 +417,7 @@ async def create_entry(uid: int, kind: str, amount: int, category_id: int | None
     now = local_now()
     when = now if (day is None or day == now.date()) else datetime.combine(day, time(12, 0), TZ)
     async with Session() as s:
-        e = Entry(user_id=uid, kind=kind, amount=amount, category_id=category_id, subcategory_id=subcategory_id,
+        e = Entry(user_id=uid, author_id=AUTHOR.get(), kind=kind, amount=amount, category_id=category_id, subcategory_id=subcategory_id,
                   account_id=account_id,
                   description=description, occurred_at=when.astimezone(timezone.utc), source=source,
                   batch=secrets.token_hex(6))

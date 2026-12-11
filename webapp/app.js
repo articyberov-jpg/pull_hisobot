@@ -314,14 +314,92 @@ function hm(text) { return hidden() ? MASK : text; }  // amount or a mask when t
 const EYE_OPEN = '<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_OFF = '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 function catOf(id) { return S.cats[id] || { name: "—", icon: "📦", color: "#64748B" }; }
+// Shared budget: a small initial on records written by another family member.
+function famWho(authorId) {
+  const f = S.me?.family; if (!f || f.role === "none" || (f.people || []).length < 2) return "";
+  const id = authorId || f.owner_id; const p = f.people.find((x) => x.id === id); if (!p) return "";
+  const colors = ["#7C3AED", "#EC4899", "#0EA5E9", "#16A34A", "#F59E0B", "#EF4444"];
+  const i = f.people.indexOf(p);
+  return `<span class="who" style="background:${colors[i % colors.length]}" title="${esc(p.name)}">${esc((p.name || "?").slice(0, 1).toUpperCase())}</span>`;
+}
+function famSub() {
+  const f = S.me?.family, ru = S.lang === "ru";
+  if (!f || f.role === "none") return ru ? "Ведите бюджет вместе с семьёй" : "Budjetni oila bilan birga yuriting";
+  const others = f.people.filter((p) => !p.me).map((p) => p.name);
+  if (!others.length) return ru ? "Включён · пригласите участников" : "Yoqilgan · a'zolarni taklif qiling";
+  return (ru ? "Вы и " : "Siz va ") + others.join(", ");
+}
+async function openFamily() {
+  const ru = S.lang === "ru", u = S.me.user;
+  let f = await api("/api/family");
+  const draw = (root) => {
+    const people = (f.people || []).map((p) => `<div class="row"><div class="ico fam-ava" style="background:var(--primary-soft)">${esc((p.name || "?").slice(0, 1).toUpperCase())}</div>
+      <div class="grow">${esc(p.name)}${p.me ? ` <span class="muted">(${ru ? "вы" : "siz"})</span>` : ""}<div class="sub">${p.owner ? (ru ? "Владелец бюджета" : "Budjet egasi") : (ru ? "Участник" : "A'zo")}${p.username ? " · @" + esc(p.username) : ""}</div></div>
+      ${f.role === "owner" && !p.owner ? `<button class="neg fam-rm" data-rm="${p.id}" aria-label="remove">✕</button>` : ""}</div>`).join("");
+    let body;
+    if (f.role === "none") {
+      body = `<div class="fam-hero">👨‍👩‍👧</div>
+        <div class="fam-text">${ru ? "Общий бюджет — это одни траты, карты, цели и долги на всю семью. Каждый пишет со своего Telegram, а в Отчёте видно общую картину и кто что записал."
+          : "Umumiy budjet — butun oila uchun bitta xarajatlar, kartalar, maqsadlar va qarzlar. Har kim o'z Telegramidan yozadi, Hisobotda umumiy holat va kim nima yozgani ko'rinadi."}</div>
+        <ul class="gd-tips"><li>${ru ? `До ${f.max} участников по ссылке-приглашению` : `Taklif havolasi orqali ${f.max} tagacha a'zo`}</li>
+        <li>${ru ? "У участников тоже работает Pro, пока он есть у вас" : "Sizda Pro bo'lsa, a'zolarda ham ishlaydi"}</li>
+        <li>${ru ? "Личные записи участника не пропадают: вернутся, если он выйдет" : "A'zoning shaxsiy yozuvlari yo'qolmaydi: chiqsa, qaytadi"}</li></ul>
+        <button class="btn" id="fam-create">${ru ? "Создать общий бюджет" : "Umumiy budjet yaratish"}${u.pro ? "" : ` <span class="xl-pro">PRO</span>`}</button>`;
+    } else if (f.role === "owner") {
+      body = `<div class="section-title">${ru ? "Участники" : "A'zolar"} · ${f.people.length}/${f.max + 1}</div><div class="card">${people}</div>
+        <div class="section-title">${ru ? "Пригласить" : "Taklif qilish"}</div>
+        <div class="fam-link"><code>${esc(f.link || "")}</code></div>
+        <div class="fam-btns"><button class="btn" id="fam-share">📨 ${ru ? "Отправить приглашение" : "Taklif yuborish"}</button>
+          <button class="btn ghost" id="fam-copy">${ru ? "Скопировать" : "Nusxalash"}</button></div>
+        <div class="muted" style="font-size:12px;margin:8px 2px 0">${ru ? "Человек открывает ссылку, бот спрашивает подтверждение — и он в бюджете." : "Odam havolani ochadi, bot tasdiq so'raydi — va u budjetda."}</div>
+        <button class="danger-link" id="fam-relink">🔄 ${ru ? "Сделать новую ссылку (старая перестанет работать)" : "Yangi havola (eskisi ishlamay qoladi)"}</button>
+        <button class="danger-link" id="fam-stop">⛔ ${ru ? "Выключить общий бюджет" : "Umumiy budjetni o'chirish"}</button>`;
+    } else {
+      const owner = f.people.find((p) => p.owner);
+      body = `<div class="fam-text">${ru ? `Вы в общем бюджете <b>${esc(owner?.name || "")}</b>. Всё, что вы записываете, попадает в общий бюджет.` : `Siz <b>${esc(owner?.name || "")}</b>ning umumiy budjetidasiz. Yozgan hamma narsangiz umumiy budjetga tushadi.`}</div>
+        <div class="section-title">${ru ? "Участники" : "A'zolar"}</div><div class="card">${people}</div>
+        <button class="danger-link" id="fam-leave">🚪 ${ru ? "Выйти из общего бюджета" : "Umumiy budjetdan chiqish"}</button>`;
+    }
+    root.innerHTML = `<div class="sheet-title">👨‍👩‍👧 ${ru ? "Общий бюджет" : "Umumiy budjet"}</div>${body}`;
+    const on = (id, fn) => { const el = root.querySelector(id); if (el) el.onclick = fn; };
+    const after = async (nf) => { f = nf; S.me = null; await reloadMe(); draw(root); if (S.tab === "profile") renderProfile(); };
+    on("#fam-create", async () => {
+      haptic(); if (!u.pro) { openPro(); return; }
+      try { await after(await api("/api/family/create", { method: "POST" })); } catch (e) { toast(e.message); }
+    });
+    on("#fam-share", () => {
+      const text = ru ? "Присоединяйся к нашему общему бюджету в Pulim Hisobot 👨‍👩‍👧" : "Pulim Hisobot'dagi umumiy budjetimizga qo'shiling 👨‍👩‍👧";
+      const url = `https://t.me/share/url?url=${encodeURIComponent(f.link)}&text=${encodeURIComponent(text)}`;
+      tg?.openTelegramLink ? tg.openTelegramLink(url) : window.open(url, "_blank");
+    });
+    on("#fam-copy", async () => { try { await navigator.clipboard.writeText(f.link); } catch (e) {} toast(ru ? "Ссылка скопирована" : "Havola nusxalandi"); });
+    on("#fam-relink", async () => { if (await confirmDialog(ru ? "Старая ссылка перестанет работать. Участники останутся." : "Eski havola ishlamay qoladi. A'zolar qoladi.")) after(await api("/api/family/link", { method: "POST" })); });
+    on("#fam-stop", async () => {
+      if (!(await confirmDialog(ru ? "Выключить общий бюджет? Участники вернутся к своим личным записям, общие записи останутся у вас." : "Umumiy budjet o'chirilsinmi? A'zolar shaxsiy yozuvlariga qaytadi, umumiy yozuvlar sizda qoladi."))) return;
+      await after(await api("/api/family/stop", { method: "POST" }));
+    });
+    on("#fam-leave", async () => {
+      if (!(await confirmDialog(ru ? "Выйти из общего бюджета? Вы снова увидите свои личные записи." : "Umumiy budjetdan chiqasizmi? Shaxsiy yozuvlaringiz yana ko'rinadi."))) return;
+      await api("/api/family/leave", { method: "POST" }); closeSheet(); S.tab = "home"; await boot();
+    });
+    root.querySelectorAll("[data-rm]").forEach((b) => b.onclick = async () => {
+      const p = f.people.find((x) => String(x.id) === b.dataset.rm);
+      if (!(await confirmDialog((ru ? "Убрать из общего бюджета: " : "Umumiy budjetdan chiqarish: ") + (p?.name || "") + "?"))) return;
+      await after(await api(`/api/family/member/${b.dataset.rm}`, { method: "DELETE" }));
+    });
+  };
+  openSheet("", draw);
+}
+
 function entryRow(e) {
   const c = catOf(e.category_id); const acc = S.accs[e.account_id];
   const src = e.source === "photo" ? " 🧾" : e.source === "voice" ? " 🎙" : "";
   const orig = e.orig_currency && e.orig_amount ? `${+e.orig_amount.toFixed(2)} ${e.orig_currency}` : "";
   const sbn = subOf(e.subcategory_id)?.name;
   const sub = [e.description && e.description.toLowerCase() !== (sbn || "").toLowerCase() ? e.description : "", orig, acc?.name, e.time].filter(Boolean).join(" · ");
+  const who = famWho(e.author_id);
   return `<div class="row link" data-entry="${e.id}">
-    <div class="ico" style="background:${c.color}22">${c.icon}</div>
+    <div class="ico" style="background:${c.color}22">${c.icon}${who}</div>
     <div class="grow"><div class="title">${esc(catLabel(c, e.subcategory_id))}<span class="badge">${src}</span></div><div class="sub">${esc(sub)}</div></div>
     <div class="amt ${e.kind === "income" ? "pos" : ""}">${hidden() ? MASK : `${e.kind === "income" ? "+" : "−"}${fmt(e.amount)}`}</div></div>`;
 }
@@ -1397,6 +1475,7 @@ async function renderProfile() {
       <div class="row link" data-go="security"><div class="ico" style="background:#6C47FF22">🛡</div><div class="grow">${L("security")}<div class="sub">${securitySub(u)}</div></div>${chev}</div>
     </div>
     <div class="card">
+      <div class="row link" data-go="family"><div class="ico" style="background:#F59E0B22">👨‍👩‍👧</div><div class="grow">${S.lang === "ru" ? "Общий бюджет" : "Umumiy budjet"}<div class="sub">${esc(famSub())}</div></div>${u.pro || S.me.family?.role !== "none" ? "" : `<span class="pro-tag">PRO</span>`}${chev}</div>
       <div class="row link" data-guide="expense"><div class="ico" style="background:#6C47FF22">📖</div><div class="grow">${S.lang === "ru" ? "Как писать боту" : "Botga qanday yozish"}<div class="sub">${S.lang === "ru" ? "Примеры для чата и голосовых" : "Chat va ovozli xabarlar uchun misollar"}</div></div>${chev}</div>
       <div class="row link" data-go="support"><div class="ico" style="background:#22C55E22">💬</div><div class="grow">${L("sup_title")}<div class="sub">${L("sup_sub")}</div></div>${chev}</div>
       <div class="row link" data-go="share"><div class="ico" style="background:#0EA5E922">🎁</div><div class="grow">${L("share")}<div class="sub" id="st-invited"></div></div>${chev}</div>
@@ -1420,6 +1499,7 @@ async function renderProfile() {
     else if (g === "notif") openNotif();
     else if (g === "look") openLook();
     else if (g === "security") openSecurity();
+    else if (g === "family") openFamily();
     else if (g === "support") openSupport();
     else if (g === "budgets") openBudgets();
     else if (g === "accounts") go("cards");

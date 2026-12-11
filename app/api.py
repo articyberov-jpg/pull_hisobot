@@ -76,7 +76,7 @@ async def current_user(request: Request, x_pin_token: str = Header(default=""), 
     request.state.pin_ok = pin_ok(user, x_pin_token or pin)
     if not request.state.pin_ok and request.url.path not in PIN_FREE_PATHS:
         raise HTTPException(423, "pin required")
-    return user
+    return await svc.resolve(user)  # family members see the shared budget
 
 
 async def _identify(x_telegram_init_data: str, init: str, x_app_token: str, t: str):
@@ -119,7 +119,7 @@ def entry_json(e) -> dict:
             "subcategory_id": e.subcategory_id, "account_id": e.account_id,
             "description": e.description, "date": local.date().isoformat(), "time": local.strftime("%H:%M"),
             "source": e.source, "batch": e.batch, "orig_currency": e.orig_currency, "orig_amount": e.orig_amount,
-            "fx_rate": e.fx_rate}
+            "fx_rate": e.fx_rate, "author_id": getattr(e, "author_id", None)}
 
 
 def _is_pro(user) -> bool:
@@ -141,7 +141,7 @@ async def bot_info():
 
 @router.get("/me")
 async def me(request: Request, user=Depends(current_user)):
-    info = {"id": user.id, "first_name": user.first_name, "username": user.username, "lang": user.lang,
+    info = {"id": svc.real_of(user).id, "first_name": user.first_name, "username": user.username, "lang": user.lang,
             "daily_report": user.daily_report, "weekly_report": user.weekly_report, "reminders": user.reminders,
             "report_time": user.report_time or settings.daily_report_time, "theme": user.theme or "auto",
             "currency": user.currency or "UZS", "pin": bool(user.pin_hash), "bio": bool(user.pin_hash and user.bio_hash),
@@ -162,7 +162,16 @@ async def me(request: Request, user=Depends(current_user)):
                       "start_balance": a.start_balance, "is_default": a.is_default,
                       "currency": a.currency or "UZS", "bank": a.bank, "network": a.network, "color": a.color} for a in accs],
         "ai": bool(settings.gemini_api_key),
+        "family": await _family_brief(user),
     }
+
+
+async def _family_brief(user):
+    real = svc.real_of(user)
+    if not (real.family_owner or real.family_token):
+        return {"role": "none", "people": []}
+    from . import family
+    return await family.info(user)
 
 
 @router.get("/rates")
@@ -380,8 +389,10 @@ class SettingsIn(BaseModel):
 @router.patch("/settings")
 async def update_settings(body: SettingsIn, user=Depends(current_user)):
     fields = {k: v for k, v in body.model_dump().items() if v is not None}
+    if "currency" in fields:  # the budget's default currency belongs to the budget owner
+        await svc.set_user(user.id, currency=fields.pop("currency"))
     if fields:
-        await svc.set_user(user.id, **fields)
+        await svc.set_user(svc.real_of(user).id, **fields)
     return {"ok": True}
 
 
@@ -814,6 +825,7 @@ class PinIn(BaseModel):
 
 @router.post("/pin/verify")
 async def verify_pin(body: PinIn, user=Depends(current_user)):
+    user = svc.real_of(user)
     now = time.time()
     fails = [x for x in _pin_fails.get(user.id, []) if now - x < 300]
     if len(fails) >= 5:
@@ -838,8 +850,65 @@ def _bio_hash(uid: int, secret: str) -> str:
     return hashlib.sha256(f"bio:{uid}:{secret}:{settings.bot_token[-12:]}".encode()).hexdigest()
 
 
+# ---------- shared (family) budget ----------
+
+@router.get("/family")
+async def family_get(user=Depends(current_user)):
+    from . import family
+    return await family.info(user)
+
+
+@router.post("/family/create")
+async def family_create(user=Depends(current_user)):
+    from . import family
+    real = svc.real_of(user)
+    if real.family_owner:
+        raise HTTPException(409, "already a member")
+    if not _is_pro(real):
+        raise HTTPException(402, "pro")
+    await family.create(real.id)
+    return await family.info(await svc.resolve(await svc.get_user(real.id)))
+
+
+@router.post("/family/link")
+async def family_link(user=Depends(current_user)):
+    from . import family
+    real = svc.real_of(user)
+    if not real.family_token:
+        raise HTTPException(409, "no family")
+    await family.new_link(real.id)
+    return await family.info(await svc.resolve(await svc.get_user(real.id)))
+
+
+@router.post("/family/stop")
+async def family_stop(user=Depends(current_user)):
+    from . import family
+    real = svc.real_of(user)
+    if real.family_owner:
+        raise HTTPException(409, "member")
+    await family.stop(real.id, _bot_soft())
+    return {"role": "none", "people": []}
+
+
+@router.post("/family/leave")
+async def family_leave(user=Depends(current_user)):
+    from . import family
+    await family.leave(svc.real_of(user).id)
+    return {"ok": True}
+
+
+@router.delete("/family/member/{member_id}")
+async def family_remove(member_id: int, user=Depends(current_user)):
+    from . import family
+    real = svc.real_of(user)
+    if real.family_owner or not await family.remove(real.id, member_id, _bot_soft()):
+        raise HTTPException(404, "not found")
+    return await family.info(await svc.resolve(await svc.get_user(real.id)))
+
+
 @router.post("/bio/enable")
 async def bio_enable(user=Depends(current_user)):
+    user = svc.real_of(user)
     """A new unlock key for Telegram's biometric storage; only its hash stays on the server."""
     if not user.pin_hash:
         raise HTTPException(400, "pin first")
@@ -851,12 +920,14 @@ async def bio_enable(user=Depends(current_user)):
 
 @router.delete("/bio")
 async def bio_disable(user=Depends(current_user)):
+    user = svc.real_of(user)
     await svc.set_user(user.id, bio_hash=None)
     return {"ok": True}
 
 
 @router.post("/bio/verify")
 async def bio_verify(body: BioIn, user=Depends(current_user)):
+    user = svc.real_of(user)
     now = time.time()
     fails = [x for x in _pin_fails.get(user.id, []) if now - x < 300]
     if len(fails) >= 5:
@@ -871,6 +942,7 @@ async def bio_verify(body: BioIn, user=Depends(current_user)):
 
 @router.put("/pin")
 async def set_pin(body: PinSetIn, user=Depends(current_user)):
+    user = svc.real_of(user)
     new_hash = pin_hash(user.id, body.pin) if body.pin else None
     user = await svc.set_user(user.id, pin_hash=new_hash, **({} if new_hash else {"bio_hash": None}))
     return {"token": pin_token(user) if new_hash else None}
@@ -936,7 +1008,7 @@ async def support_send(body: SupportIn, user=Depends(current_user)):
     if not admin.CHAT:
         raise HTTPException(503, "support off")
     text = body.text.strip()
-    await support.save(user.id, text, False)
+    await support.save(svc.real_of(user).id, text, False)
     try:
         await admin.send(_bot(), support.ticket_head(user, text, "📱 из приложения"))
     except HTTPException:
@@ -993,6 +1065,11 @@ class PlanIn(BaseModel):
     plan: str = Field(pattern="^(month|m3|m6|year)$")
 
 
+def _bot_soft():
+    from .runtime import STATE
+    return STATE.get("bot")
+
+
 def _bot():
     from .runtime import STATE
     bot = STATE.get("bot")
@@ -1019,9 +1096,9 @@ async def pro_status(user=Depends(current_user)):
 @router.post("/pro/trial")
 async def pro_trial(user=Depends(current_user)):
     from . import pro
-    until = await pro.start_trial(user.id)
+    until = await pro.start_trial(svc.real_of(user).id)
     if until:
-        await svc.set_user(user.id, pro_notice="gift")
+        await svc.set_user(svc.real_of(user).id, pro_notice="gift")
     if not until:
         raise HTTPException(409, "trial used")
     return {"pro_until": until.isoformat()}
@@ -1033,7 +1110,7 @@ async def pro_stars(body: PlanIn, user=Depends(current_user)):
     if not settings.pay_stars:
         raise HTTPException(400, "stars payments are off")
     bot = _bot()
-    pay = await pro.new_payment(user.id, body.plan, "stars")
+    pay = await pro.new_payment(svc.real_of(user).id, body.plan, "stars")
     ru = user.lang == "ru"
     from .texts import t as tr
     title = "Pulim Hisobot Pro — " + tr("plan_" + body.plan, user.lang)
@@ -1050,7 +1127,7 @@ async def pro_card(body: PlanIn, user=Depends(current_user)):
     from .bot import send_card_request
     if not pro.manual_enabled():
         raise HTTPException(400, "card payments are off")
-    pay = await pro.new_payment(user.id, body.plan, "card")
+    pay = await pro.new_payment(svc.real_of(user).id, body.plan, "card")
     await send_card_request(_bot(), user, pay)
     link = pro.pay_link(body.plan)
     return {"ok": True, "amount": pay.amount, "link": link, "card": "" if link else settings.pay_card,
@@ -1064,7 +1141,7 @@ async def pro_online(body: PlanIn, user=Depends(current_user)):
     from .bot import BOT_USERNAME_ANY
     if not multicard.enabled():
         raise HTTPException(400, "online payments are off")
-    pay = await pro.new_payment(user.id, body.plan, "multicard")
+    pay = await pro.new_payment(svc.real_of(user).id, body.plan, "multicard")
     from .texts import t as tr
     title = "Pulim Hisobot Pro — " + tr("plan_" + body.plan, user.lang)
     try:

@@ -30,7 +30,9 @@ class User(Base):
     theme: Mapped[str | None] = mapped_column(String(8), nullable=True)  # auto | light | dark
     currency: Mapped[str | None] = mapped_column(String(3), nullable=True)  # default currency of bare amounts
     pin_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    bio_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)  # fingerprint / Face ID unlock key (hash)
+    bio_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    family_owner: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # shared budget: whose data this user sees
+    family_token: Mapped[str | None] = mapped_column(String(24), nullable=True)  # owner's invite code; set = family is on  # fingerprint / Face ID unlock key (hash)
     referred_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     pro_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     usage_day: Mapped[str | None] = mapped_column(String(10), nullable=True)  # local date of the counters below
@@ -101,6 +103,7 @@ class Entry(Base):
     amount: Mapped[int] = mapped_column(BigInteger)  # in so'm
     category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"), nullable=True)
     subcategory_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    author_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # who wrote it, in a shared budget
     account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True)
     description: Mapped[str] = mapped_column(Text, default="")
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
@@ -219,7 +222,7 @@ async def init_db() -> None:
         await conn.run_sync(Base.metadata.create_all)
         # Light migration: add columns introduced after the first release.
         for table, cols in (("entries", (("orig_currency", "VARCHAR(3)"), ("orig_amount", "FLOAT"), ("fx_rate", "FLOAT"),
-                                         ("subcategory_id", "INTEGER"))),
+                                         ("subcategory_id", "INTEGER"), ("author_id", "BIGINT"))),
                             ("accounts", (("currency", "VARCHAR(3)"), ("bank", "VARCHAR(32)"), ("network", "VARCHAR(16)"),
                                           ("color", "VARCHAR(7)"))),
                             ("users", (("report_time", "VARCHAR(5)"), ("theme", "VARCHAR(8)"), ("currency", "VARCHAR(3)"),
@@ -227,7 +230,8 @@ async def init_db() -> None:
                                        ("pro_until", "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "DATETIME"),
                                        ("usage_day", "VARCHAR(10)"), ("usage_ai", "INTEGER"), ("usage_media", "INTEGER"),
                                        ("ref_rewarded", "BOOLEAN"), ("subcats_seeded", "BOOLEAN"),
-                                       ("trial_used", "BOOLEAN"), ("pro_notice", "VARCHAR(48)")))):
+                                       ("trial_used", "BOOLEAN"), ("pro_notice", "VARCHAR(48)"),
+                                       ("family_owner", "BIGINT"), ("family_token", "VARCHAR(24)")))):
             existing = await conn.run_sync(lambda c, t=table: {col["name"] for col in inspect(c).get_columns(t)})
             for name, ddl in cols:
                 if name not in existing:

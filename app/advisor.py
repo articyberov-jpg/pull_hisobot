@@ -142,7 +142,7 @@ async def weekly(bot) -> None:
         if not pro.is_pro(user):
             continue
         try:
-            text = await digest(user.id, user.lang)
+            text = await digest(svc.data_uid(user), user.lang)
             if text:
                 await bot.send_message(user.id, text, reply_markup=advisor_keyboard(user.lang, user.id))
         except Exception as e:

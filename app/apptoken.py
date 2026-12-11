@@ -37,4 +37,5 @@ def verify(token: str) -> int | None:
 
 
 def link(user_id: int) -> str:
-    return f"{settings.webapp_url}/?t={make(user_id)}"
+    from .services import AUTHOR  # in a shared budget the button must open the app as the person who tapped it
+    return f"{settings.webapp_url}/?t={make(AUTHOR.get() or user_id)}"

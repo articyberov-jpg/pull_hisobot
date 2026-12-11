@@ -24,7 +24,7 @@ MAX_FILE = 20 * 1024 * 1024  # Telegram Bot API download limit
 async def _user(m: Message | CallbackQuery):
     u = m.from_user
     user, _ = await svc.get_or_create_user(u.id, u.first_name or "", u.username, u.language_code)
-    return user
+    return await svc.resolve(user)  # family members write into the shared budget
 
 
 BOT_USERNAME_ANY: str | None = None  # the bot's @username, filled at startup
@@ -161,15 +161,43 @@ async def cmd_start(m: Message):
     if created and arg.startswith("ref_") and arg[4:].isdigit() and int(arg[4:]) != u.id:
         ref_id = int(arg[4:])
         await svc.set_user(u.id, referred_by=ref_id)
+    if arg.startswith("fam_"):  # invite to a shared budget
+        from . import family
+        status, owner = await family.check_join(user, arg[4:])
+        if status == "ok":
+            await m.answer(family.tx("fam_join_q", user.lang, name=html.escape(family.name_of(owner))),
+                           reply_markup=inline([[(family.tx("fam_join_btn", user.lang), f"fam:y:{arg[4:]}", "success"),
+                                                 (family.tx("fam_no_btn", user.lang), "fam:n:")]]))
+        else:
+            await m.answer(family.tx(status, user.lang, n=family.MAX_MEMBERS))
+        return
     if created:  # first the language, then the welcome in that language (cb_lang)
         await m.answer("🇺🇿 Tilni tanlang\n🇷🇺 Выберите язык", reply_markup=lang_keyboard())
         return
     await m.answer(t("welcome", user.lang, name=u.first_name or ""), reply_markup=main_keyboard(user.lang, user.id))
 
 
+async def cb_family(c: CallbackQuery):
+    from . import family
+    u = c.from_user
+    user, _ = await svc.get_or_create_user(u.id, u.first_name or "", u.username, u.language_code)
+    _, action, token = (c.data.split(":", 2) + ["", ""])[:3]
+    if action != "y":
+        await c.message.edit_text(family.tx("fam_no", user.lang))
+        await c.answer()
+        return
+    status, owner = await family.join(user, token, c._bot)
+    if status == "ok":
+        await c.message.edit_text(family.tx("fam_joined", user.lang, name=html.escape(family.name_of(owner))),
+                                  reply_markup=inline([[(t("open_app", user.lang), open_app_action(user.id))]]))
+    else:
+        await c.message.edit_text(family.tx(status, user.lang, n=family.MAX_MEMBERS))
+    await c.answer()
+
+
 async def cmd_resetpin(m: Message):
     user = await _user(m)
-    await svc.set_user(user.id, pin_hash=None, bio_hash=None)
+    await svc.set_user(svc.real_of(user).id, pin_hash=None, bio_hash=None)
     await m.answer(t("pin_reset", user.lang))
 
 
@@ -261,7 +289,7 @@ async def on_support_message(m: Message, user) -> None:
     from . import support
     text = m.text or m.caption or ""
     head = support.ticket_head(user, text)
-    await support.save(user.id, text or "📎", False)
+    await support.save(svc.real_of(user).id, text or "📎", False)
     try:
         if not (m.text and not (m.photo or m.document or m.voice)):
             await m._bot.call("copyMessage", chat_id=admin.CHAT, from_chat_id=m.chat_id, message_id=m.message_id)
@@ -594,12 +622,12 @@ async def report_loop(bot: Bot):
             sent[user.id] = today
             try:
                 if user.daily_report:
-                    if await svc.today_spent(user.id):
-                        await bot.send_message(user.id, await svc.report_text(user.id, user.lang, "day"))
+                    if await svc.today_spent(svc.data_uid(user)):
+                        await bot.send_message(user.id, await svc.report_text(svc.data_uid(user), user.lang, "day"))
                     elif user.reminders:
                         await bot.send_message(user.id, t("daily_reminder", user.lang))
                 if user.weekly_report and now.weekday() == 6:
-                    await bot.send_message(user.id, await svc.report_text(user.id, user.lang, "week"))
+                    await bot.send_message(user.id, await svc.report_text(svc.data_uid(user), user.lang, "week"))
             except Exception as e:  # blocked bot, deleted account...
                 log.info("report to %s failed: %s", user.id, e)
             await asyncio.sleep(0.05)
@@ -724,9 +752,9 @@ async def cb_recurring(c: CallbackQuery):
 
 async def cb_trial(c: CallbackQuery):
     user = await _user(c)
-    until = await pro.start_trial(user.id)
+    until = await pro.start_trial(svc.real_of(user).id)
     if until:
-        await svc.set_user(user.id, pro_notice="gift")
+        await svc.set_user(svc.real_of(user).id, pro_notice="gift")
     await c.answer()
     await c.message.answer(t("trial_started", user.lang, until=pro.until_text(until)) if until else t("trial_used", user.lang))
 
@@ -885,7 +913,7 @@ COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd
 BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}
-CALLBACKS = [("rec:", cb_recurring), ("trial:", cb_trial), ("sup:", cb_support), ("vid:", cb_tutorial), ("bc:", admin.cb_broadcast), ("inact:", _cb_inactive), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
+CALLBACKS = [("rec:", cb_recurring), ("trial:", cb_trial), ("sup:", cb_support), ("vid:", cb_tutorial), ("fam:", cb_family), ("bc:", admin.cb_broadcast), ("inact:", _cb_inactive), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
              ("cat:", cb_category_menu), ("setacc:", cb_set_account), ("acc:", cb_account_menu)]
 
 
