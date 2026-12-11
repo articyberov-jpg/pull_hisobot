@@ -1366,7 +1366,7 @@ async function renderProfile() {
       <div class="row link" data-go="look"><div class="ico" style="background:#EC489922">🎨</div><div class="grow">${L("look")}<div class="sub" id="p-look-sub">${lookSub()}</div></div><span class="look-dot" style="background:${ACCENTS[localStorage.getItem("accent") || "violet"]}"></span>${chev}</div>
       <div class="row"><div class="ico" style="background:#16A34A22">💱</div><div class="grow">${L("def_currency")}</div>
         <select class="inline-input" id="p-cur" style="width:auto">${["UZS", "USD", "EUR", "RUB"].map((c) => `<option ${c === u.currency ? "selected" : ""}>${c}</option>`).join("")}</select></div>
-      <div class="row"><div class="ico" style="background:#6C47FF22">🔒</div><div class="grow">${L("pin")}</div><div class="switch ${u.pin ? "on" : ""}" id="p-pin"></div></div>
+      <div class="row link" data-go="security"><div class="ico" style="background:#6C47FF22">🛡</div><div class="grow">${L("security")}<div class="sub">${securitySub(u)}</div></div>${chev}</div>
     </div>
     <div class="card">
       <div class="row link" data-guide="expense"><div class="ico" style="background:#6C47FF22">📖</div><div class="grow">${S.lang === "ru" ? "Как писать боту" : "Botga qanday yozish"}<div class="sub">${S.lang === "ru" ? "Примеры для чата и голосовых" : "Chat va ovozli xabarlar uchun misollar"}</div></div>${chev}</div>
@@ -1386,18 +1386,12 @@ async function renderProfile() {
     $("#st-invited").textContent = `${L("invited")}: ${st.invited}`;
   }).catch(() => {});
   $("#p-cur").onchange = async (e) => { u.currency = e.target.value; await api("/api/settings", { method: "PATCH", json: { currency: u.currency } }); toast(L("saved")); };
-  $("#p-pin").onclick = async () => {
-    if (u.pin) {
-      if (!(await confirmDialog(L("pin_off_confirm")))) return;
-      await api("/api/pin", { method: "PUT", json: { pin: null } }); u.pin = false; sessionStorage.removeItem("ph_pin");
-      renderProfile();
-    } else openPinSetup();
-  };
   v.querySelectorAll("[data-go]").forEach((el) => el.onclick = async () => {
     const g = el.dataset.go;
     if (g === "lang") { const lang = S.lang === "uz" ? "ru" : "uz"; await api("/api/settings", { method: "PATCH", json: { lang } }); await boot(); }
     else if (g === "notif") openNotif();
     else if (g === "look") openLook();
+    else if (g === "security") openSecurity();
     else if (g === "support") openSupport();
     else if (g === "budgets") openBudgets();
     else if (g === "accounts") go("cards");
@@ -1732,6 +1726,89 @@ function pinPad(title, onDone, footer = "") {
   return { html, bind };
 }
 
+// ---------- Fingerprint / Face ID unlock through Telegram's BiometricManager ----------
+const BIO = { ready: false, cbs: [] };
+function bioInit(cb) {
+  const bm = tg?.BiometricManager;
+  if (!bm || !tg.isVersionAtLeast?.("7.2")) { cb?.(); return; }
+  if (BIO.ready) { cb?.(); return; }
+  BIO.cbs.push(cb); if (BIO.cbs.length > 1) return;
+  try { bm.init(() => { BIO.ready = true; BIO.cbs.splice(0).forEach((f) => f?.()); }); } catch (e) { BIO.cbs.splice(0).forEach((f) => f?.()); }
+}
+function bioOk() { const bm = tg?.BiometricManager; return !!(BIO.ready && bm?.isBiometricAvailable); }
+function bioName() {
+  const t = tg?.BiometricManager?.biometricType, ru = S.lang === "ru";
+  return t === "face" ? "Face ID" : ru ? "отпечаток пальца" : "barmoq izi";
+}
+function bioLabel() { return S.lang === "ru" ? `Вход по ${tg?.BiometricManager?.biometricType === "face" ? "Face ID" : "отпечатку"}` : `${tg?.BiometricManager?.biometricType === "face" ? "Face ID" : "Barmoq izi"} bilan kirish`; }
+async function bioEnable() {
+  const bm = tg.BiometricManager, ru = S.lang === "ru";
+  const allowed = await new Promise((res) => bm.isAccessGranted ? res(true)
+    : bm.requestAccess({ reason: ru ? "Чтобы открывать Pulim Hisobot без PIN-кода" : "Pulim Hisobot'ni PIN-kodsiz ochish uchun" }, (ok) => res(ok)));
+  if (!allowed) { toast(ru ? "Доступ к биометрии не разрешён. Его можно включить в настройках бота в Telegram" : "Biometriyaga ruxsat berilmadi. Uni Telegram'dagi bot sozlamalarida yoqish mumkin"); return false; }
+  const ok = await new Promise((res) => bm.authenticate({ reason: ru ? "Подтвердите, что это вы" : "Bu siz ekanligingizni tasdiqlang" }, (r) => res(r)));
+  if (!ok) return false;
+  const { secret } = await api("/api/bio/enable", { method: "POST" });
+  const saved = await new Promise((res) => bm.updateBiometricToken(secret, (r) => res(r)));
+  if (!saved) { await api("/api/bio", { method: "DELETE" }).catch(() => {}); return false; }
+  S.me.user.bio = true; return true;
+}
+async function bioDisable() {
+  await api("/api/bio", { method: "DELETE" });
+  try { tg?.BiometricManager?.updateBiometricToken("", () => {}); } catch (e) {}
+  S.me.user.bio = false;
+}
+function bioUnlock(onFail) {
+  const bm = tg?.BiometricManager, ru = S.lang === "ru";
+  bm.authenticate({ reason: ru ? "Вход в Pulim Hisobot" : "Pulim Hisobot'ga kirish" }, async (ok, secret) => {
+    if (!ok || !secret) { onFail?.(); return; }
+    try {
+      const r = await api("/api/bio/verify", { method: "POST", json: { secret } });
+      tg?.HapticFeedback?.notificationOccurred?.("success");
+      sessionStorage.setItem("ph_pin", r.token); document.body.classList.remove("locked"); boot();
+    } catch (e) { onFail?.(); }
+  });
+}
+function securitySub(u) {
+  const ru = S.lang === "ru";
+  if (!u.pin) return ru ? "PIN-код выключен" : "PIN-kod o'chirilgan";
+  return (ru ? "PIN-код" : "PIN-kod") + (u.bio ? " · " + (tg?.BiometricManager?.biometricType === "face" ? "Face ID" : ru ? "отпечаток" : "barmoq izi") : "");
+}
+function openSecurity() {
+  const u = S.me.user, ru = S.lang === "ru";
+  const draw = (root) => {
+    const can = bioOk();
+    const bioSub = !u.pin ? (ru ? "Сначала включите PIN-код" : "Avval PIN-kodni yoqing")
+      : !can ? (ru ? "На этом устройстве биометрия недоступна" : "Bu qurilmada biometriya mavjud emas")
+      : (ru ? `Открывать приложение по ${bioName() === "Face ID" ? "Face ID" : "отпечатку"} вместо PIN-кода` : `Ilovani PIN-kod o'rniga ${bioName()} bilan ochish`);
+    root.innerHTML = `<div class="sheet-title">🛡 ${L("security")}</div>
+      <div class="muted" style="font-size:13px;margin:-4px 2px 12px">${ru ? "Защитите свои записи, если телефоном пользуется кто-то ещё." : "Telefoningizdan boshqalar ham foydalansa, yozuvlaringizni himoya qiling."}</div>
+      <div class="card">
+        <div class="row"><div class="ico" style="background:#6C47FF22">🔒</div><div class="grow">${L("pin")}<div class="sub">${ru ? "4 цифры при каждом открытии" : "Har ochilganda 4 ta raqam"}</div></div><div class="switch ${u.pin ? "on" : ""}" id="sec-pin"></div></div>
+        ${u.pin ? `<div class="row link" id="sec-change"><div class="ico" style="background:#0EA5E922">🔑</div><div class="grow">${ru ? "Сменить PIN-код" : "PIN-kodni almashtirish"}</div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>` : ""}
+        <div class="row${u.pin && can ? "" : " dim"}"><div class="ico" style="background:#16A34A22">${tg?.BiometricManager?.biometricType === "face" ? "🙂" : "👆"}</div><div class="grow">${bioLabel()}<div class="sub">${bioSub}</div></div><div class="switch ${u.bio ? "on" : ""}" id="sec-bio"></div></div>
+      </div>
+      <div class="muted" style="font-size:12px;margin:10px 4px 0;line-height:1.45">${ru ? "Отпечаток и лицо проверяет сам телефон: приложение и сервер их не видят и не хранят. Если забудете PIN-код, отправьте боту /resetpin." : "Barmoq izi va yuzni telefonning o'zi tekshiradi: ilova va server ularni ko'rmaydi va saqlamaydi. PIN-kodni unutsangiz, botga /resetpin yuboring."}</div>`;
+    $("#sec-pin", root).onclick = async () => {
+      if (u.pin) {
+        if (!(await confirmDialog(L("pin_off_confirm")))) return;
+        await api("/api/pin", { method: "PUT", json: { pin: null } }); u.pin = false; u.bio = false; sessionStorage.removeItem("ph_pin");
+        try { tg?.BiometricManager?.updateBiometricToken("", () => {}); } catch (e) {}
+        draw(root); renderProfile();
+      } else openPinSetup(() => openSecurity());
+    };
+    const ch = $("#sec-change", root); if (ch) ch.onclick = () => openPinSetup(() => openSecurity());
+    $("#sec-bio", root).onclick = async () => {
+      haptic();
+      if (!u.pin) { toast(ru ? "Сначала включите PIN-код" : "Avval PIN-kodni yoqing"); return; }
+      if (!can) { toast(ru ? "Биометрия на этом устройстве недоступна" : "Bu qurilmada biometriya mavjud emas"); return; }
+      try { if (u.bio) await bioDisable(); else if (await bioEnable()) toast(L("saved")); } catch (e) { toast(e.message); }
+      draw(root); renderProfile();
+    };
+  };
+  openSheet("", (root) => bioInit(() => draw(root)));
+}
+
 function showLock() {
   document.body.classList.add("locked");
   const v = $("#view");
@@ -1745,9 +1822,17 @@ function showLock() {
     }
   }, L("pin_forgot"));
   v.innerHTML = pad.html; pad.bind(v);
+  if (S.me?.user?.bio) bioInit(() => {
+    const bm = tg?.BiometricManager;
+    if (!bioOk() || !bm.isAccessGranted || !bm.isBiometricTokenSaved) return;
+    const b = document.createElement("button"); b.className = "bio-btn";
+    b.innerHTML = `${bm.biometricType === "face" ? "🙂" : "👆"} ${bioLabel()}`;
+    b.onclick = () => bioUnlock(); const msg = v.querySelector("#pin-msg"); if (msg) msg.after(b); else v.appendChild(b);
+    bioUnlock();
+  });
 }
 
-function openPinSetup() {
+function openPinSetup(after) {
   let first = null;
   openSheet("", (root) => {
     const pad = pinPad(L("pin_new"), async (code) => {
@@ -1755,7 +1840,7 @@ function openPinSetup() {
       if (code !== first) { first = null; $("#pin-title", root).textContent = L("pin_new"); $("#pin-msg", root).textContent = L("pin_mismatch"); return; }
       const r = await api("/api/pin", { method: "PUT", json: { pin: code } });
       sessionStorage.setItem("ph_pin", r.token); S.me.user.pin = true;
-      tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); closeSheet(); renderProfile();
+      tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); closeSheet(); renderProfile(); if (after) setTimeout(after, 250);
     });
     root.innerHTML = pad.html; pad.bind(root);
   });

@@ -43,7 +43,7 @@ def validate_init_data(init_data: str) -> dict:
 
 
 PIN_TTL = 12 * 3600
-PIN_FREE_PATHS = {"/api/me", "/api/pin/verify", "/api/bot"}
+PIN_FREE_PATHS = {"/api/me", "/api/pin/verify", "/api/bio/verify", "/api/bot"}
 _pin_fails: dict[int, list[float]] = {}
 
 
@@ -144,7 +144,7 @@ async def me(request: Request, user=Depends(current_user)):
     info = {"id": user.id, "first_name": user.first_name, "username": user.username, "lang": user.lang,
             "daily_report": user.daily_report, "weekly_report": user.weekly_report, "reminders": user.reminders,
             "report_time": user.report_time or settings.daily_report_time, "theme": user.theme or "auto",
-            "currency": user.currency or "UZS", "pin": bool(user.pin_hash),
+            "currency": user.currency or "UZS", "pin": bool(user.pin_hash), "bio": bool(user.pin_hash and user.bio_hash),
             "pro": _is_pro(user), "owner": _is_owner(user.id, user.username),
             "pro_until": svc.as_utc(user.pro_until).isoformat() if user.pro_until else None}
     if not request.state.pin_ok:
@@ -830,10 +830,49 @@ class PinSetIn(BaseModel):
     pin: str | None = Field(default=None, pattern="^[0-9]{4}$")  # None removes the PIN
 
 
+class BioIn(BaseModel):
+    secret: str = Field(min_length=16, max_length=128)
+
+
+def _bio_hash(uid: int, secret: str) -> str:
+    return hashlib.sha256(f"bio:{uid}:{secret}:{settings.bot_token[-12:]}".encode()).hexdigest()
+
+
+@router.post("/bio/enable")
+async def bio_enable(user=Depends(current_user)):
+    """A new unlock key for Telegram's biometric storage; only its hash stays on the server."""
+    if not user.pin_hash:
+        raise HTTPException(400, "pin first")
+    import secrets
+    secret = secrets.token_hex(24)
+    await svc.set_user(user.id, bio_hash=_bio_hash(user.id, secret))
+    return {"secret": secret}
+
+
+@router.delete("/bio")
+async def bio_disable(user=Depends(current_user)):
+    await svc.set_user(user.id, bio_hash=None)
+    return {"ok": True}
+
+
+@router.post("/bio/verify")
+async def bio_verify(body: BioIn, user=Depends(current_user)):
+    now = time.time()
+    fails = [x for x in _pin_fails.get(user.id, []) if now - x < 300]
+    if len(fails) >= 5:
+        raise HTTPException(429, "too many attempts")
+    if user.pin_hash and user.bio_hash and hmac.compare_digest(_bio_hash(user.id, body.secret), user.bio_hash):
+        _pin_fails.pop(user.id, None)
+        return {"token": pin_token(user)}
+    fails.append(now)
+    _pin_fails[user.id] = fails
+    raise HTTPException(403, "wrong key")
+
+
 @router.put("/pin")
 async def set_pin(body: PinSetIn, user=Depends(current_user)):
     new_hash = pin_hash(user.id, body.pin) if body.pin else None
-    user = await svc.set_user(user.id, pin_hash=new_hash)
+    user = await svc.set_user(user.id, pin_hash=new_hash, **({} if new_hash else {"bio_hash": None}))
     return {"token": pin_token(user) if new_hash else None}
 
 

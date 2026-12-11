@@ -169,7 +169,7 @@ async def cmd_start(m: Message):
 
 async def cmd_resetpin(m: Message):
     user = await _user(m)
-    await svc.set_user(user.id, pin_hash=None)
+    await svc.set_user(user.id, pin_hash=None, bio_hash=None)
     await m.answer(t("pin_reset", user.lang))
 
 

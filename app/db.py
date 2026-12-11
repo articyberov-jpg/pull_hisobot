@@ -30,6 +30,7 @@ class User(Base):
     theme: Mapped[str | None] = mapped_column(String(8), nullable=True)  # auto | light | dark
     currency: Mapped[str | None] = mapped_column(String(3), nullable=True)  # default currency of bare amounts
     pin_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    bio_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)  # fingerprint / Face ID unlock key (hash)
     referred_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     pro_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     usage_day: Mapped[str | None] = mapped_column(String(10), nullable=True)  # local date of the counters below
@@ -222,7 +223,7 @@ async def init_db() -> None:
                             ("accounts", (("currency", "VARCHAR(3)"), ("bank", "VARCHAR(32)"), ("network", "VARCHAR(16)"),
                                           ("color", "VARCHAR(7)"))),
                             ("users", (("report_time", "VARCHAR(5)"), ("theme", "VARCHAR(8)"), ("currency", "VARCHAR(3)"),
-                                       ("pin_hash", "VARCHAR(64)"), ("referred_by", "BIGINT"),
+                                       ("pin_hash", "VARCHAR(64)"), ("bio_hash", "VARCHAR(64)"), ("referred_by", "BIGINT"),
                                        ("pro_until", "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "DATETIME"),
                                        ("usage_day", "VARCHAR(10)"), ("usage_ai", "INTEGER"), ("usage_media", "INTEGER"),
                                        ("ref_rewarded", "BOOLEAN"), ("subcats_seeded", "BOOLEAN"),

@@ -675,3 +675,8 @@ body[data-bg="confetti"]::after { content: ""; position: fixed; inset: 0; z-inde
 .hero-dots { display: flex; justify-content: center; gap: 5px; margin-top: 9px; }
 .hero-dots span { width: 6px; height: 6px; border-radius: 3px; background: var(--hint); opacity: .35; transition: width .2s, opacity .2s, background .2s; }
 .hero-dots span.on { width: 16px; opacity: 1; background: var(--primary); }
+
+/* Security */
+.row.dim .grow { opacity: .55; }
+.row.dim .switch { opacity: .4; }
+.bio-btn { display: block; margin: 6px auto 0; padding: 10px 18px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-weight: 700; font-size: 15px; }
