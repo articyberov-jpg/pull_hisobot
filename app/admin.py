@@ -1,5 +1,6 @@
 """Notices for the admin's private Telegram group (ADMIN_CHAT_ID): new users and a weekly growth report."""
 import asyncio
+import json
 import html
 import os
 import logging
@@ -31,8 +32,40 @@ async def send(bot: Bot, text: str) -> None:
         if not new:
             raise
         log.warning("admin group moved to %s: set ADMIN_CHAT_ID=%s in .env", new, new)
-        CHAT = new
+        await moved(new)
         await bot.send_message(CHAT, text)
+
+
+async def moved(new_id: int) -> None:
+    """The admin group became a supergroup: use the new id now and after restarts, even before .env is updated."""
+    global CHAT
+    CHAT = new_id
+    try:
+        from .db import KV, Session
+        async with Session() as s:
+            row = await s.get(KV, "admin_chat_moved")
+            val = json.dumps({"from": settings.admin_chat_id, "to": new_id})
+            if row:
+                row.value = val
+            else:
+                s.add(KV(key="admin_chat_moved", value=val))
+            await s.commit()
+    except Exception as e:
+        log.warning("could not store the new admin group id: %s", e)
+
+
+async def load_moved() -> None:
+    global CHAT
+    try:
+        from .db import KV, Session
+        async with Session() as s:
+            row = await s.get(KV, "admin_chat_moved")
+        if row:
+            d = json.loads(row.value)
+            if d.get("from") == settings.admin_chat_id and d.get("to"):
+                CHAT = int(d["to"])
+    except Exception as e:
+        log.info("admin group id check skipped: %s", e)
 
 
 def setup(bot: Bot) -> None:
@@ -46,6 +79,7 @@ def setup(bot: Bot) -> None:
 
 
 async def startup_ping(bot: Bot) -> None:
+    await load_moved()
     if not CHAT:
         log.info("ADMIN_CHAT_ID is not set: admin notices are off")
         return
