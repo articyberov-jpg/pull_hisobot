@@ -680,3 +680,17 @@ body[data-bg="confetti"]::after { content: ""; position: fixed; inset: 0; z-inde
 .row.dim .grow { opacity: .55; }
 .row.dim .switch { opacity: .4; }
 .bio-btn { display: block; margin: 6px auto 0; padding: 10px 18px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-weight: 700; font-size: 15px; }
+
+.hero-wrap { position: relative; }
+#view { overflow-x: clip; }
+.hero-track.dragging { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+.hero-track.dragging * { pointer-events: none; }
+.hero-dots span { cursor: pointer; }
+.hero-prev, .hero-next { display: none; position: absolute; top: 50%; transform: translateY(-75%); z-index: 3; width: 34px; height: 34px; border-radius: 50%;
+  background: rgba(255, 255, 255, .9); box-shadow: 0 4px 14px rgba(0, 0, 0, .15); align-items: center; justify-content: center; color: #333; }
+.hero-prev { left: -8px; } .hero-next { right: -8px; }
+.hero-prev svg, .hero-next svg { width: 18px; height: 18px; }
+@media (hover: hover) and (pointer: fine) {
+  .hero-track { cursor: grab; }
+  .hero-wrap:hover .hero-prev, .hero-wrap:hover .hero-next { display: flex; }
+}

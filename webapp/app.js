@@ -400,6 +400,7 @@ async function renderHome() {
       <div class="line"><span>${L("wallet")}</span><b>${hm(fmt(sum.balance))}</b></div>
       <div class="line" style="margin-top:4px;opacity:.85"><span>${L("this_month")}</span><span>${hm(`+${short(sum.month_income)} · −${short(sum.month_expense)}`)}</span></div>
     </div>${heroAccs.map((a) => `<div class="hero-slide">${plastic(a, sum.balances?.[a.id] ?? 0, sum)}</div>`).join("")}</div>
+    ${heroAccs.length ? `<button class="hero-prev" aria-label="prev"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><button class="hero-next" aria-label="next"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` : ""}
     ${heroAccs.length ? `<div class="hero-dots" id="hero-dots">${[0, ...heroAccs].map((_, i) => `<span class="${i ? "" : "on"}"></span>`).join("")}</div>` : ""}</div>
     <form class="quick" id="quick">
       <button type="button" id="q-photo" aria-label="photo"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
@@ -431,6 +432,31 @@ async function renderHome() {
       const i = Math.max(0, Math.min(dots.length - 1, Math.round(track.scrollLeft / w)));
       if (i !== last) { last = i; S.heroSlide = i; dots.forEach((d, k) => d.classList.toggle("on", k === i)); if (at !== i) haptic(); }
     }, { passive: true });
+    // PC: drag with the mouse, arrows on hover, tap the dots
+    const step = () => track.firstElementChild.getBoundingClientRect().width + 10;
+    const goTo = (i) => track.scrollTo({ left: Math.max(0, Math.min(dots.length - 1, i)) * step(), behavior: "smooth" });
+    dots.forEach((d, k) => d.onclick = () => goTo(k));
+    const wrap = track.parentElement;
+    wrap.querySelector(".hero-prev").onclick = () => goTo((S.heroSlide || 0) - 1);
+    wrap.querySelector(".hero-next").onclick = () => goTo((S.heroSlide || 0) + 1);
+    let drag = null, moved = false;
+    track.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse" || e.button !== 0 || e.target.closest("#eye")) return;
+      drag = { x: e.clientX, left: track.scrollLeft }; moved = false;
+      track.classList.add("dragging");
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x; if (Math.abs(dx) > 4) moved = true;
+      track.scrollLeft = drag.left - dx;
+    });
+    window.addEventListener("pointerup", (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, from = Math.round(drag.left / step());
+      drag = null; track.classList.remove("dragging");
+      goTo(Math.abs(dx) > 40 ? from + (dx < 0 ? 1 : -1) : from);
+    });
+    track.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
     track.querySelectorAll(".hero-slide [data-acc]").forEach((el) => el.onclick = () => {
       const a = S.me.accounts.find((x) => String(x.id) === el.dataset.acc); if (a) openCardSheet(a);
     });
