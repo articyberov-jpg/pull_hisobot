@@ -1857,6 +1857,7 @@ async function openPro() {
     <div class="pz-buy">
       ${P.trial ? `<button class="btn pz-trial" id="pz-trial">🎁 ${L("pz_trial", { n: P.trial_days })}</button>` : ""}
       <button class="btn${P.trial ? " ghost" : ""}" id="pz-pay" ${canPay ? "" : "disabled"}></button>
+      ${P.online && P.manual ? `<button class="btn ghost${P.click ? " click-ghost" : ""}" id="pz-alt">${P.click ? (S.lang === "ru" ? "Оплатить через Click" : "Click orqali to'lash") : "💳 " + L("pay_by_card")}</button>` : ""}
       ${P.stars ? `<button class="btn ghost" id="pz-stars"></button>` : ""}
     </div>`}</div>`;
   const body = $("#sheet-body");
@@ -1883,6 +1884,12 @@ async function openPro() {
         if (status === "paid") { toast(L("pro_on")); await reloadMe(); closeSheet(); render(); }
       }); else window.open(link);
     } catch (e) { toast("Error " + e.message); }
+  };
+  if ($("#pz-alt", body)) $("#pz-alt", body).onclick = async (ev) => {
+    const b = ev.currentTarget; haptic("medium"); b.disabled = true;
+    try { openCardPay(await api("/api/pro/card", { method: "POST", json: { plan: sel } }), sel); }
+    catch (e) { toast("Error " + e.message); }
+    b.disabled = false;
   };
   if ($("#pz-pay", body) && canPay) $("#pz-pay", body).onclick = async (ev) => {
     const b = ev.currentTarget; haptic("medium"); b.disabled = true;
