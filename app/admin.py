@@ -1,14 +1,17 @@
 """Notices for the admin's private Telegram group (ADMIN_CHAT_ID): new users and a weekly growth report."""
 import asyncio
 import html
+import os
 import logging
 from datetime import timedelta
 
+from . import errlog
 from . import services as svc
 from .config import settings
 from .tg import Bot, TGError
 
 log = logging.getLogger(__name__)
+errlog.install()
 CHAT: int | None = settings.admin_chat_id  # may change if the group is upgraded to a supergroup
 LANGS = {"uz": "🇺🇿 o'zbekcha", "ru": "🇷🇺 русский"}
 
@@ -118,6 +121,12 @@ async def weekly_loop(bot: Bot) -> None:
                 await check_milestones(bot)
             except Exception as e:
                 log.warning("milestone check failed: %s", e)
+            if os.getenv("ADMIN_DAILY", "1") != "0":
+                try:
+                    from .admin_extra import daily_text
+                    await send(bot, await daily_text())
+                except Exception as e:
+                    log.warning("admin daily summary failed: %s", e)
         if now.weekday() == 0 and sent_on != now.date() and 0 <= (now.hour * 60 + now.minute) - (hh * 60 + mm) < 30:
             sent_on = now.date()
             try:
@@ -162,25 +171,40 @@ async def check_milestones(bot: Bot) -> None:
 # ---------- commands in the admin group ----------
 
 HELP = ("🛠 <b>Команды админ-группы</b>\n\n"
+        "<b>Итоги</b>\n"
+        "/daily — сводка за вчера (приходит сама каждое утро)\n"
         "/stats — итоги за 7 дней\n"
         "/today — за сегодня\n"
         "/month — за 30 дней\n"
-        "/users — последние 10 новых пользователей\n"
+        "/revenue — доход от Pro: сегодня, 7 и 30 дней, всё время\n"
+        "/funnel — воронка новых пользователей (можно /funnel 7)\n"
+        "/gemini — запросы к ИИ и расходы в $\n"
+        "/errors — ошибки бота за сутки (можно /errors 6)\n\n"
+        "<b>Пользователи</b>\n"
+        "/users — последние 10 новых\n"
         "/top — самые активные за 7 дней\n"
+        "/find имя — поиск по имени или нику\n"
         "/user 123456 или /user @username — карточка пользователя\n"
-        "/broadcast текст — рассылка всем пользователям (с подтверждением)\n"
-        "/givepro @username 30 — выдать Pro на N дней (без числа — кнопки 7/30/90/365)\n"
+        "/inactive — кто не записывал 7+ дней, с кнопкой напоминания\n\n"
+        "<b>Pro</b>\n"
+        "/givepro @username 30 — выдать Pro на N дней (без числа — кнопки)\n"
         "/takepro @username — забрать Pro\n"
         "/prolist — все с Pro и сколько дней осталось\n"
-        "/expiring — у кого Pro заканчивается в ближайшие 7 дней\n"
-        "/gemini — запросы к ИИ и расходы в $ (сегодня, месяц, 30 дней)\n"
+        "/expiring — у кого Pro заканчивается за 7 дней\n\n"
+        "<b>Прочее</b>\n"
+        "/broadcast текст — рассылка всем (с подтверждением)\n"
         "/chatid — ID этой группы\n"
-        "↩️ Чтобы ответить на обращение в поддержку — ответьте (Reply) на сообщение бота «🆘 Обращение»\n"
-        "/admin — этот список")
-ADMIN_COMMANDS = [("stats", "Итоги за 7 дней"), ("today", "За сегодня"), ("month", "За 30 дней"),
-                  ("users", "Новые пользователи"), ("top", "Самые активные"), ("user", "Карточка пользователя"),
-                  ("broadcast", "Рассылка всем"), ("givepro", "Выдать Pro"), ("takepro", "Забрать Pro"),
-                  ("prolist", "Pro-пользователи и дни"), ("expiring", "Pro заканчивается"), ("gemini", "Расходы на ИИ"), ("chatid", "ID группы"), ("admin", "Список команд")]
+        "↩️ Ответ в поддержку — Reply на сообщение «🆘 Обращение»\n"
+        "/admin — этот список\n\n"
+        "<b>В личке с ботом (владелец):</b> /emoji — анимированные эмодзи, /aicheck — проверка Gemini\n"
+        "<b>Приходит само:</b> новые пользователи, покупки Pro, обращения, сводка каждое утро, итоги недели по понедельникам, "
+        "напоминание при 50 и 70 активных")
+ADMIN_COMMANDS = [("daily", "Сводка за вчера"), ("stats", "Итоги за 7 дней"), ("today", "За сегодня"), ("month", "За 30 дней"),
+                  ("revenue", "Доход от Pro"), ("funnel", "Воронка"), ("gemini", "Расходы на ИИ"), ("errors", "Ошибки бота"),
+                  ("users", "Новые пользователи"), ("top", "Самые активные"), ("find", "Поиск пользователя"),
+                  ("user", "Карточка пользователя"), ("inactive", "Неактивные + напоминание"),
+                  ("givepro", "Выдать Pro"), ("takepro", "Забрать Pro"), ("prolist", "Pro-пользователи и дни"),
+                  ("expiring", "Pro заканчивается"), ("broadcast", "Рассылка всем"), ("chatid", "ID группы"), ("admin", "Список команд")]
 _pending: dict[str, str] = {}  # broadcast key -> text waiting for confirmation
 
 
@@ -221,6 +245,24 @@ async def handle_command(bot: Bot, cmd: str, arg: str) -> bool:
         await say(HELP)
     elif cmd == "stats":
         await say(await weekly_text())
+    elif cmd == "revenue":
+        from .admin_extra import revenue_text
+        await say(await revenue_text())
+    elif cmd == "funnel":
+        from .admin_extra import funnel_text
+        await say(await funnel_text(int(arg) if arg.strip().isdigit() else 30))
+    elif cmd == "errors":
+        from .admin_extra import errors_text
+        await say(errors_text(int(arg) if arg.strip().isdigit() else 24))
+    elif cmd == "inactive":
+        from .admin_extra import inactive_command
+        await inactive_command(bot, CHAT)
+    elif cmd == "find":
+        from .admin_extra import find_text
+        await say(await find_text(arg))
+    elif cmd == "daily":
+        from .admin_extra import daily_text
+        await say(await daily_text())
     elif cmd in ("gemini", "ai"):
         from .aiusage import report
         await say(await report())

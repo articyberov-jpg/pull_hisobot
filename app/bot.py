@@ -824,6 +824,11 @@ async def on_successful_payment(m: Message):
                 pass
 
 
+async def _cb_inactive(c):
+    from .admin_extra import cb_inactive
+    await cb_inactive(c)
+
+
 # ---------- routing ----------
 
 _EMOJI_WAIT: dict[int, float] = {}  # owner id -> until (time.time())
@@ -880,7 +885,7 @@ COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd
 BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}
-CALLBACKS = [("rec:", cb_recurring), ("trial:", cb_trial), ("sup:", cb_support), ("vid:", cb_tutorial), ("bc:", admin.cb_broadcast), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
+CALLBACKS = [("rec:", cb_recurring), ("trial:", cb_trial), ("sup:", cb_support), ("vid:", cb_tutorial), ("bc:", admin.cb_broadcast), ("inact:", _cb_inactive), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
              ("cat:", cb_category_menu), ("setacc:", cb_set_account), ("acc:", cb_account_menu)]
 
 
