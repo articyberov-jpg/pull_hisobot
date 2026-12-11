@@ -38,7 +38,7 @@ const I18N = {
     settings: "Sozlamalar", daily_report: "Kunlik hisobot", weekly_report: "Haftalik hisobot",
     reminders: "Eslatmalar", language: "Til", money: "Pul", budgets: "Budjetlar", accounts: "Hisoblar va balans",
     export: "Excel/CSV ga yuklash", delete_data: "Barcha ma'lumotlarni o'chirish",
-    delete_confirm: "Barcha yozuvlar butunlay o'chiriladi. Davom etasizmi?", version: "Versiya",
+    delete_confirm: "Barcha yozuvlar, kartalar, maqsadlar, qarzlar, budjetlar, kategoriyalar va PIN-kod butunlay o'chiriladi. Pro obuna va til saqlanadi. Davom etasizmi?", version: "Versiya",
     acc_title: "Hisoblar", select_all: "Hammasi", selected_n: "Tanlandi: {n}", delete_n_confirm: "{n} ta yozuv o'chirilsinmi? Ularni «O'chirilganlar» bo'limidan qaytarish mumkin.", per_day_a: "kuniga ≈ {a}", days_left: "{n} kun qoldi", budget_hint: "Oylik limit qo'ying va yana qancha sarflash mumkinligini kuzating", edit_limit: "Limitni o'zgartirish", total_short: "Umumiy", remove_limit: "Limitni olib tashlash", card_color: "Karta rangi", tab_cards: "Kartalar", tab_goals: "Maqsadlar", tab_debts: "Qarzlar",
     new_goal: "Yangi jamg'arma maqsadi", goal_icon: "Belgi", goal_emoji_ph: "Istalgan emojini kiriting...", goal_name: "Maqsad nomi",
     goal_name_ph: "Masalan, yangi iPhone, Dubayga sayohat", goal_target: "Maqsad summasi", goal_currency: "Valyuta", goal_date: "Maqsad sanasi",
@@ -124,7 +124,7 @@ const I18N = {
     settings: "Настройки", daily_report: "Ежедневный отчёт", weekly_report: "Еженедельный отчёт",
     reminders: "Напоминания", language: "Язык", money: "Деньги", budgets: "Бюджеты", accounts: "Счета и баланс",
     export: "Выгрузить в Excel/CSV", delete_data: "Удалить все данные",
-    delete_confirm: "Все записи будут удалены навсегда. Продолжить?", version: "Версия",
+    delete_confirm: "Навсегда удалятся все записи, карты, цели, долги, бюджеты, категории и PIN-код. Pro-подписка и язык сохранятся. Продолжить?", version: "Версия",
     acc_title: "Счета", select_all: "Все", selected_n: "Выбрано: {n}", delete_n_confirm: "Удалить записей: {n}? Их можно вернуть из раздела «Удалённые».", per_day_a: "≈ {a} в день", days_left: "{n} дн. до конца месяца", budget_hint: "Задайте лимит на месяц и следите, сколько ещё можно тратить", edit_limit: "Изменить лимит", total_short: "Общий", remove_limit: "Убрать лимит", card_color: "Цвет карты", tab_cards: "Карты", tab_goals: "Цели", tab_debts: "Долги",
     new_goal: "Новая цель накопления", goal_icon: "Иконка", goal_emoji_ph: "Введите любой эмодзи...", goal_name: "Название цели",
     goal_name_ph: "Например, новый iPhone, поездка в Дубай", goal_target: "Целевая сумма", goal_currency: "Валюта", goal_date: "Дата цели",
@@ -1401,7 +1401,10 @@ async function renderProfile() {
     else if (g === "export") u.pro ? exportCsv() : openPro();
     else if (g === "pro") openPro();
     else if (g === "share") shareBot();
-    else if (g === "delete") { if (await confirmDialog(L("delete_confirm"))) { await api("/api/data", { method: "DELETE" }); await boot(); } }
+    else if (g === "delete") { if (await confirmDialog(L("delete_confirm"))) { await api("/api/data", { method: "DELETE" });
+      sessionStorage.removeItem("ph_pin"); ["hint_goals", "hint_debts", "bt"].forEach((k) => localStorage.removeItem(k));
+      try { tg?.BiometricManager?.updateBiometricToken?.("", () => {}); } catch (e) {}
+      S.tab = "home"; await boot(); toast(S.lang === "ru" ? "Данные удалены" : "Ma'lumotlar o'chirildi"); } }
     else openCategories(g.split("-")[1]);
   });
 }
@@ -1532,7 +1535,7 @@ const LEGAL = {
       ["🤖 Распознавание ИИ", "Когда вы отправляете текст, голосовое или фото чека, их содержимое на мгновение передаётся в сервис Google Gemini, чтобы понять сумму и категорию. Передаётся только сам запрос, без вашего имени и Telegram ID. Если вы задаёте вопрос ИИ-советнику, вместе с вопросом передаётся краткая сводка ваших трат, чтобы ответ был полезным."],
       ["🤝 Никому не передаём", "Мы не продаём, не показываем и не передаём ваши данные другим компаниям и людям и не используем их для рекламы. Мы не заглядываем в ваши записи без вашей просьбы, например когда вы сами пишете в «Поддержку» о проблеме. Единственное исключение — прямое требование закона."],
       ["🧾 Оплата", "Оплата Pro проходит полностью на стороне платёжной системы или Telegram. Данные карты вводятся только там, и мы их никогда не видим. Нам приходит лишь подтверждение, что оплата прошла."],
-      ["🗑 Вы всё контролируете", "Любую запись можно изменить или удалить в любой момент. Кнопка «Профиль → Удалить все данные» навсегда стирает все ваши записи, счета, цели, долги и бюджеты. Вы также можете выгрузить свои данные в Excel или CSV и хранить копию у себя."],
+      ["🗑 Вы всё контролируете", "Любую запись можно изменить или удалить в любой момент. Кнопка «Профиль → Удалить все данные» навсегда стирает все ваши записи, счета, цели, долги, бюджеты, категории и PIN-код. Остаётся только служебная отметка: ваш Telegram ID, язык, срок Pro-подписки и то, что пробный период уже был использован, чтобы оплаченная подписка не пропала. Вы также можете выгрузить свои данные в Excel или CSV и хранить копию у себя."],
       ["Сколько хранятся данные", "Ваши записи хранятся, пока вы пользуетесь ботом, чтобы история и отчёты всегда были под рукой. Если вы решите удалить данные, они будут стёрты сразу и вернуть их будет нельзя, поэтому перед удалением можно спокойно сделать выгрузку себе на память."],
       ["💡 Советы для вашей безопасности", "Включите PIN-код, если телефоном пользуется кто-то ещё. Не пересылайте скриншоты с балансом незнакомым людям. Включите двухэтапную проверку в настройках Telegram: это защитит и Telegram, и ваш учёт."],
       ["Изменения в этой политике", "Время от времени бот становится лучше, и эта страница тоже может обновляться. Мы всегда будем писать об изменениях честно и понятно, и никогда не станем менять правила так, чтобы это шло вам во вред. Актуальная версия всегда находится здесь, в вашем профиле."],
@@ -1561,7 +1564,7 @@ const LEGAL = {
       ["🤖 AI tanish", "Matn, ovozli xabar yoki chek rasmini yuborganingizda, summa va toifani aniqlash uchun ularning mazmuni bir lahzaga Google Gemini xizmatiga yuboriladi. Faqat so'rovning o'zi yuboriladi, ismingiz va Telegram ID'ingizsiz. AI maslahatchiga savol bersangiz, javob foydali bo'lishi uchun savol bilan birga xarajatlaringizning qisqa xulosasi ham yuboriladi."],
       ["🤝 Hech kimga bermaymiz", "Ma'lumotlaringizni sotmaymiz, boshqa kompaniya va odamlarga ko'rsatmaymiz va bermaymiz, reklama uchun ishlatmaymiz. So'rovingizsiz yozuvlaringizga qaramaymiz — masalan, muammo haqida o'zingiz «Yordam xizmati»ga yozganingizdagina. Yagona istisno — qonunning bevosita talabi."],
       ["🧾 To'lov", "Pro to'lovi to'liq to'lov tizimi yoki Telegram tomonida o'tadi. Karta ma'lumotlari faqat o'sha yerda kiritiladi va biz ularni hech qachon ko'rmaymiz. Bizga faqat to'lov o'tgani haqida tasdiq keladi."],
-      ["🗑 Hammasi sizning nazoratingizda", "Har qanday yozuvni istalgan vaqtda o'zgartirish yoki o'chirish mumkin. «Profil → Barcha ma'lumotlarni o'chirish» tugmasi barcha yozuvlar, hisoblar, maqsadlar, qarzlar va budjetlarni butunlay o'chiradi. Ma'lumotlaringizni Excel yoki CSV'ga yuklab, nusxasini o'zingizda saqlashingiz ham mumkin."],
+      ["🗑 Hammasi sizning nazoratingizda", "Har qanday yozuvni istalgan vaqtda o'zgartirish yoki o'chirish mumkin. «Profil → Barcha ma'lumotlarni o'chirish» tugmasi barcha yozuvlar, hisoblar, maqsadlar, qarzlar, budjetlar, kategoriyalar va PIN-kodni butunlay o'chiradi. Faqat xizmat belgisi qoladi: Telegram ID, til, Pro obuna muddati va sinov davridan foydalanilgani, to'langan obuna yo'qolmasligi uchun. Ma'lumotlaringizni Excel yoki CSV'ga yuklab, nusxasini o'zingizda saqlashingiz ham mumkin."],
       ["Ma'lumotlar qancha saqlanadi", "Tarix va hisobotlar doim qo'l ostida bo'lishi uchun yozuvlaringiz botdan foydalanayotganingizcha saqlanadi. Ma'lumotlarni o'chirishga qaror qilsangiz, ular darhol o'chiriladi va qaytarib bo'lmaydi, shuning uchun o'chirishdan oldin xotirjam o'zingiz uchun nusxa yuklab olishingiz mumkin."],
       ["💡 Xavfsizligingiz uchun maslahatlar", "Telefoningizdan boshqalar ham foydalansa, PIN-kodni yoqing. Balans ko'rinib turgan skrinshotlarni notanish odamlarga yubormang. Telegram sozlamalarida ikki bosqichli tekshiruvni yoqing: bu ham Telegramni, ham hisobingizni himoya qiladi."],
       ["Ushbu siyosatdagi o'zgarishlar", "Vaqti-vaqti bilan bot yaxshilanadi va bu sahifa ham yangilanishi mumkin. O'zgarishlar haqida doim halol va tushunarli yozamiz va qoidalarni hech qachon sizga zarar bo'ladigan tarzda o'zgartirmaymiz. Dolzarb tahrir doim shu yerda, profilingizda turadi."],

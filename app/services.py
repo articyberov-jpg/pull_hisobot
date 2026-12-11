@@ -52,6 +52,16 @@ def month_bounds(d: date) -> tuple[date, date]:
 
 # ---------- users ----------
 
+def _seed_defaults(s, uid: int) -> None:
+    """Built-in categories and the two starting accounts of a fresh profile."""
+    for i, (key, icon, color, uz, _ru) in enumerate(EXPENSE_CATEGORIES):
+        s.add(Category(user_id=uid, kind="expense", key=key, name=uz, icon=icon, color=color, sort=i))
+    for i, (key, icon, color, uz, _ru) in enumerate(INCOME_CATEGORIES):
+        s.add(Category(user_id=uid, kind="income", key=key, name=uz, icon=icon, color=color, sort=i))
+    s.add(Account(user_id=uid, name="", kind="cash", is_default=True))
+    s.add(Account(user_id=uid, name="", kind="card"))
+
+
 async def get_or_create_user(uid: int, first_name: str = "", username: str | None = None,
                              lang_code: str | None = None) -> tuple[User, bool]:
     async with Session() as s:
@@ -69,12 +79,7 @@ async def get_or_create_user(uid: int, first_name: str = "", username: str | Non
         user = User(id=uid, first_name=first_name or "", username=username, lang=lang)
         s.add(user)
         await s.flush()
-        for i, (key, icon, color, uz, _ru) in enumerate(EXPENSE_CATEGORIES):
-            s.add(Category(user_id=uid, kind="expense", key=key, name=uz, icon=icon, color=color, sort=i))
-        for i, (key, icon, color, uz, _ru) in enumerate(INCOME_CATEGORIES):
-            s.add(Category(user_id=uid, kind="income", key=key, name=uz, icon=icon, color=color, sort=i))
-        s.add(Account(user_id=uid, name="", kind="cash", is_default=True))
-        s.add(Account(user_id=uid, name="", kind="card"))
+        _seed_defaults(s, uid)
         await s.commit()
     for hook in NEW_USER_HOOKS:
         _bg(hook(uid))
@@ -569,11 +574,20 @@ async def set_budget(uid: int, category_id: int | None, limit: int) -> None:
 
 
 async def delete_all_data(uid: int) -> None:
+    """Wipe every financial record and setting, but keep the service card (Telegram id, language, Pro until,
+    trial used, who invited, today's limits), so a wipe neither gives a new trial nor loses a paid Pro."""
     async with Session() as s:
-        from .db import Debt, Goal, Move, Recurring
-        for model in (Recurring, Move, Goal, Debt, Entry, Budget, Subcategory, Category, Account):
+        from .db import Debt, Goal, Move, Recurring, SupportMsg
+        for model in (Recurring, Move, Goal, Debt, Entry, Budget, Subcategory, Category, Account, SupportMsg):
             await s.execute(delete(model).where(model.user_id == uid))
-        await s.execute(delete(User).where(User.id == uid))
+        user = await s.get(User, uid)
+        if user is not None:
+            user.pin_hash = user.bio_hash = None
+            user.currency = user.report_time = user.theme = None
+            user.daily_report = user.weekly_report = user.reminders = True
+            user.subcats_seeded = False  # built-in subcategories come back on the next request
+            await s.flush()
+            _seed_defaults(s, uid)
         await s.commit()
 
 
