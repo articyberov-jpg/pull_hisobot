@@ -149,6 +149,8 @@ async def _save_and_reply(m: Message, status: Message, user, items, source: str,
         return
     await status.edit_text(await entries_text(user.id, entries, user.lang, transcript) + note,
                            reply_markup=entry_keyboard(entries, user.lang))
+    from . import streaks
+    await streaks.after_save(m._bot, user)
 
 
 # ---------- commands ----------
@@ -611,7 +613,7 @@ async def report_loop(bot: Bot):
         today = now.date().isoformat()
         minutes_now = now.hour * 60 + now.minute
         for user in await svc.all_users():
-            if not (user.daily_report or user.weekly_report) or sent.get(user.id) == today:
+            if not (user.daily_report or user.weekly_report or user.reminders) or sent.get(user.id) == today:
                 continue
             try:
                 hh, mm = map(int, (user.report_time or settings.daily_report_time).split(":"))
@@ -622,11 +624,14 @@ async def report_loop(bot: Bot):
                 continue
             sent[user.id] = today
             try:
-                if user.daily_report:
-                    if await svc.today_spent(svc.data_uid(user)):
-                        await bot.send_message(user.id, await svc.report_text(svc.data_uid(user), user.lang, "day"))
-                    elif user.reminders:
-                        await bot.send_message(user.id, t("daily_reminder", user.lang))
+                if user.daily_report and await svc.today_spent(svc.data_uid(user)):
+                    await bot.send_message(user.id, await svc.report_text(svc.data_uid(user), user.lang, "day"))
+                if user.reminders:
+                    # Evening nudge: this person wrote nothing today, but was active in the last two weeks.
+                    from . import streaks
+                    st = await streaks.info(user.id, svc.data_uid(user))
+                    if not st["today"] and st["last"] and (now.date() - st["last"]).days <= 14:
+                        await bot.send_message(user.id, t("daily_reminder", user.lang) + streaks.keep_line(st["days"], user.lang))
                 if user.weekly_report and now.weekday() == 6:
                     await bot.send_message(user.id, await svc.report_text(svc.data_uid(user), user.lang, "week"))
             except Exception as e:  # blocked bot, deleted account...

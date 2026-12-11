@@ -191,9 +191,11 @@ async def summary(user=Depends(current_user)):
     a, b = svc.month_bounds(today)
     ms, me_ = svc.local_range(a, b)
     # Independent reads run side by side: on a remote database each one is a network round trip.
-    month, bal, recent, (all_in, all_out), accs, spent = await asyncio.gather(
+    from . import streaks
+    month, bal, recent, (all_in, all_out), accs, spent, st = await asyncio.gather(
         svc.totals(user.id, ms, me_), svc.balance(user.id), svc.list_entries(user.id, limit=8),
-        svc.all_time(user.id), svc.accounts(user.id), svc.today_spent(user.id))
+        svc.all_time(user.id), svc.accounts(user.id), svc.today_spent(user.id),
+        streaks.info(svc.real_of(user).id, user.id))
     native = {}
     for a in accs:
         if (a.currency or "UZS") != "UZS":
@@ -202,7 +204,7 @@ async def summary(user=Depends(current_user)):
                 native[str(a.id)] = round(bal.get(a.id, 0) / (await cbu_rate(a.currency))[0], 2)
             except Exception:
                 pass
-    return {"today_spent": spent, "balance": sum(bal.values()),
+    return {"today_spent": spent, "balance": sum(bal.values()), "streak": {"days": st["days"], "today": st["today"]},
             "balances": {str(k): v for k, v in bal.items()},
             "month_income": month["income"], "month_expense": month["expense"],
             "all_income": all_in, "all_expense": all_out, "balances_native": native,
@@ -262,7 +264,9 @@ async def add_entry(body: EntryIn, user=Depends(current_user)):
     sub = await _valid_sub(user.id, body.category_id, body.subcategory_id)
     e = await svc.create_entry(user.id, body.kind, body.amount, body.category_id, body.account_id,
                                body.description.strip()[:200], body.date, subcategory_id=sub)
-    return entry_json(e)
+    from . import streaks
+    st = await streaks.after_save(_bot_soft(), user)
+    return {**entry_json(e), "streak": {"days": st["days"], "milestone": st.get("milestone")} if st else None}
 
 
 @router.put("/entries/{entry_id}")

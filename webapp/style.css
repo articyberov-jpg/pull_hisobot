@@ -733,3 +733,7 @@ body[data-bg="confetti"]::after { content: ""; position: fixed; inset: 0; z-inde
 @keyframes uo-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes uo-draw { to { stroke-dashoffset: 0; } }
 @keyframes uo-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.streak { border: 0; background: linear-gradient(135deg, #FFEDD5, #FED7AA); color: #9A3412; font-weight: 800; font-size: 14px; padding: 7px 11px; border-radius: 999px; margin-right: 8px; white-space: nowrap; }
+.streak.dim { filter: grayscale(.6); opacity: .75; }
+body.theme-dark .streak { background: linear-gradient(135deg, #7C2D12, #9A3412); color: #FFEDD5; }

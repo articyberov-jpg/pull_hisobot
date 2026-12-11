@@ -476,6 +476,12 @@ function exitSelect() {
 }
 
 /* ---------------- Home ---------------- */
+function streakChip(st) {
+  if (!st || st.days < 2) return "";
+  const ru = S.lang === "ru";
+  const tip = st.today ? (ru ? `Серия ${st.days} дн. подряд` : `Ketma-ket ${st.days} kun`) : (ru ? "Запишите что-нибудь сегодня, чтобы не прервать серию" : "Seriyani uzmaslik uchun bugun yozing");
+  return `<button class="streak${st.today ? "" : " dim"}" id="streak" title="${esc(tip)}">🔥 ${st.days}</button>`;
+}
 async function renderHome() {
   const v = $("#view");
   const pre = S.preSum; S.preSum = null;
@@ -485,7 +491,7 @@ async function renderHome() {
   const initials = (u.first_name || "?").trim().slice(0, 2).toUpperCase();
   const heroAccs = sortAccounts((S.me.accounts || []).filter((a) => !a.archived));
   v.innerHTML = `
-    <div class="hello"><div class="avatar">${esc(initials)}</div><div class="grow"><small>${greet}</small><b>${esc(u.first_name || "")}</b></div>${guideBtn("expense")}</div>
+    <div class="hello"><div class="avatar">${esc(initials)}</div><div class="grow"><small>${greet}</small><b>${esc(u.first_name || "")}</b></div>${streakChip(sum.streak)}${guideBtn("expense")}</div>
     <div class="hero-wrap"><div class="hero-track" id="hero-track"><div class="hero">
       <button class="eye" id="eye" aria-label="${L(hidden() ? "show_sums" : "hide_sums")}">${hidden() ? EYE_OFF : EYE_OPEN}</button>
       <div class="label">${L("spent_today")}</div>
@@ -555,6 +561,7 @@ async function renderHome() {
     });
   }
   $("#eye").onclick = () => { localStorage.setItem("hideSums", hidden() ? "0" : "1"); haptic(); renderHome(); };
+  if ($("#streak")) $("#streak").onclick = () => { haptic(); toast($("#streak").title); };
   loadRates(); loadOverview();
   $("#see-all").onclick = () => go("history");
   $("#adv-card").onclick = () => { haptic(); openAdvisor(); };
@@ -866,7 +873,8 @@ function openEntrySheet(entry, kind = "expense") {
       st.description = $("#e-desc", root)?.value ?? st.description;
       const body = { kind: st.kind, amount, category_id: cat, subcategory_id: cat ? st.subcategory_id : null, account_id: st.account_id, description: st.description, date: st.date };
       try {
-        await api(entry ? `/api/entries/${entry.id}` : "/api/entries", { method: entry ? "PUT" : "POST", json: body });
+        const saved = await api(entry ? `/api/entries/${entry.id}` : "/api/entries", { method: entry ? "PUT" : "POST", json: body });
+        if (saved?.streak?.milestone) setTimeout(() => { tg?.HapticFeedback?.notificationOccurred?.("success"); toast(`🔥 ${saved.streak.milestone} ${S.lang === "ru" ? "дней подряд!" : "kun ketma-ket!"}`); }, 600);
         tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("saved")); document.onkeydown = null; closeSheet(); render();
       } catch (e) { btn.disabled = false; toast("Error " + e.message); }
     };
