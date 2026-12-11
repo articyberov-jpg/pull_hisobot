@@ -686,7 +686,7 @@ async def cmd_pro(m: Message):
     text = t("pro_info", user.lang, ai=settings.free_ai_daily, media=settings.free_media_daily, prices=prices, limits=extra)
     if settings.pay_stars:
         text += "\n\n⭐ " + ("Можно оплатить и через Telegram Stars." if user.lang == "ru" else "Telegram Stars orqali ham to'lash mumkin.")
-    if pro.is_owner(user.id):
+    if pro.is_owner(user.id, user.username):
         text = t("pro_owner", user.lang) + "\n\n" + text
     elif pro.is_pro(user):
         text = t("pro_active", user.lang, until=pro.until_text(user.pro_until)) + "\n\n" + text
@@ -813,7 +813,7 @@ async def on_successful_payment(m: Message):
 
 async def cmd_emoji(m: Message):
     """Owner only: '/emoji' + premium emoji -> use these animated emoji in bot messages and buttons."""
-    if not pro.is_owner(m.from_user.id):
+    if not pro.is_owner(m.from_user.id, m.from_user.username):
         return
     text = m.text or ""
     if text.split()[1:2] == ["reset"]:
