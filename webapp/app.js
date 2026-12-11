@@ -1482,7 +1482,7 @@ async function renderProfile() {
     <div class="stats-grid" id="p-stats">
       <div class="stat"><b id="st-since">—</b><span>${L("since")}</span></div>
       <div class="stat"><b id="st-count">—</b><span>${L("entries_total")}</span></div>
-      <div class="stat"><b id="st-streak">—</b><span>${L("streak")}</span></div>
+      <div class="stat"><b id="st-streak">—</b><span>${S.lang === "ru" ? "Дней с записями" : "Yozuvli kunlar"}</span></div>
     </div>
     <div class="pro-banner${u.pro ? " on" : ""}" data-go="pro"><div class="pro-crown">👑</div>
       <div class="grow"><b>Pulim Hisobot Pro</b><span>${u.owner ? L("pro_forever") : u.pro ? L("pro_until", { d: fmtDate(u.pro_until) }) : L("pro_pitch")}</span></div>
@@ -1517,7 +1517,7 @@ async function renderProfile() {
     if (!$("#st-since")) return;
     $("#st-since").textContent = st.since ? st.since.split("-").reverse().join(".") : "—";
     $("#st-count").textContent = fmt(st.count);
-    $("#st-streak").textContent = `🔥 ${st.streak}`;
+    $("#st-streak").textContent = `📅 ${st.active_days}`;
     $("#st-invited").textContent = `${L("invited")}: ${st.invited}`;
   }).catch(() => {});
   $("#p-cur").onchange = async (e) => { u.currency = e.target.value; await api("/api/settings", { method: "PATCH", json: { currency: u.currency } }); toast(L("saved")); };
