@@ -490,3 +490,10 @@ body.selecting #tabbar, body.selecting #fab { display: none; }
 .dots { display: inline-flex; gap: 4px; } .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: dotb 1s infinite; }
 .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
 @keyframes dotb { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+
+.thanks { text-align: center; margin: 22px 0 4px; font-weight: 600; font-size: 15px; }
+.thanks .heart { display: inline-block; animation: beat 1.6s ease-in-out infinite; }
+@keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.25); } 30% { transform: scale(1); } 45% { transform: scale(1.15); } }
+.legal h4 { margin: 14px 2px 4px; font-size: 15px; }
+.legal p { margin: 0 2px; font-size: 14px; line-height: 1.5; color: var(--text); opacity: .85; }
+.pz-note a { color: var(--primary); text-decoration: underline; }

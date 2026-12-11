@@ -78,7 +78,8 @@ const I18N = {
     pro_r_ai: "AI yozuvlar", pro_r_voice: "Ovozli xabarlar", pro_r_photo: "Chek rasmlari", pro_r_basic: "Oddiy yozuvlar va hisobotlar",
     per_day: "{n} / kun", shared_limit: "ovoz bilan birga", plan_month: "1 oy", plan_year: "1 yil", plan_m3: "3 oy", plan_m6: "6 oy",
     pz_need: "Bu Pro imkoniyati", pz_title: "Pro bilan ko'proq imkoniyat", pz_sub: "AI, ovoz va cheklar — cheklovsiz", pz_choose: "Tarifni tanlang", pz_best: "ENG FOYDALI", pz_mo: "oy",
-    pz_buy: "{p} ga sotib olish", pz_f_adv: "AI maslahatchi", pz_f_adv_s: "Haftalik tahlil va xarajatlar haqida savollar",
+    pz_buy: "{p} ga sotib olish", pz_offer: "To'lov orqali siz ommaviy ofertani qabul qilasiz", legal_offer: "Ommaviy oferta",
+    legal_privacy: "Maxfiylik siyosati", legal_privacy_s: "Barcha ma'lumotlar maxfiy saqlanadi", thanks: "Biz bilan ekaningiz uchun rahmat!", close: "Yopish", pz_f_adv: "AI maslahatchi", pz_f_adv_s: "Haftalik tahlil va xarajatlar haqida savollar",
     pz_f_rec: "Doimiy to'lovlar", pz_f_rec_s: "Ijara, internet, kredit — o'zi yoziladi va eslatadi",
     advisor: "AI maslahatchi", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
     adv_examples: "Shu oyda kafega qancha ketdi?|Qayerda tejashim mumkin?|Bu oyni o'tgan oy bilan solishtir|Eng katta xarajatlarim qaysi?",
@@ -163,7 +164,8 @@ const I18N = {
     pro_r_ai: "AI-записи", pro_r_voice: "Голосовые", pro_r_photo: "Фото чеков", pro_r_basic: "Простые записи и отчёты",
     per_day: "{n} / день", shared_limit: "вместе с голосом", plan_month: "1 месяц", plan_year: "1 год", plan_m3: "3 месяца", plan_m6: "6 месяцев",
     pz_need: "Это возможность Pro", pz_title: "Получите больше с Pro", pz_sub: "AI, голос и чеки — без ограничений", pz_choose: "Выберите тариф", pz_best: "ВЫГОДНЕЕ ВСЕГО", pz_mo: "мес",
-    pz_buy: "Купить за {p}", pz_f_adv: "ИИ-советник", pz_f_adv_s: "Разбор недели и ответы на вопросы о тратах",
+    pz_buy: "Купить за {p}", pz_offer: "Оплачивая, вы принимаете публичную оферту", legal_offer: "Публичная оферта",
+    legal_privacy: "Политика конфиденциальности", legal_privacy_s: "Все данные хранятся конфиденциально", thanks: "Спасибо, что вы с нами!", close: "Закрыть", pz_f_adv: "ИИ-советник", pz_f_adv_s: "Разбор недели и ответы на вопросы о тратах",
     pz_f_rec: "Регулярные платежи", pz_f_rec_s: "Аренда, интернет, кредит — записываются сами и напоминают",
     advisor: "ИИ-советник", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
     adv_examples: "Сколько ушло на кафе в этом месяце?|Где я могу сэкономить?|Сравни этот месяц с прошлым|Мои самые большие траты?",
@@ -1096,7 +1098,12 @@ async function renderProfile() {
       <div class="row link" data-go="share"><div class="ico" style="background:#0EA5E922">🎁</div><div class="grow">${L("share")}<div class="sub" id="st-invited"></div></div>${chev}</div>
     </div>
     <div class="card"><div class="row link" data-go="delete"><div class="ico" style="background:#E5484D22">🗑</div><div class="grow neg">${L("delete_data")}</div>${chev}</div></div>
-    <div class="foot">Pulim Hisobot · ${L("version")} 1.2.0</div>`;
+    <div class="card">
+      <div class="row link" data-go="offer"><div class="ico" style="background:#64748B22">📄</div><div class="grow">${L("legal_offer")}</div>${chev}</div>
+      <div class="row link" data-go="privacy"><div class="ico" style="background:#16A34A22">🛡</div><div class="grow">${L("legal_privacy")}<div class="sub">${L("legal_privacy_s")}</div></div>${chev}</div>
+    </div>
+    <div class="thanks">${L("thanks")} <span class="heart">💜</span></div>
+    <div class="foot">Pulim Hisobot · ${L("version")} 1.3.0</div>`;
   api("/api/stats").then((st) => {
     if (!$("#st-since")) return;
     $("#st-since").textContent = st.since ? st.since.split("-").reverse().join(".") : "—";
@@ -1129,6 +1136,7 @@ async function renderProfile() {
     else if (g === "budgets") openBudgets();
     else if (g === "accounts") go("cards");
     else if (g === "recurring") openRecurring();
+    else if (g === "offer" || g === "privacy") openLegal(g);
     else if (g === "advisor") openAdvisor();
     else if (g === "export") u.pro ? exportCsv() : openPro();
     else if (g === "pro") openPro();
@@ -1240,6 +1248,48 @@ function openRecurringSheet(r) {
   });
 }
 
+/* ---------------- Offer and privacy ---------------- */
+const LEGAL = {
+  ru: {
+    offer: [["Публичная оферта", "Редакция от 11.12.2026"],
+      ["1. Общие положения", "Pulim Hisobot (далее — Сервис) — Telegram-бот и мини-приложение для личного учёта доходов и расходов. Используя Сервис или оплачивая тариф Pro, вы принимаете условия этой оферты."],
+      ["2. Что входит", "Бесплатно: запись расходов и доходов, счета, цели, долги, бюджеты, отчёты, курсы валют. В день доступно ограниченное число AI-записей, голосовых и фото чеков. Pro снимает эти ограничения и открывает ИИ-советника, регулярные платежи и выгрузку в Excel."],
+      ["3. Оплата", "Стоимость и срок тарифов указаны на экране Pro. Оплата разовая, автоматического продления и списаний нет. Pro включается после подтверждения оплаты и действует до даты, указанной в приложении. Пробный период предоставляется один раз."],
+      ["4. Возврат", "Если после оплаты Pro не был включён, напишите в «Поддержку» в течение 14 дней — мы включим Pro или вернём деньги. После включения Pro оплата не возвращается, кроме случаев, когда Сервис не работал по нашей вине."],
+      ["5. Ответственность", "Сервис — инструмент для учёта и не является финансовой, налоговой или инвестиционной консультацией. Распознавание текста, голоса и чеков и ответы ИИ-советника могут содержать ошибки — проверяйте важные суммы. Мы стараемся, чтобы Сервис работал без перерывов, но не гарантируем это."],
+      ["6. Изменения и контакты", "Мы можем обновлять Сервис и эту оферту; новая редакция действует с момента публикации в приложении. Вопросы — кнопка «Поддержка» в боте или команда /support."]],
+    privacy: [["Конфиденциальность", "Ваши данные — только ваши"],
+      ["Что мы храним", "Ваш Telegram ID, имя, username и язык; записи о расходах и доходах, счета, цели, долги, бюджеты и настройки — то, что вы сами вносите в Сервис."],
+      ["Чего мы не храним", "Номера карт, CVV, пароли и коды от банков. Оплата проходит на стороне платёжной системы, мы получаем только статус оплаты."],
+      ["Как используем", "Только чтобы показать вам ваши отчёты, напоминания и ответы. Для распознавания текста, голосовых и фото чеков, а также для ответов ИИ-советника содержимое запроса передаётся в Google Gemini только для обработки этого запроса."],
+      ["Кому передаём", "Никому. Мы не продаём и не передаём ваши данные третьим лицам и не показываем рекламу на их основе. Исключение — требования закона."],
+      ["Защита", "Данные передаются по защищённому соединению (HTTPS) и хранятся в защищённой базе. Приложение открывается только из вашего Telegram, можно включить PIN-код."],
+      ["Удаление", "Профиль → «Удалить все данные» безвозвратно удаляет все ваши записи, счета, цели и долги. Вопросы о данных — в «Поддержку»."]],
+  },
+  uz: {
+    offer: [["Ommaviy oferta", "11.12.2026 tahriri"],
+      ["1. Umumiy qoidalar", "Pulim Hisobot (keyingi o'rinlarda — Servis) — shaxsiy daromad va xarajatlarni hisoblash uchun Telegram-bot va mini-ilova. Servisdan foydalanish yoki Pro tarifini to'lash orqali siz ushbu oferta shartlarini qabul qilasiz."],
+      ["2. Nimalar kiradi", "Bepul: xarajat va daromadlarni yozish, hisoblar, maqsadlar, qarzlar, budjetlar, hisobotlar, valyuta kurslari. Kuniga AI yozuvlar, ovozli xabarlar va chek rasmlari soni cheklangan. Pro bu cheklovlarni olib tashlaydi va AI maslahatchi, doimiy to'lovlar hamda Excel'ga yuklashni ochadi."],
+      ["3. To'lov", "Tariflar narxi va muddati Pro sahifasida ko'rsatilgan. To'lov bir martalik, avtomatik uzaytirish va yechib olish yo'q. Pro to'lov tasdiqlangach yoqiladi va ilovada ko'rsatilgan sanagacha amal qiladi. Sinov muddati bir marta beriladi."],
+      ["4. Qaytarish", "Agar to'lovdan keyin Pro yoqilmagan bo'lsa, 14 kun ichida «Yordam xizmati»ga yozing — Pro'ni yoqamiz yoki pulni qaytaramiz. Pro yoqilgandan keyin to'lov qaytarilmaydi, Servis bizning aybimiz bilan ishlamagan holatlar bundan mustasno."],
+      ["5. Javobgarlik", "Servis — hisob yuritish vositasi, moliyaviy, soliq yoki investitsiya maslahati emas. Matn, ovoz va cheklarni tanish hamda AI maslahatchi javoblarida xatolar bo'lishi mumkin — muhim summalarni tekshiring."],
+      ["6. O'zgarishlar va aloqa", "Servis va ushbu oferta yangilanishi mumkin; yangi tahrir ilovada e'lon qilingan paytdan kuchga kiradi. Savollar — botdagi «Yordam xizmati» tugmasi yoki /support."]],
+    privacy: [["Maxfiylik", "Ma'lumotlaringiz faqat sizniki"],
+      ["Nimalarni saqlaymiz", "Telegram ID, ism, username va til; xarajat va daromad yozuvlari, hisoblar, maqsadlar, qarzlar, budjetlar va sozlamalar — Servisga o'zingiz kiritgan ma'lumotlar."],
+      ["Nimalarni saqlamaymiz", "Karta raqamlari, CVV, bank parollari va kodlari. To'lov to'lov tizimi tomonida amalga oshadi, biz faqat to'lov holatini olamiz."],
+      ["Qanday foydalanamiz", "Faqat sizga hisobotlar, eslatmalar va javoblarni ko'rsatish uchun. Matn, ovoz va cheklarni tanish hamda AI maslahatchi javoblari uchun so'rov mazmuni faqat shu so'rovni bajarish uchun Google Gemini'ga yuboriladi."],
+      ["Kimga beramiz", "Hech kimga. Ma'lumotlaringizni sotmaymiz, uchinchi shaxslarga bermaymiz va ular asosida reklama ko'rsatmaymiz. Qonun talablari bundan mustasno."],
+      ["Himoya", "Ma'lumotlar himoyalangan ulanish (HTTPS) orqali uzatiladi va himoyalangan bazada saqlanadi. Ilova faqat sizning Telegramingizdan ochiladi, PIN-kod qo'yish mumkin."],
+      ["O'chirish", "Profil → «Barcha ma'lumotlarni o'chirish» barcha yozuvlar, hisoblar, maqsad va qarzlarni butunlay o'chiradi. Savollar — «Yordam xizmati»ga."]],
+  },
+};
+function openLegal(kind) {
+  const [[title, sub], ...parts] = LEGAL[S.lang][kind];
+  openSheet(`<div class="sheet-title">${kind === "offer" ? "📄" : "🛡"} ${title}</div><div class="muted" style="margin:-6px 2px 12px;font-size:13px">${sub}</div>
+    <div class="legal">${parts.map(([h, p]) => `<h4>${h}</h4><p>${p}</p>`).join("")}</div>
+    <button class="btn ghost" id="lg-close" style="margin-top:8px">${L("close")}</button>`, (root) => { $("#lg-close", root).onclick = closeSheet; });
+}
+
 function shareBot() {
   const bot = S.me.bot_username; if (!bot) return;
   const link = `https://t.me/${bot}?start=ref_${S.me.user.id}`;
@@ -1276,7 +1326,7 @@ async function openPro() {
       <div class="grow">${L("invite_friend")}<div class="sub">${L("ref_rule", { n: P.ref_entries, d: P.ref_days })}</div>
       <div class="sub">${L("invited")}: ${P.invited} · ${L("ref_got")}: ${P.rewarded}</div></div>
       <svg class="chev" viewBox="0 0 24 24" style="width:18px"><path d="M9 6l6 6-6 6"/></svg></div></div>
-    ${P.owner ? "" : `<div class="pz-note">${L("pz_once")}${P.online ? "<br>Payme · Click · Uzum · Humo · Uzcard · Visa" : ""}</div>
+    ${P.owner ? "" : `<div class="pz-note">${L("pz_once")}<br><a href="#" id="pz-offer">${L("pz_offer")}</a>${P.online ? "<br>Payme · Click · Uzum · Humo · Uzcard · Visa" : ""}</div>
     <div class="pz-buy">
       ${P.trial ? `<button class="btn pz-trial" id="pz-trial">🎁 ${L("pz_trial", { n: P.trial_days })}</button>` : ""}
       <button class="btn${P.trial ? " ghost" : ""}" id="pz-pay" ${canPay ? "" : "disabled"}></button>
@@ -1291,6 +1341,7 @@ async function openPro() {
   };
   paint();
   $("#pro-ref", body).onclick = shareBot;
+  if ($("#pz-offer", body)) $("#pz-offer", body).onclick = (e) => { e.preventDefault(); openLegal("offer"); };
   if ($("#pz-trial", body)) $("#pz-trial", body).onclick = async (ev) => {
     ev.currentTarget.disabled = true; haptic("medium");
     try { await api("/api/pro/trial", { method: "POST" }); tg?.HapticFeedback?.notificationOccurred?.("success"); toast(L("pro_on")); await reloadMe(); closeSheet(); render(); }
