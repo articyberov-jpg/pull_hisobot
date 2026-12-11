@@ -4,7 +4,7 @@
 import html
 import re
 
-from . import apptoken, goals as G, services as svc
+from . import apptoken, emoji, goals as G, services as svc
 from .ai import _AMOUNT_RE, _currency_of, _to_float, _to_int
 from .texts import money, t
 
@@ -106,9 +106,9 @@ async def handle(m, user) -> bool:
             amount = amount * (await rate(cur))[0] / (await rate(g.currency))[0]
         await G.goal_move(user.id, g, round(amount, 2), acc.id if acc else None)
         info = next(x for x in await G.goals(user.id) if x["id"] == g.id)
-        await m.answer(t("goal_saved", lang, goal=html.escape(g.name), amount=_fmt(amount, g.currency, lang),
+        await m.answer(emoji.lead(t("goal_saved", lang, goal=html.escape(g.name), amount=_fmt(amount, g.currency, lang),
                          saved=_fmt(info["saved"], g.currency, lang), target=_fmt(g.target, g.currency, lang),
-                         pct=info["progress"]), reply_markup=_kb(user.id, lang, "goals"))
+                         pct=info["progress"])), reply_markup=_kb(user.id, lang, "goals"))
         return True
     if acc and svc.account_hint([acc], text):  # "Амиру с пластика Uzum" -> "Амиру"
         rest = svc.strip_card_words(rest, [acc], acc.name) or rest
@@ -118,7 +118,7 @@ async def handle(m, user) -> bool:
     if kind in ("lent", "owe"):
         await G.create_debt(user.id, direction=kind, person=person[:1].upper() + person[1:], amount=amount,
                             currency=cur, account_id=acc.id if acc else None)
-        await m.answer(t("debt_saved_" + kind, lang, person=html.escape(person), amount=_fmt(amount, cur, lang)),
+        await m.answer(emoji.lead(t("debt_saved_" + kind, lang, person=html.escape(person), amount=_fmt(amount, cur, lang))),
                        reply_markup=_kb(user.id, lang, "debts"))
         return True
     d = await G.find_debt(user.id, person, "owe" if kind == "paid_back" else "lent")
@@ -128,5 +128,5 @@ async def handle(m, user) -> bool:
     msg = t("debt_closed", lang, person=html.escape(d.person)) if res["closed"] else t(
         "debt_paid", lang, person=html.escape(d.person), amount=_fmt(amount, d.currency, lang),
         left=_fmt(res["left"], d.currency, lang))
-    await m.answer(msg, reply_markup=_kb(user.id, lang, "debts"))
+    await m.answer(emoji.lead(msg), reply_markup=_kb(user.id, lang, "debts"))
     return True

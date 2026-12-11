@@ -78,7 +78,7 @@ def entry_line(e: Entry, cats: dict, accs: dict, lang: str, subs: dict | None = 
     desc = (e.description or "").strip()
     label = f"{name} › {sub}" if sub else name
     if c is not None and getattr(c, "icon", None):
-        label = f"{emoji.tg(c.icon)} {label}"
+        label = f"{c.icon} {label}"
     if desc and desc.lower() not in (name.lower(), sub.lower()):
         label += f" ({html.escape(desc)})"
     amount = f"<b>{sign}{money(e.amount, lang)}</b>"
@@ -829,7 +829,7 @@ async def cmd_emoji(m: Message):
         _EMOJI_WAIT[m.from_user.id] = time.time() + 600
         known = " ".join(f'<tg-emoji emoji-id="{v}">{k}</tg-emoji>' for k, v in emoji.MAP.items()) or "—"
         await m.answer("Пришлите <code>/emoji</code> и затем premium-эмодзи из любого набора, например:\n"
-                       "<code>/emoji 💵💳🗂🗑📊✅🛒🚕🍽💼</code> (каждое — анимированное).\n"
+                       "<code>/emoji ✅🗑📊🎯🤝💵💳🗂</code> (каждое — анимированное).\n"
                        "Или просто пришлите их следующим сообщением (в течение 10 минут).\n"
                        "Бот запомнит их и будет показывать в сообщениях и на кнопках. Нужен Telegram Premium у владельца.\n"
                        "<code>/emoji reset</code> — выключить.\n\nСейчас: " + known)
@@ -844,8 +844,7 @@ async def cmd_emoji(m: Message):
             new[st["emoji"]] = st["custom_emoji_id"]
             new[st["emoji"].replace("\ufe0f", "")] = st["custom_emoji_id"]
     await emoji.save(new)
-    from .texts import EXPENSE_CATEGORIES, INCOME_CATEGORIES
-    used = {"💵", "💳", "🗂", "🗑", "📊", "✅", "🤝", "🎯"} | {c[1] for c in EXPENSE_CATEGORIES + INCOME_CATEGORIES}
+    used = set(emoji.ANIMATED)
     lines = []
     for st in stickers:
         e, cid = st.get("emoji"), st.get("custom_emoji_id")

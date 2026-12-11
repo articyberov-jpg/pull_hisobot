@@ -57,6 +57,17 @@ def tg(e: str) -> str:
     return f'<tg-emoji emoji-id="{cid}">{html.escape(e)}</tg-emoji>' if cid else html.escape(e)
 
 
+# Where animation is used: the "reward" moments and the main buttons. Category icons stay ordinary on purpose:
+# in long lists moving icons make amounts harder to read.
+ANIMATED = ("✅", "🗑", "📊", "🎯", "🤝", "💵", "💳", "🗂")
+
+
+def lead(text: str) -> str:
+    """Animate the emoji a message starts with ('🤝 Дали в долг…')."""
+    head, sep, rest = text.partition(" ")
+    return tg(head) + sep + rest if sep and emoji_id(head) else text
+
+
 def split_icon(text: str) -> tuple[str | None, str]:
     """'💵 Наличные' -> ('💵', 'Наличные') when the first word is an emoji we have an animated version of."""
     head, _, rest = text.partition(" ")
