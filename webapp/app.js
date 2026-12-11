@@ -1508,53 +1508,14 @@ function openNotif() {
   });
 }
 // ---- avatars: drawn presets (m0..m7, f0..f7), Telegram photo, own photo, or initials ----
-const AVA_SKIN = ["#F6D3B8", "#EBBE9B", "#D29D78", "#A9724F"];
-const AVA_BG = [["#A78BFA", "#7C3AED"], ["#7DD3FC", "#2563EB"], ["#86EFAC", "#16A34A"], ["#FDBA74", "#EA580C"],
-  ["#F9A8D4", "#DB2777"], ["#FDE68A", "#D97706"], ["#99F6E4", "#0D9488"], ["#CBD5E1", "#475569"]];
-const AVA_M = [ // [hair style, skin, hair color, shirt, bg]
-  ["short", 0, "#3B2A20", "#2563EB", 1], ["side", 1, "#1F1A17", "#0F766E", 6], ["doppi", 1, "#1F1A17", "#F8FAFC", 3],
-  ["beard", 2, "#2B211C", "#334155", 7], ["curly", 1, "#3B2A20", "#DC2626", 5], ["glasses", 0, "#6B4A2E", "#7C3AED", 0],
-  ["short", 3, "#141414", "#16A34A", 2], ["side", 0, "#B7791F", "#DB2777", 4]];
-const AVA_F = [
-  ["long", 0, "#3B2A20", "#DB2777", 4], ["scarf", 1, "#7C3AED", "#7C3AED", 0], ["bun", 1, "#1F1A17", "#0EA5E9", 1],
-  ["bob", 2, "#2B211C", "#F59E0B", 5], ["pony", 0, "#B7791F", "#16A34A", 2], ["scarf", 2, "#0D9488", "#0D9488", 6],
-  ["curly", 3, "#141414", "#EA580C", 3], ["long", 1, "#6B4A2E", "#475569", 7]];
-function avaSVG(key) {
-  const f = key[0] === "f", p = (f ? AVA_F : AVA_M)[+key.slice(1)] || AVA_M[0];
-  const [st, si, hc, sh, bi] = p, sk = AVA_SKIN[si], [b1, b2] = AVA_BG[bi], id = "g" + key;
-  let back = "", front = "", extra = "";
-  if (st === "short" || st === "glasses" || st === "beard") front = `<path d="M31 45C29 27 41 20 51 20C62 20 71 28 69 45C66 36 60 31 50 31C41 31 35 36 31 45Z" fill="${hc}"/>`;
-  if (st === "side") front = `<path d="M31 47C28 26 44 17 56 21C67 24 72 33 69 47C67 38 63 33 58 31C50 36 40 35 33 41Z" fill="${hc}"/>`;
-  if (st === "curly" && !f) front = [30, 37, 44, 51, 58, 65, 70].map((x, i) => `<circle cx="${x}" cy="${i % 2 ? 25 : 31}" r="${i === 0 || i === 6 ? 6 : 8}" fill="${hc}"/>`).join("") + `<path d="M31 40C32 30 40 26 50 26C60 26 68 30 69 40C62 34 38 34 31 40Z" fill="${hc}"/>`;
-  if (st === "doppi") front = `<path d="M31 45C30 33 38 28 50 28C62 28 70 33 69 45C66 39 60 36 50 36C40 36 34 39 31 45Z" fill="${hc}"/><path d="M33 34L36 20H64L67 34C60 31 40 31 33 34Z" fill="#111827"/><path d="M41 23l3 4-3 4-3-4zM50 22l3 4-3 4-3-4zM59 23l3 4-3 4-3-4z" fill="#F8FAFC"/>`;
-  if (st === "beard") extra = `<path d="M33 49C33 65 42 72 50 72C58 72 67 65 67 49C64 58 58 61 50 61C42 61 36 58 33 49Z" fill="${hc}"/>`;
-  if (st === "glasses") extra = `<g fill="none" stroke="#111827" stroke-width="2"><circle cx="43" cy="47" r="5.5"/><circle cx="57" cy="47" r="5.5"/><path d="M48.5 47h3"/></g>`;
-  const fringe = `<path d="M31 43C33 27 43 21 52 22C62 23 69 31 69 43C62 34 53 30 45 33C39 35 34 38 31 43Z" fill="${hc}"/>`;
-  if (st === "long") { back = `<path d="M27 52C25 25 39 16 50 16C62 16 75 25 73 52L76 88H24Z" fill="${hc}"/>`; front = fringe; }
-  if (st === "bob") { back = `<path d="M27 52C25 25 39 16 50 16C62 16 75 25 73 52L74 66H26Z" fill="${hc}"/>`; front = fringe; }
-  if (st === "bun") { back = `<circle cx="50" cy="16" r="9" fill="${hc}"/><path d="M30 50C28 28 40 20 50 20C60 20 72 28 70 50Z" fill="${hc}"/>`; front = `<path d="M31 44C32 29 41 23 50 23C59 23 68 29 69 44C63 35 56 32 50 32C44 32 37 35 31 44Z" fill="${hc}"/>`; }
-  if (st === "pony") { back = `<path d="M66 30C80 34 82 56 74 72C72 58 70 44 64 38Z" fill="${hc}"/><path d="M30 50C28 28 40 20 50 20C60 20 72 28 70 50Z" fill="${hc}"/>`; front = fringe; }
-  if (st === "curly" && f) { back = [[30, 26], [24, 40], [23, 55], [27, 68], [70, 26], [76, 40], [77, 55], [73, 68], [40, 18], [60, 18]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10" fill="${hc}"/>`).join("") + `<circle cx="50" cy="22" r="15" fill="${hc}"/>`; front = `<path d="M32 42C34 30 42 26 50 26C58 26 66 30 68 42C61 35 39 35 32 42Z" fill="${hc}"/>`; }
-  if (st === "scarf") { back = `<path d="M26 52C24 24 39 13 50 13C61 13 76 24 74 52C74 70 62 78 50 78C38 78 26 70 26 52Z" fill="${hc}"/>`; front = `<path d="M31 42C33 27 42 21 50 21C58 21 67 27 69 42C62 33 56 30 50 30C44 30 38 33 31 42Z" fill="${hc}"/><path d="M31 42C38 33 62 33 69 42" stroke="#fff" stroke-opacity=".35" stroke-width="1.5" fill="none"/>`; }
-  const ears = st === "scarf" ? "" : `<circle cx="32" cy="48" r="4" fill="${sk}"/><circle cx="68" cy="48" r="4" fill="${sk}"/>`;
-  const cheeks = f ? `<circle cx="40" cy="55" r="3.2" fill="#F472B6" opacity=".35"/><circle cx="60" cy="55" r="3.2" fill="#F472B6" opacity=".35"/>` : "";
-  const lash = f ? `<path d="M40 44.5l-1.6-1.4M60 44.5l1.6-1.4" stroke="#1F2937" stroke-width="1.3" stroke-linecap="round"/>` : "";
-  const mouth = st === "beard" ? `<path d="M45 58Q50 61 55 58" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>` : `<path d="M44 56Q50 61.5 56 56" stroke="#7F1D1D" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
-  return `<svg class="ava-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${b1}"/><stop offset="1" stop-color="${b2}"/></linearGradient></defs>
-<rect width="100" height="100" fill="url(#${id})"/>${back}
-<path d="M16 102C16 80 32 71 50 71C68 71 84 80 84 102Z" fill="${st === "scarf" ? hc : sh}"/>${st === "doppi" ? "" : ""}
-<rect x="43" y="58" width="14" height="15" rx="6" fill="${sk}"/><path d="M43 66q7 5 14 0v-3H43z" fill="#000" opacity=".08"/>
-${ears}<ellipse cx="50" cy="46" rx="18" ry="21" fill="${sk}"/>${extra && st === "beard" ? extra : ""}
-<circle cx="43" cy="47" r="2.3" fill="#1F2937"/><circle cx="57" cy="47" r="2.3" fill="#1F2937"/>${lash}
-<path d="M39 41.5q4-2.5 8 0M53 41.5q4-2.5 8 0" stroke="${f ? "#4B3A30" : hc}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-${cheeks}${mouth}${front}${st === "glasses" ? extra : ""}</svg>`;
-}
+const AVA_N = 12;  // avatars/m0..m11.svg and f0..f11.svg (Avataaars, free for commercial use)
+const avaImg = (key) => `<img src="/static/avatars/${key}.svg" alt="" loading="lazy">`;
 function tgPhoto() { return tg?.initDataUnsafe?.user?.photo_url || ""; }
 function avatarInner(u) {
   const a = u.avatar || "";
   if (a === "photo" && u.avatar_img) return `<img src="${u.avatar_img}" alt="">`;
   if (a === "tg" && tgPhoto()) return `<img src="${esc(tgPhoto())}" alt="" referrerpolicy="no-referrer">`;
-  if (/^[mf]\d+$/.test(a)) return avaSVG(a);
+  if (/^[mf]\d+$/.test(a)) return avaImg(a);
   return esc((u.first_name || "?").trim().slice(0, 2).toUpperCase());
 }
 function avaClass(u) { const a = u.avatar || ""; return (a === "photo" && u.avatar_img) || (a === "tg" && tgPhoto()) || /^[mf]\d+$/.test(a) ? " pic" : ""; }
@@ -1564,7 +1525,7 @@ function openAvatar() {
   let tab = (u.avatar || "")[0] === "f" ? "f" : "m";
   const tile = (key, inner, cls = "") => `<button class="ava-opt${cls}${(u.avatar || "") === key ? " on" : ""}" data-ava="${key}">${inner}</button>`;
   const draw = () => {
-    const grid = Array.from({ length: 8 }, (_, i) => tile(tab + i, avaSVG(tab + i))).join("");
+    const grid = Array.from({ length: AVA_N }, (_, i) => tile(tab + i, avaImg(tab + i))).join("");
     const tp = tgPhoto();
     $("#sheet-body").innerHTML = `<div class="sheet-title">${ru ? "Фото профиля" : "Profil rasmi"}</div>
       <div class="ava-preview avatar big${avaClass(u)}">${avatarInner(u)}</div>
