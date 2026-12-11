@@ -81,7 +81,7 @@ const I18N = {
     pz_buy: "{p} ga sotib olish", pz_offer: "To'lov orqali siz ommaviy ofertani qabul qilasiz", legal_offer: "Ommaviy oferta",
     legal_privacy: "Maxfiylik siyosati", legal_privacy_s: "Barcha ma'lumotlar maxfiy saqlanadi", thanks: "Biz bilan ekaningiz uchun rahmat!", close: "Yopish", pz_f_adv: "AI maslahatchi", pz_f_adv_s: "Haftalik tahlil va xarajatlar haqida savollar",
     pz_f_rec: "Doimiy to'lovlar", pz_f_rec_s: "Ijara, internet, kredit — o'zi yoziladi va eslatadi",
-    advisor: "AI maslahatchi", adv_card_s: "Xarajatlaringiz haqida so'rang yoki hafta tahlilini oling", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
+    advisor: "AI maslahatchi", notif: "Bildirishnomalar", notif_off: "O'chirilgan", adv_card_s: "Xarajatlaringiz haqida so'rang yoki hafta tahlilini oling", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
     adv_examples: "Shu oyda kafega qancha ketdi?|Qayerda tejashim mumkin?|Bu oyni o'tgan oy bilan solishtir|Eng katta xarajatlarim qaysi?",
     adv_week_btn: "Hafta tahlili", adv_ph: "Savol yozing...", adv_pro_note: "Maslahatchi — Pro imkoniyati", adv_fail: "Hozir javob bera olmadim, keyinroq urinib ko'ring",
     adv_limit: "Bugungi savollar limiti tugadi", adv_week_empty: "Bu hafta yozuvlar yo'q",
@@ -167,7 +167,7 @@ const I18N = {
     pz_buy: "Купить за {p}", pz_offer: "Оплачивая, вы принимаете публичную оферту", legal_offer: "Публичная оферта",
     legal_privacy: "Политика конфиденциальности", legal_privacy_s: "Все данные хранятся конфиденциально", thanks: "Спасибо, что вы с нами!", close: "Закрыть", pz_f_adv: "ИИ-советник", pz_f_adv_s: "Разбор недели и ответы на вопросы о тратах",
     pz_f_rec: "Регулярные платежи", pz_f_rec_s: "Аренда, интернет, кредит — записываются сами и напоминают",
-    advisor: "ИИ-советник", adv_card_s: "Спросите о своих тратах или получите разбор недели", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
+    advisor: "ИИ-советник", notif: "Уведомления", notif_off: "Выключены", adv_card_s: "Спросите о своих тратах или получите разбор недели", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
     adv_examples: "Сколько ушло на кафе в этом месяце?|Где я могу сэкономить?|Сравни этот месяц с прошлым|Мои самые большие траты?",
     adv_week_btn: "Разбор недели", adv_ph: "Напишите вопрос...", adv_pro_note: "ИИ-советник — возможность Pro", adv_fail: "Сейчас не получилось ответить, попробуйте позже",
     adv_limit: "Лимит вопросов на сегодня закончился", adv_week_empty: "За неделю записей нет",
@@ -1055,13 +1055,34 @@ function dayBars(r) {
 }
 
 /* ---------------- Profile ---------------- */
+const notifSub = (u) => [u.daily_report && `${L("daily_report")} ${u.report_time}`, u.weekly_report && L("weekly_report"), u.reminders && L("reminders")].filter(Boolean).join(" · ") || L("notif_off");
+function openNotif() {
+  const u = S.me.user;
+  const sw = (k) => `<div class="switch ${u[k] ? "on" : ""}" data-sw="${k}"></div>`;
+  const times = []; for (let h = 6; h <= 23; h++) for (const m of ["00", "30"]) times.push(`${String(h).padStart(2, "0")}:${m}`);
+  if (!times.includes(u.report_time)) times.push(u.report_time);
+  openSheet(`<div class="sheet-title">🔔 ${L("notif")}</div>
+    <div class="card">
+      <div class="row"><div class="ico" style="background:#F59E0B22">🔔</div><div class="grow">${L("daily_report")}</div>${sw("daily_report")}</div>
+      <div class="row"><div class="ico" style="background:#F9731622">⏰</div><div class="grow">${L("report_time")}</div>
+        <select class="inline-input" id="n-time" style="width:auto">${times.map((x) => `<option ${x === u.report_time ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+      <div class="row"><div class="ico" style="background:#3B82F622">🗓</div><div class="grow">${L("weekly_report")}</div>${sw("weekly_report")}</div>
+      <div class="row"><div class="ico" style="background:#22C55E22">💬</div><div class="grow">${L("reminders")}</div>${sw("reminders")}</div>
+    </div>
+    <button class="btn ghost" id="n-close" style="margin-top:8px">${L("close")}</button>`, (root) => {
+    const upd = () => { const x = $("#p-notif-sub"); if (x) x.textContent = notifSub(u); };
+    root.querySelectorAll("[data-sw]").forEach((el) => el.onclick = async () => {
+      const k = el.dataset.sw; u[k] = !u[k]; el.classList.toggle("on", u[k]); haptic(); upd();
+      await api("/api/settings", { method: "PATCH", json: { [k]: u[k] } });
+    });
+    $("#n-time", root).onchange = async (e) => { u.report_time = e.target.value; upd(); await api("/api/settings", { method: "PATCH", json: { report_time: u.report_time } }); toast(L("saved")); };
+    $("#n-close", root).onclick = closeSheet;
+  });
+}
 async function renderProfile() {
   const v = $("#view"); const u = S.me.user;
   const nExp = S.me.categories.filter((c) => c.kind === "expense").length, nInc = S.me.categories.filter((c) => c.kind === "income").length;
-  const sw = (k) => `<div class="switch ${u[k] ? "on" : ""}" data-sw="${k}"></div>`;
   const chev = `<svg class="chev" viewBox="0 0 24 24" style="width:18px"><path d="M9 6l6 6-6 6"/></svg>`;
-  const times = []; for (let h = 6; h <= 23; h++) for (const m of ["00", "30"]) times.push(`${String(h).padStart(2, "0")}:${m}`);
-  if (!times.includes(u.report_time)) times.push(u.report_time);
   v.innerHTML = `
     <div class="profile-head"><div class="avatar big">${esc((u.first_name || "?").slice(0, 2).toUpperCase())}</div><b>${esc(u.first_name)}</b>${u.username ? `<span class="muted">@${esc(u.username)}</span>` : ""}</div>
     <div class="stats-grid" id="p-stats">
@@ -1072,45 +1093,30 @@ async function renderProfile() {
     <div class="pro-banner${u.pro ? " on" : ""}" data-go="pro"><div class="pro-crown">👑</div>
       <div class="grow"><b>Pulim Hisobot Pro</b><span>${u.owner ? L("pro_forever") : u.pro ? L("pro_until", { d: fmtDate(u.pro_until) }) : L("pro_pitch")}</span></div>
       <div class="pro-cta">${u.pro ? "✓" : L("pro_try")}</div></div>
-    <div class="section-title">${L("categories")}</div>
-    <div class="card">
-      <div class="row link" data-go="cats-expense"><div class="ico" style="background:#6C47FF22">🗂</div><div class="grow"><div class="title">${L("categories")}</div><div class="sub">${L("expense")} ${nExp} · ${L("income")} ${nInc}</div></div>${chev}</div>
+    <div class="tools">
+      <button class="tool" data-go="cats-expense"><div class="ico" style="background:#6C47FF22">🗂</div><b>${L("categories")}</b><span>${nExp + nInc}</span></button>
+      <button class="tool" data-go="recurring"><div class="ico" style="background:#F59E0B22">🔁</div><b>${L("recurring")}</b>${u.pro ? "<span>&nbsp;</span>" : `<span class="pro-tag">PRO</span>`}</button>
+      <button class="tool" data-go="advisor"><div class="ico" style="background:#8B5CF622">🧠</div><b>${L("advisor")}</b>${u.pro ? "<span>&nbsp;</span>" : `<span class="pro-tag">PRO</span>`}</button>
+      <button class="tool" data-go="export"><div class="ico" style="background:#16A34A22">📊</div><b>Excel</b>${u.pro ? "<span>&nbsp;</span>" : `<span class="pro-tag">PRO</span>`}</button>
     </div>
     <div class="section-title">${L("settings")}</div>
     <div class="card">
-      <div class="row"><div class="ico" style="background:#F59E0B22">🔔</div><div class="grow">${L("daily_report")}</div>${sw("daily_report")}</div>
-      <div class="row"><div class="ico" style="background:#F9731622">⏰</div><div class="grow">${L("report_time")}</div>
-        <select class="inline-input" id="p-time" style="width:auto">${times.map((x) => `<option ${x === u.report_time ? "selected" : ""}>${x}</option>`).join("")}</select></div>
-      <div class="row"><div class="ico" style="background:#3B82F622">🗓</div><div class="grow">${L("weekly_report")}</div>${sw("weekly_report")}</div>
-      <div class="row"><div class="ico" style="background:#22C55E22">💬</div><div class="grow">${L("reminders")}</div>${sw("reminders")}</div>
+      <div class="row link" data-go="notif"><div class="ico" style="background:#F59E0B22">🔔</div><div class="grow">${L("notif")}<div class="sub" id="p-notif-sub">${notifSub(u)}</div></div>${chev}</div>
       <div class="row link" data-go="lang"><div class="ico" style="background:#A855F722">🌐</div><div class="grow">${L("language")}</div><span class="muted">${S.lang === "ru" ? "Русский" : "O'zbekcha"}</span>${chev}</div>
       <div class="row"><div class="ico" style="background:#64748B22">🌓</div><div class="grow">${L("theme")}</div>
         <div class="seg mini" id="p-theme">${["auto", "light", "dark"].map((x) => `<button data-t="${x}" class="${(u.theme || "auto") === x ? "on" : ""}">${L("th_" + x)}</button>`).join("")}</div></div>
       <div class="row"><div class="ico" style="background:#16A34A22">💱</div><div class="grow">${L("def_currency")}</div>
         <select class="inline-input" id="p-cur" style="width:auto">${["UZS", "USD", "EUR", "RUB"].map((c) => `<option ${c === u.currency ? "selected" : ""}>${c}</option>`).join("")}</select></div>
-    </div>
-    <div class="section-title">${L("security")}</div>
-    <div class="card">
       <div class="row"><div class="ico" style="background:#6C47FF22">🔒</div><div class="grow">${L("pin")}</div><div class="switch ${u.pin ? "on" : ""}" id="p-pin"></div></div>
-    </div>
-    <div class="section-title">${L("money")}</div>
-    <div class="card">
-      <div class="row link" data-go="budgets"><div class="ico" style="background:#6C47FF22">🎯</div><div class="grow">${L("budgets")}</div>${chev}</div>
-      <div class="row link" data-go="accounts"><div class="ico" style="background:#14B8A622">💳</div><div class="grow">${L("accounts")}</div>${chev}</div>
-      <div class="row link" data-go="recurring"><div class="ico" style="background:#F59E0B22">🔁</div><div class="grow">${L("recurring")}</div>${u.pro ? "" : `<span class="pro-tag">PRO</span>`}${chev}</div>
-      <div class="row link" data-go="advisor"><div class="ico" style="background:#8B5CF622">🧠</div><div class="grow">${L("advisor")}</div>${u.pro ? "" : `<span class="pro-tag">PRO</span>`}${chev}</div>
-      <div class="row link" data-go="export"><div class="ico" style="background:#16A34A22">📊</div><div class="grow">${L("export_xlsx")}</div>${u.pro ? "" : `<span class="pro-tag">PRO</span>`}${chev}</div>
     </div>
     <div class="card">
       <div class="row link" data-go="share"><div class="ico" style="background:#0EA5E922">🎁</div><div class="grow">${L("share")}<div class="sub" id="st-invited"></div></div>${chev}</div>
-    </div>
-    <div class="card"><div class="row link" data-go="delete"><div class="ico" style="background:#E5484D22">🗑</div><div class="grow neg">${L("delete_data")}</div>${chev}</div></div>
-    <div class="card">
       <div class="row link" data-go="offer"><div class="ico" style="background:#64748B22">📄</div><div class="grow">${L("legal_offer")}</div>${chev}</div>
       <div class="row link" data-go="privacy"><div class="ico" style="background:#16A34A22">🛡</div><div class="grow">${L("legal_privacy")}<div class="sub">${L("legal_privacy_s")}</div></div>${chev}</div>
     </div>
+    <button class="danger-link" data-go="delete">🗑 ${L("delete_data")}</button>
     <div class="thanks">${L("thanks")} <span class="heart">💜</span></div>
-    <div class="foot">Pulim Hisobot · ${L("version")} 1.3.0</div>`;
+    <div class="foot">Pulim Hisobot · ${L("version")} 1.4.0</div>`;
   api("/api/stats").then((st) => {
     if (!$("#st-since")) return;
     $("#st-since").textContent = st.since ? st.since.split("-").reverse().join(".") : "—";
@@ -1118,11 +1124,6 @@ async function renderProfile() {
     $("#st-streak").textContent = `🔥 ${st.streak}`;
     $("#st-invited").textContent = `${L("invited")}: ${st.invited}`;
   }).catch(() => {});
-  v.querySelectorAll("[data-sw]").forEach((el) => el.onclick = async () => {
-    const k = el.dataset.sw; u[k] = !u[k]; el.classList.toggle("on", u[k]); haptic();
-    await api("/api/settings", { method: "PATCH", json: { [k]: u[k] } });
-  });
-  $("#p-time").onchange = async (e) => { u.report_time = e.target.value; await api("/api/settings", { method: "PATCH", json: { report_time: u.report_time } }); toast(L("saved")); };
   $("#p-cur").onchange = async (e) => { u.currency = e.target.value; await api("/api/settings", { method: "PATCH", json: { currency: u.currency } }); toast(L("saved")); };
   $("#p-theme").onclick = async (e) => {
     const b = e.target.closest("[data-t]"); if (!b) return;
@@ -1140,6 +1141,7 @@ async function renderProfile() {
   v.querySelectorAll("[data-go]").forEach((el) => el.onclick = async () => {
     const g = el.dataset.go;
     if (g === "lang") { const lang = S.lang === "uz" ? "ru" : "uz"; await api("/api/settings", { method: "PATCH", json: { lang } }); await boot(); }
+    else if (g === "notif") openNotif();
     else if (g === "budgets") openBudgets();
     else if (g === "accounts") go("cards");
     else if (g === "recurring") openRecurring();
