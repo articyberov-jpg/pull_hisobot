@@ -5,7 +5,7 @@ import secrets
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 
 from .ai import ParsedEntry
 from .config import settings
@@ -250,9 +250,27 @@ async def delete_subcategory(uid: int, sub_id: int) -> bool:
         return True
 
 
+def _viewer_col():
+    """Who looks right now: the person writing (shared budget) or, in background jobs, the budget owner."""
+    v = AUTHOR.get()
+    return v if v else Account.user_id
+
+
+def visible_accounts():
+    """SQL condition: cards marked "only mine" by another family member are hidden."""
+    return or_(Account.private_to.is_(None), Account.private_to == _viewer_col())
+
+
+def visible_entries():
+    """SQL condition: records on someone else's private card are hidden."""
+    hidden = select(Account.id).where(Account.private_to.is_not(None), Account.private_to != _viewer_col())
+    return or_(Entry.account_id.is_(None), Entry.account_id.not_in(hidden))
+
+
 async def accounts(uid: int) -> list[Account]:
     async with Session() as s:
-        return list((await s.scalars(select(Account).where(Account.user_id == uid).order_by(Account.id))).all())
+        return list((await s.scalars(select(Account).where(Account.user_id == uid, visible_accounts())
+                                     .order_by(Account.id))).all())
 
 
 def account_label(acc: Account | None, lang: str) -> str:
@@ -466,10 +484,13 @@ async def last_batch(uid: int) -> list[Entry]:
 
 async def list_entries(uid: int, start: datetime | None = None, end: datetime | None = None, q: str | None = None,
                        kind: str | None = None, category_id: int | None = None, deleted=False,
-                       limit: int = 500, offset: int = 0) -> list[Entry]:
+                       limit: int = 500, offset: int = 0, author: int | None = None) -> list[Entry]:
     async with Session() as s:
-        stmt = select(Entry).where(Entry.user_id == uid)
+        stmt = select(Entry).where(Entry.user_id == uid, visible_entries())
         stmt = stmt.where(Entry.deleted_at.is_not(None) if deleted else Entry.deleted_at.is_(None))
+        if author:
+            stmt = stmt.where(or_(Entry.author_id == author, Entry.author_id.is_(None)) if author == uid
+                              else Entry.author_id == author)
         if start:
             stmt = stmt.where(Entry.occurred_at >= start)
         if end:
@@ -502,7 +523,7 @@ async def balance(uid: int) -> dict[int, int]:
     async with Session() as s:
         rows = await s.execute(
             select(Entry.account_id, Entry.kind, func.sum(Entry.amount))
-            .where(Entry.user_id == uid, Entry.deleted_at.is_(None)).group_by(Entry.account_id, Entry.kind))
+            .where(Entry.user_id == uid, Entry.deleted_at.is_(None), visible_entries()).group_by(Entry.account_id, Entry.kind))
         for acc_id, kind, total in rows:
             if acc_id in res:
                 res[acc_id] += int(total or 0) * (1 if kind == "income" else -1)
@@ -563,7 +584,7 @@ async def report_text(uid: int, lang: str, period: str) -> str:
 async def all_time(uid: int) -> tuple[int, int]:
     async with Session() as s:
         rows = await s.execute(select(Entry.kind, func.sum(Entry.amount))
-                               .where(Entry.user_id == uid, Entry.deleted_at.is_(None)).group_by(Entry.kind))
+                               .where(Entry.user_id == uid, Entry.deleted_at.is_(None), visible_entries()).group_by(Entry.kind))
         d = {k: int(v or 0) for k, v in rows}
     return d.get("income", 0), d.get("expense", 0)
 
@@ -573,7 +594,7 @@ async def today_spent(uid: int) -> int:
     start, end = local_range(today, today + timedelta(days=1))
     async with Session() as s:
         v = await s.scalar(select(func.sum(Entry.amount)).where(
-            Entry.user_id == uid, Entry.kind == "expense", Entry.deleted_at.is_(None),
+            Entry.user_id == uid, Entry.kind == "expense", Entry.deleted_at.is_(None), visible_entries(),
             Entry.occurred_at >= start, Entry.occurred_at < end))
         return int(v or 0)
 
@@ -606,6 +627,12 @@ async def month_report(uid: int, year: int, month: int) -> dict:
         return sorted(rows, key=lambda r: -r["amount"])
 
     biggest = max((e for e in data["entries"] if e.kind == "expense"), key=lambda e: e.amount, default=None)
+    by_author: dict[int, dict] = {}
+    for e in data["entries"]:
+        d = by_author.setdefault(e.author_id or uid, {"id": e.author_id or uid, "expense": 0, "income": 0, "count": 0})
+        d[e.kind] += e.amount
+        d["count"] += 1
+    by_author = sorted(by_author.values(), key=lambda r: -r["expense"])
     budgets = await get_budgets(uid)
     exp_by_cat = {cid: v["amount"] for (k, cid), v in data["by_cat"].items() if k == "expense"}
     budget_rows = [{"id": bg.id, "category_id": bg.category_id, "limit": bg.monthly_limit,
@@ -619,6 +646,7 @@ async def month_report(uid: int, year: int, month: int) -> dict:
         "biggest": {"amount": biggest.amount, "description": biggest.description, "category_id": biggest.category_id} if biggest else None,
         "count": len(data["entries"]),
         "budgets": budget_rows,
+        "by_author": by_author,
     }
 
 

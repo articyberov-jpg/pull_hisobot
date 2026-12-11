@@ -21,7 +21,7 @@ _asked: dict[tuple[int, str], int] = {}
 async def _entries(uid: int, since) -> list[Entry]:
     start = datetime.combine(since, time(0, 0), svc.TZ)
     async with Session() as s:
-        return list((await s.scalars(select(Entry).where(Entry.user_id == uid, Entry.deleted_at.is_(None),
+        return list((await s.scalars(select(Entry).where(Entry.user_id == uid, Entry.deleted_at.is_(None), svc.visible_entries(),
                                                          Entry.occurred_at >= start).order_by(Entry.occurred_at))).all())
 
 

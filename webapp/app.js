@@ -315,12 +315,23 @@ const EYE_OPEN = '<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3
 const EYE_OFF = '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 function catOf(id) { return S.cats[id] || { name: "—", icon: "📦", color: "#64748B" }; }
 // Shared budget: a small initial on records written by another family member.
+const FAM_COLORS = ["#7C3AED", "#EC4899", "#0EA5E9", "#16A34A", "#F59E0B", "#EF4444"];
+const famPeople = () => (S.me?.family && S.me.family.role !== "none" ? S.me.family.people || [] : []);
 function famWho(authorId) {
   const f = S.me?.family; if (!f || f.role === "none" || (f.people || []).length < 2) return "";
   const id = authorId || f.owner_id; const p = f.people.find((x) => x.id === id); if (!p) return "";
-  const colors = ["#7C3AED", "#EC4899", "#0EA5E9", "#16A34A", "#F59E0B", "#EF4444"];
   const i = f.people.indexOf(p);
-  return `<span class="who" style="background:${colors[i % colors.length]}" title="${esc(p.name)}">${esc((p.name || "?").slice(0, 1).toUpperCase())}</span>`;
+  return `<span class="who" style="background:${FAM_COLORS[i % FAM_COLORS.length]}" title="${esc(p.name)}">${esc((p.name || "?").slice(0, 1).toUpperCase())}</span>`;
+}
+function whoBlock(r) {
+  const ru = S.lang === "ru", key = S.reportKind === "income" ? "income" : "expense";
+  const ppl = famPeople(), total = r.by_author.reduce((a, x) => a + x[key], 0);
+  const rows = ppl.map((p, i) => ({ p, i, v: (r.by_author.find((x) => x.id === p.id) || {})[key] || 0 })).sort((a, b) => b.v - a.v);
+  return `<div class="section-title">${ru ? (key === "expense" ? "Кто сколько потратил" : "Кто сколько заработал") : (key === "expense" ? "Kim qancha sarfladi" : "Kim qancha topdi")}</div>
+    <div class="card">${rows.map(({ p, i, v }) => `<div class="row link" data-who-go="${p.id}"><div class="ico fam-ava" style="background:${FAM_COLORS[i % FAM_COLORS.length]}22;color:${FAM_COLORS[i % FAM_COLORS.length]}">${esc((p.name || "?").slice(0, 1).toUpperCase())}</div><div class="grow">
+      <div style="display:flex;justify-content:space-between"><span class="title">${esc(p.name)}${p.me ? ` <span class="muted">(${ru ? "вы" : "siz"})</span>` : ""}</span><b>${fmt(v)}</b></div>
+      <div class="bar"><i style="width:${total ? v * 100 / total : 0}%;background:${FAM_COLORS[i % FAM_COLORS.length]}"></i></div>
+      <div class="sub">${total ? Math.round(v * 100 / total) : 0}%</div></div></div>`).join("")}</div>`;
 }
 function famSub() {
   const f = S.me?.family, ru = S.lang === "ru";
@@ -580,7 +591,7 @@ $("#photo-input").onchange = async (ev) => {
 };
 
 /* ---------------- History ---------------- */
-const HF = { kind: "", q: "", cat: null, period: "all", from: null, to: null };  // history filters
+const HF = { kind: "", q: "", cat: null, period: "all", from: null, to: null, who: 0 };  // history filters
 
 function periodRange(p) {
   const d = new Date(); const iso = localISO;
@@ -621,6 +632,7 @@ async function renderHistory() {
       <button class="hf ${HF.period !== "all" ? "on" : ""}" id="h-period"><span class="hf-ico"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
         <span class="hf-t">${HF.period !== "all" ? esc(periodLabel()) : L("f_period")}</span>${HF.period !== "all" ? `<span class="x" data-clear="period">✕</span>` : `<span class="caret">▾</span>`}</button>
     </div>
+    ${famPeople().length > 1 ? `<div class="chips who-chips" id="h-who"><button class="chip ${HF.who ? "" : "on"}" data-w="">${S.lang === "ru" ? "Все" : "Hammasi"}</button>${famPeople().map((p, i) => `<button class="chip ${HF.who === p.id ? "on" : ""}" data-w="${p.id}"><span class="who-dot" style="background:${FAM_COLORS[i % FAM_COLORS.length]}">${esc((p.name || "?").slice(0, 1).toUpperCase())}</span>${p.me ? (S.lang === "ru" ? "Я" : "Men") : esc(p.name)}</button>`).join("")}</div>` : ""}
     <div class="muted" id="h-count" style="margin:4px 4px 0;font-size:14px"></div>
     <div id="h-list"></div>`;
   const load = async () => {
@@ -628,10 +640,11 @@ async function renderHistory() {
     if (HF.q) params.set("q", HF.q); if (HF.kind) params.set("kind", HF.kind); if (HF.cat) params.set("category_id", HF.cat);
     const [a, b] = periodRange(HF.period); if (a) params.set("start", a); if (b) params.set("end", b);
     if (S.historyDeleted) params.set("deleted", "true");
+    if (HF.who && famPeople().length > 1) params.set("who", HF.who);
     const { entries } = await api("/api/entries?" + params);
     const total = entries.reduce((s, e) => s + (e.kind === "income" ? e.amount : -e.amount), 0);
     $("#h-count").textContent = `${entries.length} ${L("entries_n")} · ${total >= 0 ? "+" : "−"}${fmt(Math.abs(total))}`;
-    const filtered = HF.q || HF.cat || HF.period !== "all" || HF.kind;
+    const filtered = HF.q || HF.cat || HF.period !== "all" || HF.kind || HF.who;
     if (!entries.length) { $("#h-list").innerHTML = `<div class="empty">${filtered ? L("nothing_found") : L("no_entries")}</div>`; return; }
     const groups = {};
     entries.forEach((e) => (groups[e.date] ||= []).push(e));
@@ -647,6 +660,7 @@ async function renderHistory() {
     if (HF.cat && HF.kind && catOf(HF.cat).kind !== HF.kind) HF.cat = null;
     renderHistory();
   };
+  if ($("#h-who")) $("#h-who").onclick = (e) => { const b = e.target.closest("[data-w]"); if (!b) return; HF.who = +b.dataset.w || 0; haptic(); renderHistory(); };
   $("#h-cat").onclick = (e) => { if (e.target.dataset.clear) { HF.cat = null; renderHistory(); } else openCategoryFilter(); };
   $("#h-period").onclick = (e) => { if (e.target.dataset.clear) { HF.period = "all"; renderHistory(); } else openPeriodFilter(); };
   if (S.historyDeleted) $("#h-back").onclick = () => { S.historyDeleted = false; renderHistory(); };
@@ -1230,6 +1244,7 @@ async function renderReport() {
         <div style="display:flex;justify-content:space-between"><span class="title">${esc(c.name)}</span><b>${fmt(row.amount)}</b></div>
         <div class="bar"><i style="width:${kindTotal ? row.amount * 100 / kindTotal : 0}%;background:${c.color}"></i></div>
         <div class="sub">${row.count} · ${row.pct}%</div></div></div>`; }).join("") : `<div class="empty">—</div>`}</div>
+    ${famPeople().length > 1 && (r.by_author || []).length ? whoBlock(r) : ""}
     ${r.budgets.length ? `<div class="section-title">${L("budgets")}</div><div class="card">${budgetRows(r.budgets)}</div>` : ""}
     <div class="section-title">${L("running")}</div>
     <div class="card pad"><div class="legend"><span><i></i>${L("this_month_l")}</span>${isCurrent ? `<span><i class="dash"></i>${L("forecast_l")}</span>` : ""}</div>${runningChart(r, isCurrent)}</div>
@@ -1238,6 +1253,7 @@ async function renderReport() {
   $("#m-prev").onclick = () => { S.reportMonth = m === 1 ? { y: y - 1, m: 12 } : { y, m: m - 1 }; renderReport(); };
   $("#m-next").onclick = () => { S.reportMonth = m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 }; renderReport(); };
   $("#r-kind")?.addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) { S.reportKind = b.dataset.k; renderReport(); } });
+  document.querySelectorAll("[data-who-go]").forEach((el) => el.onclick = () => { HF.who = +el.dataset.whoGo; HF.kind = S.reportKind === "income" ? "income" : "expense"; go("history"); });
   if (r.count) bindReportCharts(r);
   if ($("#tip-ask")) $("#tip-ask").onclick = () => { haptic(); S.me.user.pro ? openAdvisor() : openPro(); };
   if ($("#tip")) api(`/api/tip?month=${key}`).then((t) => { const el = $("#tip-text"); if (el) el.textContent = t.tip || L("no_tip"); }).catch(() => { const el = $("#tip-text"); if (el) el.textContent = L("no_tip"); });
@@ -2152,7 +2168,7 @@ function plastic(a, bal, sum) {
   const top = a.kind === "cash" ? `💵 ${esc(L("cash_group"))}` : esc(bank ? bank.name.replace(/ \(.*\)$/, "") : L("card"));
   const native = sum.balances_native?.[a.id];
   return `<div class="plastic${dark ? " dark" : ""}${a.kind === "cash" ? " cash" : ""}" data-acc="${a.id}" style="--pc:${c}">
-    <div class="pl-top"><span class="pl-bank">${top}</span>${a.is_default ? `<span class="pl-main">${L("main")}</span>` : ""}</div>
+    <div class="pl-top"><span class="pl-bank">${top}</span>${a.private ? `<span class="pl-main" title="private">🔒</span>` : ""}${a.is_default ? `<span class="pl-main">${L("main")}</span>` : ""}</div>
     <div class="pl-bal">${hm(fmt(bal))} <small>${L("currency")}</small></div>
     ${a.currency && a.currency !== "UZS" && native !== undefined && !hidden() ? `<div class="pl-native">≈ ${fmt(native)} ${a.currency}</div>` : ""}
     <div class="pl-bottom"><span class="pl-name">${(a.kind === "cash" ? L("cash_group") : bank ? bank.name : "").toLowerCase().startsWith((a.name || "").toLowerCase().split(" ")[0]) ? "" : esc(a.name)}</span>${net ? `<span class="pl-net">${esc(net.name)}</span>` : a.kind === "cash" ? "" : `<span class="pl-chip"></span>`}</div>
@@ -2184,7 +2200,7 @@ function cardAutoName(st) {
   return [b ? b.name.replace(/ \(.*\)$/, "") : "", n ? n.name : ""].filter(Boolean).join(" ");
 }
 function openCardSheet(acc, keep) {
-  const st = keep || (acc ? { name: acc.name, start_balance: acc.start_balance, currency: acc.currency || "UZS", is_default: acc.is_default, bank: acc.bank || bankOf(acc)?.id || "", network: acc.network || "", color: acc.color || "", kind: acc.kind }
+  const st = keep || (acc ? { name: acc.name, start_balance: acc.start_balance, currency: acc.currency || "UZS", is_default: acc.is_default, private: !!acc.private, bank: acc.bank || bankOf(acc)?.id || "", network: acc.network || "", color: acc.color || "", kind: acc.kind }
     : { name: "", start_balance: 0, currency: "UZS", is_default: false, bank: "", network: "", color: "", kind: "card" });
   const chev = `<svg class="chev" viewBox="0 0 24 24" style="width:18px"><path d="M9 6l6 6-6 6"/></svg>`;
   const draw = (root) => {
@@ -2204,6 +2220,9 @@ function openCardSheet(acc, keep) {
         <div class="row"><div class="grow">${L("currency_l")}</div>
           <select id="k-cur" class="inline-input" style="width:auto">${["UZS", "USD", "EUR", "RUB"].map((c) => `<option ${c === st.currency ? "selected" : ""}>${c}</option>`).join("")}</select></div>
         <div class="row"><div class="grow">${L("make_main")}</div><div class="switch ${st.is_default ? "on" : ""}" id="k-main"></div></div>
+        ${S.me.family && S.me.family.role !== "none" ? `<div class="row"><div class="grow">🔒 ${S.lang === "ru" ? "Только моя карта" : "Faqat mening kartam"}
+          <div class="sub">${S.lang === "ru" ? "Её и её траты видите только вы" : "Uni faqat siz ko'rasiz"}</div></div>
+          <div class="switch ${st.private ? "on" : ""}" id="k-priv"></div></div>` : ""}
       </div>
       <div class="section-title" style="margin-top:14px">${L("card_color")}</div>
       <div class="color-row" id="k-colors"><button data-c="" class="auto ${st.color ? "" : "on"}" style="background:linear-gradient(135deg, ${cardColor({ ...preview, color: "" })}, ${cardColor({ ...preview, color: "" })}AA)" title="auto">A</button>${CARD_COLORS.map((c) => `<button data-c="${c}" class="${st.color === c ? "on" : ""}" style="background:linear-gradient(135deg, ${c}, ${c}AA)"></button>`).join("")}</div>
@@ -2214,6 +2233,7 @@ function openCardSheet(acc, keep) {
     const sync = () => { st.name = $("#k-name", root).value; st.start_balance = +$("#k-bal", root).value || 0; };
     $("#k-cur", root).onchange = (e) => { sync(); st.currency = e.target.value; draw(root); };
     $("#k-main", root).onclick = () => { sync(); st.is_default = !st.is_default; haptic(); draw(root); };
+    if ($("#k-priv", root)) $("#k-priv", root).onclick = () => { sync(); st.private = !st.private; haptic(); draw(root); };
     $("#k-name", root).oninput = () => { const v = $("#k-name", root).value; $(".cp-name", root).textContent = v || cardAutoName(st) || "••••"; };
     $("#k-bank", root).onclick = () => { sync(); openBankPicker(st, () => openCardSheet(acc, st)); };
     $("#k-colors", root).onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; sync(); st.color = b.dataset.c; haptic(); draw(root); };
@@ -2226,7 +2246,7 @@ function openCardSheet(acc, keep) {
     $("#k-save", root).onclick = async () => {
       sync(); const name = (st.name.trim() || cardAutoName(st)).slice(0, 40);
       if (!name) { toast(L("choose_bank")); return; }
-      const json = { name, start_balance: st.start_balance, currency: st.currency, bank: st.bank || "", network: st.network || "", color: st.color || "" };
+      const json = { name, start_balance: st.start_balance, currency: st.currency, bank: st.bank || "", network: st.network || "", color: st.color || "", private: !!st.private };
       try {
         if (acc) await api(`/api/accounts/${acc.id}`, { method: "PATCH", json: { ...json, is_default: st.is_default || undefined } });
         else await api("/api/accounts", { method: "POST", json: { ...json, kind: "card", is_default: st.is_default } });

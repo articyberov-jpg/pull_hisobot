@@ -160,7 +160,8 @@ async def me(request: Request, user=Depends(current_user)):
         "subcategories": [sub_json(x, user.lang) for x in subs],
         "accounts": [{"id": a.id, "kind": a.kind, "name": svc.account_label(a, user.lang),
                       "start_balance": a.start_balance, "is_default": a.is_default,
-                      "currency": a.currency or "UZS", "bank": a.bank, "network": a.network, "color": a.color} for a in accs],
+                      "currency": a.currency or "UZS", "bank": a.bank, "network": a.network, "color": a.color,
+                      "private": bool(a.private_to)} for a in accs],
         "ai": bool(settings.gemini_api_key),
         "family": await _family_brief(user),
     }
@@ -210,10 +211,10 @@ async def summary(user=Depends(current_user)):
 @router.get("/entries")
 async def entries(start: date | None = None, end: date | None = None, q: str | None = None, kind: str | None = None,
                   category_id: int | None = None, deleted: bool = False, limit: int = 300, offset: int = 0,
-                  user=Depends(current_user)):
+                  who: int | None = None, user=Depends(current_user)):
     s = svc.local_range(start, start)[0] if start else None
     e = svc.local_range(end + timedelta(days=1), end)[0] if end else None
-    rows = await svc.list_entries(user.id, s, e, q, kind, category_id, deleted, min(limit, 1000), offset)
+    rows = await svc.list_entries(user.id, s, e, q, kind, category_id, deleted, min(limit, 1000), offset, author=who)
     return {"entries": [entry_json(x) for x in rows]}
 
 
@@ -716,6 +717,7 @@ class AccountIn(BaseModel):
     bank: str | None = Field(default=None, max_length=32, pattern="^[a-z0-9_]*$")
     network: str | None = Field(default=None, max_length=16, pattern="^[a-z]*$")
     color: str | None = Field(default=None, pattern="^(#[0-9A-Fa-f]{6})?$")
+    private: bool | None = None  # shared budget: "only mine"
 
 
 class NewAccountIn(BaseModel):
@@ -727,6 +729,7 @@ class NewAccountIn(BaseModel):
     bank: str | None = Field(default=None, max_length=32, pattern="^[a-z0-9_]*$")
     network: str | None = Field(default=None, max_length=16, pattern="^[a-z]*$")
     color: str | None = Field(default=None, pattern="^(#[0-9A-Fa-f]{6})?$")
+    private: bool = False
 
 
 @router.post("/accounts")
@@ -741,7 +744,7 @@ async def add_account(body: NewAccountIn, user=Depends(current_user)):
     async with Session() as s:
         a = Account(user_id=user.id, name=body.name.strip(), kind=body.kind, start_balance=body.start_balance,
                     currency=body.currency, is_default=False, bank=body.bank or None, network=body.network or None,
-                    color=body.color or None)
+                    color=body.color or None, private_to=svc.real_of(user).id if body.private else None)
         s.add(a)
         await s.commit()
         acc_id = a.id
@@ -789,6 +792,11 @@ async def edit_account(acc_id: int, body: AccountIn, user=Depends(current_user))
             a.network = body.network or None
         if body.color is not None:
             a.color = body.color or None
+        if body.private is not None:
+            me = svc.real_of(user).id
+            if a.private_to and a.private_to != me:
+                raise HTTPException(403)
+            a.private_to = me if body.private else None
         await s.commit()
     if body.is_default:
         await svc.set_main_account(user.id, acc_id)

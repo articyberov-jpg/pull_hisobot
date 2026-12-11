@@ -64,7 +64,20 @@ async def new_link(owner_id: int) -> str:
     return token
 
 
+async def _unprivate(owner_id: int, member_id: int | None = None) -> None:
+    """A member is gone: their "only mine" cards in the shared budget become normal cards again."""
+    from sqlalchemy import update
+    from .db import Account, Session
+    async with Session() as s:
+        cond = [Account.user_id == owner_id, Account.private_to.is_not(None)]
+        if member_id:
+            cond.append(Account.private_to == member_id)
+        await s.execute(update(Account).where(*cond).values(private_to=None))
+        await s.commit()
+
+
 async def stop(owner_id: int, bot=None) -> None:
+    await _unprivate(owner_id)
     for m in await svc.family_members(owner_id):
         await svc.set_user(m.id, family_owner=None)
         await _tell(bot, m, "fam_removed")
@@ -76,11 +89,15 @@ async def remove(owner_id: int, member_id: int, bot=None) -> bool:
     if not m or m.family_owner != owner_id:
         return False
     await svc.set_user(member_id, family_owner=None)
+    await _unprivate(owner_id, member_id)
     await _tell(bot, m, "fam_removed")
     return True
 
 
 async def leave(member_id: int) -> None:
+    m = await svc.get_user(member_id)
+    if m and m.family_owner:
+        await _unprivate(m.family_owner, member_id)
     await svc.set_user(member_id, family_owner=None)
 
 

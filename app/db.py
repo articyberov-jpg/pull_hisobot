@@ -55,6 +55,7 @@ class Account(Base):
     currency: Mapped[str | None] = mapped_column(String(3), nullable=True, default="UZS")  # start_balance currency
     bank: Mapped[str | None] = mapped_column(String(32), nullable=True)  # bank key, e.g. "kapital" (colour in the app)
     network: Mapped[str | None] = mapped_column(String(16), nullable=True)  # humo | uzcard | visa | mastercard | unionpay
+    private_to: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # shared budget: only this person sees the card
     color: Mapped[str | None] = mapped_column(String(7), nullable=True)  # own card colour, overrides the bank colour
 
 
@@ -224,7 +225,7 @@ async def init_db() -> None:
         for table, cols in (("entries", (("orig_currency", "VARCHAR(3)"), ("orig_amount", "FLOAT"), ("fx_rate", "FLOAT"),
                                          ("subcategory_id", "INTEGER"), ("author_id", "BIGINT"))),
                             ("accounts", (("currency", "VARCHAR(3)"), ("bank", "VARCHAR(32)"), ("network", "VARCHAR(16)"),
-                                          ("color", "VARCHAR(7)"))),
+                                          ("color", "VARCHAR(7)"), ("private_to", "BIGINT"))),
                             ("users", (("report_time", "VARCHAR(5)"), ("theme", "VARCHAR(8)"), ("currency", "VARCHAR(3)"),
                                        ("pin_hash", "VARCHAR(64)"), ("bio_hash", "VARCHAR(64)"), ("referred_by", "BIGINT"),
                                        ("pro_until", "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "DATETIME"),
