@@ -81,7 +81,7 @@ const I18N = {
     pz_buy: "{p} ga sotib olish", pz_offer: "To'lov orqali siz ommaviy ofertani qabul qilasiz", legal_offer: "Ommaviy oferta",
     legal_privacy: "Maxfiylik siyosati", legal_privacy_s: "Barcha ma'lumotlar maxfiy saqlanadi", thanks: "Biz bilan ekaningiz uchun rahmat!", close: "Yopish", pz_f_adv: "AI maslahatchi", pz_f_adv_s: "Haftalik tahlil va xarajatlar haqida savollar",
     pz_f_rec: "Doimiy to'lovlar", pz_f_rec_s: "Ijara, internet, kredit — o'zi yoziladi va eslatadi",
-    advisor: "AI maslahatchi", notif: "Bildirishnomalar", accent: "Rang mavzusi", bg: "Fon", notif_off: "O'chirilgan", adv_card_s: "Xarajatlaringiz haqida so'rang yoki hafta tahlilini oling", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
+    advisor: "AI maslahatchi", notif: "Bildirishnomalar", accent: "Rang mavzusi", bg: "Fon", look: "Ko'rinish", done: "Tayyor", acc_sample: "Oziq-ovqat", acc_violet: "Binafsha", acc_pink: "Pushti", acc_blue: "Ko'k", acc_green: "Yashil", acc_orange: "To'q sariq", acc_teal: "Feruza", acc_graphite: "Grafit", bg_none: "fonsiz", bg_aurora: "Shafaq", bg_sunset: "Quyosh botishi", bg_ocean: "Okean", bg_mint: "Yalpiz", bg_lavender: "Lavanda", bg_doodle: "Naqsh", notif_off: "O'chirilgan", adv_card_s: "Xarajatlaringiz haqida so'rang yoki hafta tahlilini oling", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
     adv_examples: "Shu oyda kafega qancha ketdi?|Qayerda tejashim mumkin?|Bu oyni o'tgan oy bilan solishtir|Eng katta xarajatlarim qaysi?",
     adv_week_btn: "Hafta tahlili", adv_ph: "Savol yozing...", adv_pro_note: "Maslahatchi — Pro imkoniyati", adv_fail: "Hozir javob bera olmadim, keyinroq urinib ko'ring",
     adv_limit: "Bugungi savollar limiti tugadi", adv_week_empty: "Bu hafta yozuvlar yo'q",
@@ -167,7 +167,7 @@ const I18N = {
     pz_buy: "Купить за {p}", pz_offer: "Оплачивая, вы принимаете публичную оферту", legal_offer: "Публичная оферта",
     legal_privacy: "Политика конфиденциальности", legal_privacy_s: "Все данные хранятся конфиденциально", thanks: "Спасибо, что вы с нами!", close: "Закрыть", pz_f_adv: "ИИ-советник", pz_f_adv_s: "Разбор недели и ответы на вопросы о тратах",
     pz_f_rec: "Регулярные платежи", pz_f_rec_s: "Аренда, интернет, кредит — записываются сами и напоминают",
-    advisor: "ИИ-советник", notif: "Уведомления", accent: "Цвет оформления", bg: "Фон", notif_off: "Выключены", adv_card_s: "Спросите о своих тратах или получите разбор недели", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
+    advisor: "ИИ-советник", notif: "Уведомления", accent: "Цвет оформления", bg: "Фон", look: "Оформление", done: "Готово", acc_sample: "Продукты", acc_violet: "Фиолетовый", acc_pink: "Розовый", acc_blue: "Синий", acc_green: "Зелёный", acc_orange: "Оранжевый", acc_teal: "Бирюзовый", acc_graphite: "Графит", bg_none: "без фона", bg_aurora: "Сияние", bg_sunset: "Закат", bg_ocean: "Океан", bg_mint: "Мята", bg_lavender: "Лаванда", bg_doodle: "Узор", notif_off: "Выключены", adv_card_s: "Спросите о своих тратах или получите разбор недели", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
     adv_examples: "Сколько ушло на кафе в этом месяце?|Где я могу сэкономить?|Сравни этот месяц с прошлым|Мои самые большие траты?",
     adv_week_btn: "Разбор недели", adv_ph: "Напишите вопрос...", adv_pro_note: "ИИ-советник — возможность Pro", adv_fail: "Сейчас не получилось ответить, попробуйте позже",
     adv_limit: "Лимит вопросов на сегодня закончился", adv_week_empty: "За неделю записей нет",
@@ -1058,6 +1058,31 @@ function dayBars(r) {
 }
 
 /* ---------------- Profile ---------------- */
+const lookSub = () => [L("th_" + (S.me.user.theme || "auto")), L("acc_" + (localStorage.getItem("accent") || "violet")), L("bg_" + (localStorage.getItem("bg") || "none"))].join(" · ");
+function openLook() {
+  const u = S.me.user;
+  const cur = (k, d) => localStorage.getItem(k) || d;
+  openSheet(`<div class="sheet-title">🎨 ${L("look")}</div>
+    <div class="look-preview"><div class="lp-hero"><small>${L("spent_today")}</small><b>45 000 <span>${L("currency")}</span></b></div>
+      <div class="lp-row"><span class="lp-ico">🛒</span><span class="grow">${L("acc_sample")}</span><b>−12 000</b></div></div>
+    <div class="look-label">${L("theme")}</div>
+    <div class="seg" id="lk-theme">${["auto", "light", "dark"].map((x) => `<button data-t="${x}" class="${(u.theme || "auto") === x ? "on" : ""}">${L("th_" + x)}</button>`).join("")}</div>
+    <div class="look-label">${L("accent")}</div>
+    <div class="accents" id="lk-accent">${Object.entries(ACCENTS).map(([k, c]) => `<button data-a="${k}" aria-label="${k}" style="background:${c}" class="${cur("accent", "violet") === k ? "on" : ""}"></button>`).join("")}</div>
+    <div class="look-label">${L("bg")}</div>
+    <div class="bgs" id="lk-bg">${Object.entries(BGS).map(([k, g]) => `<button data-b="${k}" aria-label="${k}" style="${g ? `background:${g}` : ""}" class="${cur("bg", "none") === k ? "on" : ""}"></button>`).join("")}</div>
+    <button class="btn" id="lk-done" style="margin-top:16px">${L("done")}</button>`, (root) => {
+    const upd = () => { const x = $("#p-look-sub"); if (x) x.textContent = lookSub(); const d = document.querySelector(".look-dot"); if (d) d.style.background = ACCENTS[cur("accent", "violet")]; };
+    const pick = (sel, attr, fn) => $(sel, root).onclick = (e) => {
+      const b = e.target.closest(`[${attr}]`); if (!b) return; haptic();
+      $(sel, root).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); fn(b); upd();
+    };
+    pick("#lk-accent", "data-a", (b) => { localStorage.setItem("accent", b.dataset.a); applyAccent(); });
+    pick("#lk-bg", "data-b", (b) => { localStorage.setItem("bg", b.dataset.b); applyBg(); });
+    pick("#lk-theme", "data-t", (b) => { u.theme = b.dataset.t; applyTheme(); api("/api/settings", { method: "PATCH", json: { theme: u.theme } }).catch(() => {}); });
+    $("#lk-done", root).onclick = closeSheet;
+  });
+}
 const notifSub = (u) => [u.daily_report && `${L("daily_report")} ${u.report_time}`, u.weekly_report && L("weekly_report"), u.reminders && L("reminders")].filter(Boolean).join(" · ") || L("notif_off");
 function openNotif() {
   const u = S.me.user;
@@ -1106,12 +1131,7 @@ async function renderProfile() {
     <div class="card">
       <div class="row link" data-go="notif"><div class="ico" style="background:#F59E0B22">🔔</div><div class="grow">${L("notif")}<div class="sub" id="p-notif-sub">${notifSub(u)}</div></div>${chev}</div>
       <div class="row link" data-go="lang"><div class="ico" style="background:#A855F722">🌐</div><div class="grow">${L("language")}</div><span class="muted">${S.lang === "ru" ? "Русский" : "O'zbekcha"}</span>${chev}</div>
-      <div class="row"><div class="ico" style="background:#64748B22">🌓</div><div class="grow">${L("theme")}</div>
-        <div class="seg mini" id="p-theme">${["auto", "light", "dark"].map((x) => `<button data-t="${x}" class="${(u.theme || "auto") === x ? "on" : ""}">${L("th_" + x)}</button>`).join("")}</div></div>
-      <div class="row accent-row"><div class="ico" style="background:#EC489922">🎨</div><div class="grow">${L("accent")}</div>
-        <div class="accents" id="p-accent">${Object.entries(ACCENTS).map(([k, c]) => `<button data-a="${k}" aria-label="${k}" style="background:${c}" class="${(localStorage.getItem("accent") || "violet") === k ? "on" : ""}"></button>`).join("")}</div></div>
-      <div class="row accent-row"><div class="ico" style="background:#0EA5E922">🖼</div><div class="grow">${L("bg")}</div>
-        <div class="bgs" id="p-bg">${Object.entries(BGS).map(([k, g]) => `<button data-b="${k}" aria-label="${k}" style="${g ? `background:${g}` : ""}" class="${(localStorage.getItem("bg") || "none") === k ? "on" : ""}"></button>`).join("")}</div></div>
+      <div class="row link" data-go="look"><div class="ico" style="background:#EC489922">🎨</div><div class="grow">${L("look")}<div class="sub" id="p-look-sub">${lookSub()}</div></div><span class="look-dot" style="background:${ACCENTS[localStorage.getItem("accent") || "violet"]}"></span>${chev}</div>
       <div class="row"><div class="ico" style="background:#16A34A22">💱</div><div class="grow">${L("def_currency")}</div>
         <select class="inline-input" id="p-cur" style="width:auto">${["UZS", "USD", "EUR", "RUB"].map((c) => `<option ${c === u.currency ? "selected" : ""}>${c}</option>`).join("")}</select></div>
       <div class="row"><div class="ico" style="background:#6C47FF22">🔒</div><div class="grow">${L("pin")}</div><div class="switch ${u.pin ? "on" : ""}" id="p-pin"></div></div>
@@ -1132,22 +1152,6 @@ async function renderProfile() {
     $("#st-invited").textContent = `${L("invited")}: ${st.invited}`;
   }).catch(() => {});
   $("#p-cur").onchange = async (e) => { u.currency = e.target.value; await api("/api/settings", { method: "PATCH", json: { currency: u.currency } }); toast(L("saved")); };
-  $("#p-bg").onclick = (e) => {
-    const b = e.target.closest("[data-b]"); if (!b) return;
-    localStorage.setItem("bg", b.dataset.b); applyBg(); haptic();
-    $("#p-bg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-  };
-  $("#p-accent").onclick = (e) => {
-    const b = e.target.closest("[data-a]"); if (!b) return;
-    localStorage.setItem("accent", b.dataset.a); applyAccent(); haptic();
-    $("#p-accent").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-  };
-  $("#p-theme").onclick = async (e) => {
-    const b = e.target.closest("[data-t]"); if (!b) return;
-    u.theme = b.dataset.t; applyTheme(); haptic();
-    $("#p-theme").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-    await api("/api/settings", { method: "PATCH", json: { theme: u.theme } });
-  };
   $("#p-pin").onclick = async () => {
     if (u.pin) {
       if (!(await confirmDialog(L("pin_off_confirm")))) return;
@@ -1159,6 +1163,7 @@ async function renderProfile() {
     const g = el.dataset.go;
     if (g === "lang") { const lang = S.lang === "uz" ? "ru" : "uz"; await api("/api/settings", { method: "PATCH", json: { lang } }); await boot(); }
     else if (g === "notif") openNotif();
+    else if (g === "look") openLook();
     else if (g === "budgets") openBudgets();
     else if (g === "accounts") go("cards");
     else if (g === "recurring") openRecurring();
