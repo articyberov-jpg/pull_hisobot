@@ -811,6 +811,9 @@ async def on_successful_payment(m: Message):
 
 # ---------- routing ----------
 
+_EMOJI_WAIT: dict[int, float] = {}  # owner id -> until (time.time())
+
+
 async def cmd_emoji(m: Message):
     """Owner only: '/emoji' + premium emoji -> use these animated emoji in bot messages and buttons."""
     if not pro.is_owner(m.from_user.id, m.from_user.username):
@@ -822,12 +825,16 @@ async def cmd_emoji(m: Message):
         return
     ents = [e for e in (m.entities or []) if e.type == "custom_emoji"]
     if not ents:
+        import time
+        _EMOJI_WAIT[m.from_user.id] = time.time() + 600
         known = " ".join(f'<tg-emoji emoji-id="{v}">{k}</tg-emoji>' for k, v in emoji.MAP.items()) or "—"
         await m.answer("Пришлите <code>/emoji</code> и затем premium-эмодзи из любого набора, например:\n"
                        "<code>/emoji 💵💳🗂🗑📊✅🛒🚕🍽💼</code> (каждое — анимированное).\n"
+                       "Или просто пришлите их следующим сообщением (в течение 10 минут).\n"
                        "Бот запомнит их и будет показывать в сообщениях и на кнопках. Нужен Telegram Premium у владельца.\n"
                        "<code>/emoji reset</code> — выключить.\n\nСейчас: " + known)
         return
+    _EMOJI_WAIT.pop(m.from_user.id, None)
     ids = [e.custom_emoji_id for e in ents]
     stickers = await m._bot.call("getCustomEmojiStickers", custom_emoji_ids=ids) or []
     new = dict(emoji.MAP)
@@ -873,6 +880,12 @@ async def handle_update(bot: Bot, update: dict):
         if not raw or raw.get("chat", {}).get("type") != "private" or "from" not in raw:
             return
         m = Message(bot, raw)
+        if m.from_user.id in _EMOJI_WAIT and any(e.type == "custom_emoji" for e in (m.entities or [])):
+            import time
+            if _EMOJI_WAIT[m.from_user.id] > time.time():
+                await cmd_emoji(m)
+                return
+            _EMOJI_WAIT.pop(m.from_user.id, None)
         if _waiting_support(m.from_user.id) and not (m.text or "").startswith("/") and m.text not in BUTTONS and (m.text or m.photo or m.document or m.voice):
             await on_support_message(m, await _user(m))
             return
