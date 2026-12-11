@@ -1258,13 +1258,16 @@ const LEGAL = {
       ["4. Возврат", "Если после оплаты Pro не был включён, напишите в «Поддержку» в течение 14 дней — мы включим Pro или вернём деньги. После включения Pro оплата не возвращается, кроме случаев, когда Сервис не работал по нашей вине."],
       ["5. Ответственность", "Сервис — инструмент для учёта и не является финансовой, налоговой или инвестиционной консультацией. Распознавание текста, голоса и чеков и ответы ИИ-советника могут содержать ошибки — проверяйте важные суммы. Мы стараемся, чтобы Сервис работал без перерывов, но не гарантируем это."],
       ["6. Изменения и контакты", "Мы можем обновлять Сервис и эту оферту; новая редакция действует с момента публикации в приложении. Вопросы — кнопка «Поддержка» в боте или команда /support."]],
-    privacy: [["Конфиденциальность", "Ваши данные — только ваши"],
-      ["Что мы храним", "Ваш Telegram ID, имя, username и язык; записи о расходах и доходах, счета, цели, долги, бюджеты и настройки — то, что вы сами вносите в Сервис."],
-      ["Чего мы не храним", "Номера карт, CVV, пароли и коды от банков. Оплата проходит на стороне платёжной системы, мы получаем только статус оплаты."],
-      ["Как используем", "Только чтобы показать вам ваши отчёты, напоминания и ответы. Для распознавания текста, голосовых и фото чеков, а также для ответов ИИ-советника содержимое запроса передаётся в Google Gemini только для обработки этого запроса."],
-      ["Кому передаём", "Никому. Мы не продаём и не передаём ваши данные третьим лицам и не показываем рекламу на их основе. Исключение — требования закона."],
-      ["Защита", "Данные передаются по защищённому соединению (HTTPS) и хранятся в защищённой базе. Приложение открывается только из вашего Telegram, можно включить PIN-код."],
-      ["Удаление", "Профиль → «Удалить все данные» безвозвратно удаляет все ваши записи, счета, цели и долги. Вопросы о данных — в «Поддержку»."]],
+    privacy: [["Конфиденциальность", "Мы бережно относимся к вашим данным"],
+      ["Наше обещание", "Ваши финансы — это личное. Мы создавали Pulim Hisobot так, чтобы вы могли спокойно вести учёт и не переживать о том, кто ещё видит ваши записи. Ответ простой: только вы."],
+      ["Зачем нужно хранение", "Чтобы бот мог показать вам баланс, историю, отчёты за месяц, бюджеты и напоминания, ваши записи должны где-то храниться. Без этого каждая новая запись «забывала» бы все прошлые. Поэтому всё, что вы вносите, мы аккуратно сохраняем в защищённом облачном хранилище и используем только для вас."],
+      ["Что сохраняется", "Только то, что нужно для работы: ваш Telegram ID, имя и язык, а также записи, которые вы сами добавили, — суммы, категории, комментарии, счета, цели, долги, бюджеты и настройки."],
+      ["Что мы никогда не просим", "Номера карт, CVV, пароли, SMS-коды и доступ к банковским приложениям. Названия карт в боте — это просто ваши подписи, они не связаны с банком. Оплата Pro проходит на стороне платёжной системы, мы видим только то, что оплата прошла."],
+      ["Как данные защищены", "Всё передаётся только по зашифрованному соединению (HTTPS). Хранилище защищено паролем и доступно только серверу бота. Приложение открывается лишь из вашего Telegram и проверяет вашу подпись при каждом запросе, так что чужие записи открыть нельзя. Для дополнительной защиты можно включить PIN-код в профиле."],
+      ["Распознавание ИИ", "Когда вы отправляете текст, голосовое или фото чека, их содержимое на мгновение передаётся в сервис распознавания Google Gemini, чтобы понять сумму и категорию. Передаётся только сам запрос, без вашего имени и Telegram ID. Если вы задаёте вопрос ИИ-советнику, вместе с вопросом передаётся сводка ваших трат, чтобы он мог ответить."],
+      ["Никому не передаём", "Мы не продаём, не показываем и не передаём ваши данные другим компаниям и людям, не используем их для рекламы и не смотрим в них без вашей просьбы (например, когда вы сами пишете в «Поддержку» о проблеме). Исключение — только прямое требование закона."],
+      ["Вы всё контролируете", "Любую запись можно изменить или удалить. Кнопка «Профиль → Удалить все данные» стирает все ваши записи, счета, цели и долги навсегда. Если есть вопросы о данных, напишите в «Поддержку», мы с радостью ответим."],
+      ["Спасибо за доверие 💜", "Мы понимаем, что вы доверяете нам личное, и делаем всё, чтобы это доверие оправдать."]],
   },
   uz: {
     offer: [["Ommaviy oferta", "11.12.2026 tahriri"],
@@ -1274,19 +1277,22 @@ const LEGAL = {
       ["4. Qaytarish", "Agar to'lovdan keyin Pro yoqilmagan bo'lsa, 14 kun ichida «Yordam xizmati»ga yozing — Pro'ni yoqamiz yoki pulni qaytaramiz. Pro yoqilgandan keyin to'lov qaytarilmaydi, Servis bizning aybimiz bilan ishlamagan holatlar bundan mustasno."],
       ["5. Javobgarlik", "Servis — hisob yuritish vositasi, moliyaviy, soliq yoki investitsiya maslahati emas. Matn, ovoz va cheklarni tanish hamda AI maslahatchi javoblarida xatolar bo'lishi mumkin — muhim summalarni tekshiring."],
       ["6. O'zgarishlar va aloqa", "Servis va ushbu oferta yangilanishi mumkin; yangi tahrir ilovada e'lon qilingan paytdan kuchga kiradi. Savollar — botdagi «Yordam xizmati» tugmasi yoki /support."]],
-    privacy: [["Maxfiylik", "Ma'lumotlaringiz faqat sizniki"],
-      ["Nimalarni saqlaymiz", "Telegram ID, ism, username va til; xarajat va daromad yozuvlari, hisoblar, maqsadlar, qarzlar, budjetlar va sozlamalar — Servisga o'zingiz kiritgan ma'lumotlar."],
-      ["Nimalarni saqlamaymiz", "Karta raqamlari, CVV, bank parollari va kodlari. To'lov to'lov tizimi tomonida amalga oshadi, biz faqat to'lov holatini olamiz."],
-      ["Qanday foydalanamiz", "Faqat sizga hisobotlar, eslatmalar va javoblarni ko'rsatish uchun. Matn, ovoz va cheklarni tanish hamda AI maslahatchi javoblari uchun so'rov mazmuni faqat shu so'rovni bajarish uchun Google Gemini'ga yuboriladi."],
-      ["Kimga beramiz", "Hech kimga. Ma'lumotlaringizni sotmaymiz, uchinchi shaxslarga bermaymiz va ular asosida reklama ko'rsatmaymiz. Qonun talablari bundan mustasno."],
-      ["Himoya", "Ma'lumotlar himoyalangan ulanish (HTTPS) orqali uzatiladi va himoyalangan bazada saqlanadi. Ilova faqat sizning Telegramingizdan ochiladi, PIN-kod qo'yish mumkin."],
-      ["O'chirish", "Profil → «Barcha ma'lumotlarni o'chirish» barcha yozuvlar, hisoblar, maqsad va qarzlarni butunlay o'chiradi. Savollar — «Yordam xizmati»ga."]],
+    privacy: [["Maxfiylik", "Ma'lumotlaringizga ehtiyotkorlik bilan munosabatdamiz"],
+      ["Bizning va'damiz", "Moliyangiz — shaxsiy masala. Pulim Hisobot'ni shunday yaratdikki, siz xotirjam hisob yuritasiz va yozuvlaringizni kim ko'rishi haqida qayg'urmaysiz. Javob oddiy: faqat siz."],
+      ["Nega saqlash kerak", "Bot sizga balans, tarix, oylik hisobotlar, budjetlar va eslatmalarni ko'rsatishi uchun yozuvlaringiz qayerdadir saqlanishi kerak. Aks holda har bir yangi yozuv oldingilarini «unutib» qo'yardi. Shu sababli kiritgan hamma narsangizni himoyalangan bulutli xotirada ehtiyotkorlik bilan saqlaymiz va faqat siz uchun ishlatamiz."],
+      ["Nimalar saqlanadi", "Faqat ishlash uchun keraklilari: Telegram ID, ism va til, hamda o'zingiz qo'shgan yozuvlar — summalar, toifalar, izohlar, hisoblar, maqsadlar, qarzlar, budjetlar va sozlamalar."],
+      ["Hech qachon so'ramaymiz", "Karta raqami, CVV, parol, SMS-kod va bank ilovalariga kirish. Botdagi karta nomlari — shunchaki sizning belgilaringiz, ular bank bilan bog'lanmagan. Pro to'lovi to'lov tizimi tomonida o'tadi, biz faqat to'lov o'tganini ko'ramiz."],
+      ["Ma'lumotlar qanday himoyalangan", "Hammasi faqat shifrlangan ulanish (HTTPS) orqali uzatiladi. Xotira parol bilan himoyalangan va faqat bot serveri uchun ochiq. Ilova faqat sizning Telegramingizdan ochiladi va har bir so'rovda imzongizni tekshiradi, shuning uchun boshqalarning yozuvlarini ochib bo'lmaydi. Qo'shimcha himoya uchun profilda PIN-kod yoqish mumkin."],
+      ["AI tanish", "Matn, ovozli xabar yoki chek rasmini yuborganingizda, summa va toifani aniqlash uchun ularning mazmuni bir lahzaga Google Gemini tanish xizmatiga yuboriladi. Faqat so'rovning o'zi yuboriladi, ismingiz va Telegram ID'ingizsiz. AI maslahatchiga savol bersangiz, javob berishi uchun savol bilan birga xarajatlaringiz xulosasi ham yuboriladi."],
+      ["Hech kimga bermaymiz", "Ma'lumotlaringizni sotmaymiz, boshqa kompaniya va odamlarga ko'rsatmaymiz va bermaymiz, reklama uchun ishlatmaymiz va so'rovingizsiz ularga qaramaymiz (masalan, muammo haqida o'zingiz «Yordam xizmati»ga yozganingizda). Faqat qonunning bevosita talabi bundan mustasno."],
+      ["Hammasi sizning nazoratingizda", "Har qanday yozuvni o'zgartirish yoki o'chirish mumkin. «Profil → Barcha ma'lumotlarni o'chirish» tugmasi barcha yozuvlar, hisoblar, maqsad va qarzlarni butunlay o'chiradi. Ma'lumotlar bo'yicha savollar bo'lsa, «Yordam xizmati»ga yozing, mamnuniyat bilan javob beramiz."],
+      ["Ishonchingiz uchun rahmat 💜", "Bizga shaxsiy narsangizni ishonib topshirayotganingizni tushunamiz va bu ishonchni oqlash uchun hammasini qilamiz."]],
   },
 };
 function openLegal(kind) {
   const [[title, sub], ...parts] = LEGAL[S.lang][kind];
   openSheet(`<div class="sheet-title">${kind === "offer" ? "📄" : "🛡"} ${title}</div><div class="muted" style="margin:-6px 2px 12px;font-size:13px">${sub}</div>
-    <div class="legal">${parts.map(([h, p]) => `<h4>${h}</h4><p>${p}</p>`).join("")}</div>
+    <div class="legal ${kind}">${parts.map(([h, p]) => `<h4>${h}</h4><p>${p}</p>`).join("")}</div>
     <button class="btn ghost" id="lg-close" style="margin-top:8px">${L("close")}</button>`, (root) => { $("#lg-close", root).onclick = closeSheet; });
 }
 

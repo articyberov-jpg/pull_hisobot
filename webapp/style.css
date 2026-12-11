@@ -496,4 +496,6 @@ body.selecting #tabbar, body.selecting #fab { display: none; }
 @keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.25); } 30% { transform: scale(1); } 45% { transform: scale(1.15); } }
 .legal h4 { margin: 14px 2px 4px; font-size: 15px; }
 .legal p { margin: 0 2px; font-size: 14px; line-height: 1.5; color: var(--text); opacity: .85; }
+.legal.privacy h4 { font-size: 13.5px; margin-top: 12px; }
+.legal.privacy p { font-size: 12.5px; line-height: 1.55; opacity: .75; }
 .pz-note a { color: var(--primary); text-decoration: underline; }
