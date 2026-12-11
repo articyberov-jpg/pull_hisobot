@@ -189,6 +189,16 @@ class Budget(Base):
     monthly_limit: Mapped[int] = mapped_column(BigInteger)
 
 
+class SupportMsg(Base):
+    """Support chat history (user <-> admin group), shown in the Mini App."""
+    __tablename__ = "support_msgs"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    from_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    text: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 class KV(Base):
     """Small key-value store for bot-wide settings (e.g. animated emoji ids)."""
     __tablename__ = "kv"

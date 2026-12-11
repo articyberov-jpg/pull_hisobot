@@ -872,6 +872,32 @@ async def export_xlsx(user=Depends(current_user)):
                     headers={"Content-Disposition": "attachment; filename=pulim_hisobot.xlsx"})
 
 
+class SupportIn(BaseModel):
+    text: str = Field(min_length=1, max_length=3000)
+
+
+@router.get("/support")
+async def support_history(user=Depends(current_user)):
+    from . import admin, support
+    return {"messages": await support.history(user.id), "enabled": bool(admin.CHAT)}
+
+
+@router.post("/support")
+async def support_send(body: SupportIn, user=Depends(current_user)):
+    from . import admin, support
+    if not admin.CHAT:
+        raise HTTPException(503, "support off")
+    text = body.text.strip()
+    await support.save(user.id, text, False)
+    try:
+        await admin.send(_bot(), support.ticket_head(user, text, "📱 из приложения"))
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(502, f"send failed: {e}")
+    return {"ok": True}
+
+
 @router.post("/export/send")
 async def export_send(body: ExportIn | None = None, user=Depends(current_user)):
     """Send the Excel file to the user's chat with the bot: works in every Telegram client."""

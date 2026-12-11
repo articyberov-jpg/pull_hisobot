@@ -244,11 +244,10 @@ def _waiting_support(uid: int) -> bool:
 
 async def on_support_message(m: Message, user) -> None:
     SUPPORT_WAIT.pop(user.id, None)
-    who = admin._who(user.first_name, user.username, user.id)
-    plan = "👑 Pro" if pro.is_pro(user) else "Free"
+    from . import support
     text = m.text or m.caption or ""
-    head = (f"🆘 <b>Обращение в поддержку</b>\n\n👤 {who}\n🆔 <code>{user.id}</code> · {plan} · {user.lang}\n\n"
-            f"{html.escape(text) if text else '<i>(без текста)</i>'}\n\n↩️ Ответьте на это сообщение — ответ уйдёт пользователю.")
+    head = support.ticket_head(user, text)
+    await support.save(user.id, text or "📎", False)
     try:
         if not (m.text and not (m.photo or m.document or m.voice)):
             await m._bot.call("copyMessage", chat_id=admin.CHAT, from_chat_id=m.chat_id, message_id=m.message_id)
@@ -271,6 +270,8 @@ async def on_admin_reply(bot: Bot, raw: dict) -> bool:
     user = await svc.get_user(uid)
     lang = user.lang if user else "ru"
     text = raw.get("text") or raw.get("caption") or ""
+    from . import support
+    await support.save(uid, text or "📎", True)
     try:
         if raw.get("text"):
             await bot.send_message(uid, t("support_reply", lang, text=html.escape(text)))

@@ -482,7 +482,7 @@ body.selecting #tabbar, body.selecting #fab { display: none; }
 .adv-log { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; padding: 2px; }
 .adv-msg { max-width: 88%; padding: 10px 13px; border-radius: 16px; font-size: 14.5px; line-height: 1.45; }
 .adv-msg.bot { background: var(--card); align-self: flex-start; border-bottom-left-radius: 6px; }
-.adv-msg.me { background: #6C47FF; color: #fff; align-self: flex-end; border-bottom-right-radius: 6px; }
+.adv-msg.me { background: var(--primary); color: #fff; align-self: flex-end; border-bottom-right-radius: 6px; }
 .adv-chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 4px; scrollbar-width: none; }
 .adv-chips .chip { white-space: nowrap; flex: none; }
 .adv-input { display: grid; grid-template-columns: 1fr 52px; gap: 8px; }
@@ -630,3 +630,8 @@ body[data-bg="confetti"]::after { content: ""; position: fixed; inset: 0; z-inde
 .chart-tip small { display: block; color: var(--hint); font-size: 11px; }
 .chart-tip b { display: block; font-size: 14px; }
 .chart-tip span { display: block; color: var(--hint); font-size: 11px; }
+
+.sup-log { min-height: 260px; max-height: 52vh; }
+.adv-msg .sup-t { display: block; font-size: 10.5px; opacity: .6; margin-top: 3px; text-align: right; }
+.adv-msg .sup-from { display: block; font-size: 11px; color: var(--primary); margin-bottom: 2px; }
+#sup-in { resize: none; }

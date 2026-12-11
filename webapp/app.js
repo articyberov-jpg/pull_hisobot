@@ -81,7 +81,7 @@ const I18N = {
     pz_buy: "{p} ga sotib olish", pz_offer: "To'lov orqali siz ommaviy ofertani qabul qilasiz", legal_offer: "Ommaviy oferta",
     legal_privacy: "Maxfiylik siyosati", legal_privacy_s: "Barcha ma'lumotlar maxfiy saqlanadi", thanks: "Biz bilan ekaningiz uchun rahmat!", close: "Yopish", pz_f_adv: "AI maslahatchi", pz_f_adv_s: "Haftalik tahlil va xarajatlar haqida savollar",
     pz_f_rec: "Doimiy to'lovlar", pz_f_rec_s: "Ijara, internet, kredit — o'zi yoziladi va eslatadi",
-    advisor: "AI maslahatchi", notif: "Bildirishnomalar", accent: "Rang mavzusi", bg: "Fon", look: "Ko'rinish", done: "Tayyor", acc_sample: "Oziq-ovqat", acc_violet: "Binafsha", acc_pink: "Pushti", acc_blue: "Ko'k", acc_green: "Yashil", acc_orange: "To'q sariq", acc_teal: "Feruza", acc_graphite: "Grafit", bg_none: "fonsiz", bg_aurora: "Shafaq", bg_sunset: "Quyosh botishi", bg_ocean: "Okean", bg_mint: "Yalpiz", bg_lavender: "Lavanda", bg_doodle: "Naqsh", bg_peach: "Shaftoli", bg_sky: "Osmon", bg_sakura: "Sakura", bg_forest: "O'rmon", bg_candy: "Karamel", bg_night: "Tun", bg_ornament: "Ornament", bg_confetti: "Konfetti", bg_pro_note: "Yana 11 ta fon Pro'da mavjud", pz_f_bg: "Chiroyli fonlar", pz_f_bg_s: "11 ta qo'shimcha fon va naqsh", notif_off: "O'chirilgan", adv_card_s: "Xarajatlaringiz haqida so'rang yoki hafta tahlilini oling", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
+    advisor: "AI maslahatchi", notif: "Bildirishnomalar", accent: "Rang mavzusi", bg: "Fon", look: "Ko'rinish", sup_title: "Yordam chati", sup_sub: "Bizga yozing — shu yerda javob beramiz", sup_hint: "Odatda bir kun ichida javob beramiz", sup_ph: "Savol yoki muammoni yozing…", sup_hello: "Assalomu alaykum! 👋 Nima bo'lganini yoki taklifingizni yozing. Javob shu yerga va bot chatiga keladi.", sup_team: "Yordam xizmati", sup_sent: "✅ Yuborildi", sup_fail: "Yuborib bo'lmadi, keyinroq urinib ko'ring", sup_off: "Yordam xizmati hali ulanmagan", done: "Tayyor", acc_sample: "Oziq-ovqat", acc_violet: "Binafsha", acc_pink: "Pushti", acc_blue: "Ko'k", acc_green: "Yashil", acc_orange: "To'q sariq", acc_teal: "Feruza", acc_graphite: "Grafit", bg_none: "fonsiz", bg_aurora: "Shafaq", bg_sunset: "Quyosh botishi", bg_ocean: "Okean", bg_mint: "Yalpiz", bg_lavender: "Lavanda", bg_doodle: "Naqsh", bg_peach: "Shaftoli", bg_sky: "Osmon", bg_sakura: "Sakura", bg_forest: "O'rmon", bg_candy: "Karamel", bg_night: "Tun", bg_ornament: "Ornament", bg_confetti: "Konfetti", bg_pro_note: "Yana 11 ta fon Pro'da mavjud", pz_f_bg: "Chiroyli fonlar", pz_f_bg_s: "11 ta qo'shimcha fon va naqsh", notif_off: "O'chirilgan", adv_card_s: "Xarajatlaringiz haqida so'rang yoki hafta tahlilini oling", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
     adv_examples: "Shu oyda kafega qancha ketdi?|Qayerda tejashim mumkin?|Bu oyni o'tgan oy bilan solishtir|Eng katta xarajatlarim qaysi?",
     adv_week_btn: "Hafta tahlili", adv_ph: "Savol yozing...", adv_pro_note: "Maslahatchi — Pro imkoniyati", adv_fail: "Hozir javob bera olmadim, keyinroq urinib ko'ring",
     adv_limit: "Bugungi savollar limiti tugadi", adv_week_empty: "Bu hafta yozuvlar yo'q",
@@ -167,7 +167,7 @@ const I18N = {
     pz_buy: "Купить за {p}", pz_offer: "Оплачивая, вы принимаете публичную оферту", legal_offer: "Публичная оферта",
     legal_privacy: "Политика конфиденциальности", legal_privacy_s: "Все данные хранятся конфиденциально", thanks: "Спасибо, что вы с нами!", close: "Закрыть", pz_f_adv: "ИИ-советник", pz_f_adv_s: "Разбор недели и ответы на вопросы о тратах",
     pz_f_rec: "Регулярные платежи", pz_f_rec_s: "Аренда, интернет, кредит — записываются сами и напоминают",
-    advisor: "ИИ-советник", notif: "Уведомления", accent: "Цвет оформления", bg: "Фон", look: "Оформление", done: "Готово", acc_sample: "Продукты", acc_violet: "Фиолетовый", acc_pink: "Розовый", acc_blue: "Синий", acc_green: "Зелёный", acc_orange: "Оранжевый", acc_teal: "Бирюзовый", acc_graphite: "Графит", bg_none: "без фона", bg_aurora: "Сияние", bg_sunset: "Закат", bg_ocean: "Океан", bg_mint: "Мята", bg_lavender: "Лаванда", bg_doodle: "Узор", bg_peach: "Персик", bg_sky: "Небо", bg_sakura: "Сакура", bg_forest: "Лес", bg_candy: "Карамель", bg_night: "Ночь", bg_ornament: "Орнамент", bg_confetti: "Конфетти", bg_pro_note: "Ещё 11 фонов доступны в Pro", pz_f_bg: "Красивые фоны", pz_f_bg_s: "11 дополнительных фонов и узоров", notif_off: "Выключены", adv_card_s: "Спросите о своих тратах или получите разбор недели", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
+    advisor: "ИИ-советник", notif: "Уведомления", accent: "Цвет оформления", bg: "Фон", look: "Оформление", sup_title: "Чат поддержки", sup_sub: "Напишите нам — ответим здесь", sup_hint: "Обычно отвечаем в течение дня", sup_ph: "Опишите вопрос или проблему…", sup_hello: "Здравствуйте! 👋 Напишите, что случилось или что хотите предложить. Ответ придёт сюда и в чат с ботом.", sup_team: "Поддержка", sup_sent: "✅ Отправлено", sup_fail: "Не удалось отправить, попробуйте позже", sup_off: "Поддержка пока не подключена", done: "Готово", acc_sample: "Продукты", acc_violet: "Фиолетовый", acc_pink: "Розовый", acc_blue: "Синий", acc_green: "Зелёный", acc_orange: "Оранжевый", acc_teal: "Бирюзовый", acc_graphite: "Графит", bg_none: "без фона", bg_aurora: "Сияние", bg_sunset: "Закат", bg_ocean: "Океан", bg_mint: "Мята", bg_lavender: "Лаванда", bg_doodle: "Узор", bg_peach: "Персик", bg_sky: "Небо", bg_sakura: "Сакура", bg_forest: "Лес", bg_candy: "Карамель", bg_night: "Ночь", bg_ornament: "Орнамент", bg_confetti: "Конфетти", bg_pro_note: "Ещё 11 фонов доступны в Pro", pz_f_bg: "Красивые фоны", pz_f_bg_s: "11 дополнительных фонов и узоров", notif_off: "Выключены", adv_card_s: "Спросите о своих тратах или получите разбор недели", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
     adv_examples: "Сколько ушло на кафе в этом месяце?|Где я могу сэкономить?|Сравни этот месяц с прошлым|Мои самые большие траты?",
     adv_week_btn: "Разбор недели", adv_ph: "Напишите вопрос...", adv_pro_note: "ИИ-советник — возможность Pro", adv_fail: "Сейчас не получилось ответить, попробуйте позже",
     adv_limit: "Лимит вопросов на сегодня закончился", adv_week_empty: "За неделю записей нет",
@@ -1167,6 +1167,37 @@ function openLook() {
     $("#lk-done", root).onclick = closeSheet;
   });
 }
+let SUP_TIMER = null;
+function openSupport() {
+  openSheet(`<div class="adv-head"><div class="adv-ico" style="background:linear-gradient(135deg,#22C55E,#0EA5E9)">💬</div><div><div class="sheet-title" style="margin:0">${L("sup_title")}</div>
+      <div class="muted" style="font-size:13px">${L("sup_hint")}</div></div></div>
+    <div id="sup-log" class="adv-log sup-log"><div class="empty"><div class="spinner"></div></div></div>
+    <form class="adv-input" id="sup-form" style="margin-top:10px"><textarea class="field" id="sup-in" rows="1" placeholder="${L("sup_ph")}" maxlength="3000"></textarea>
+      <button class="btn" id="sup-send" aria-label="send">➤</button></form>`, (root) => {
+    const log = $("#sup-log", root), input = $("#sup-in", root);
+    let last = "";
+    const time = (iso) => iso ? new Date(iso).toLocaleString(S.lang === "ru" ? "ru-RU" : "uz-UZ", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+    const render = (msgs) => {
+      const key = JSON.stringify(msgs.map((m) => m.id)); if (key === last) return; last = key;
+      log.innerHTML = `<div class="adv-msg bot">${L("sup_hello")}</div>` + msgs.map((m) =>
+        `<div class="adv-msg ${m.admin ? "bot" : "me"}">${m.admin ? `<b class="sup-from">${L("sup_team")}</b>` : ""}${esc(m.text).replace(/\n/g, "<br>")}<span class="sup-t">${time(m.at)}</span></div>`).join("");
+      log.scrollTop = log.scrollHeight;
+    };
+    const load = async () => {
+      if (!document.body.contains(log)) { clearInterval(SUP_TIMER); return; }
+      try { const r = await api("/api/support"); if (!r.enabled) { log.innerHTML = `<div class="empty">${L("sup_off")}</div>`; $("#sup-form", root).style.display = "none"; return; } render(r.messages); } catch (e) {}
+    };
+    clearInterval(SUP_TIMER); load(); SUP_TIMER = setInterval(load, 6000);
+    input.oninput = () => { input.style.height = "auto"; input.style.height = Math.min(120, input.scrollHeight) + "px"; };
+    $("#sup-form", root).onsubmit = async (e) => {
+      e.preventDefault(); const text = input.value.trim(); if (!text) return;
+      const btn = $("#sup-send", root); btn.disabled = true;
+      try { await api("/api/support", { method: "POST", json: { text } }); input.value = ""; input.oninput(); haptic("medium"); last = ""; await load(); toast(L("sup_sent")); }
+      catch (err) { toast(L("sup_fail")); }
+      btn.disabled = false;
+    };
+  });
+}
 const notifSub = (u) => [u.daily_report && `${L("daily_report")} ${u.report_time}`, u.weekly_report && L("weekly_report"), u.reminders && L("reminders")].filter(Boolean).join(" · ") || L("notif_off");
 function openNotif() {
   const u = S.me.user;
@@ -1221,6 +1252,7 @@ async function renderProfile() {
       <div class="row"><div class="ico" style="background:#6C47FF22">🔒</div><div class="grow">${L("pin")}</div><div class="switch ${u.pin ? "on" : ""}" id="p-pin"></div></div>
     </div>
     <div class="card">
+      <div class="row link" data-go="support"><div class="ico" style="background:#22C55E22">💬</div><div class="grow">${L("sup_title")}<div class="sub">${L("sup_sub")}</div></div>${chev}</div>
       <div class="row link" data-go="share"><div class="ico" style="background:#0EA5E922">🎁</div><div class="grow">${L("share")}<div class="sub" id="st-invited"></div></div>${chev}</div>
       <div class="row link" data-go="offer"><div class="ico" style="background:#64748B22">📄</div><div class="grow">${L("legal_offer")}</div>${chev}</div>
       <div class="row link" data-go="privacy"><div class="ico" style="background:#16A34A22">🛡</div><div class="grow">${L("legal_privacy")}<div class="sub">${L("legal_privacy_s")}</div></div>${chev}</div>
@@ -1248,6 +1280,7 @@ async function renderProfile() {
     if (g === "lang") { const lang = S.lang === "uz" ? "ru" : "uz"; await api("/api/settings", { method: "PATCH", json: { lang } }); await boot(); }
     else if (g === "notif") openNotif();
     else if (g === "look") openLook();
+    else if (g === "support") openSupport();
     else if (g === "budgets") openBudgets();
     else if (g === "accounts") go("cards");
     else if (g === "recurring") openRecurring();
