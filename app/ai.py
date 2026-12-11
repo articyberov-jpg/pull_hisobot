@@ -445,7 +445,7 @@ _GUESS_EXTRA = {
     "business": ["бизнес", "biznes", "продаж", "savdo", "выручк", "клиент", "mijoz"],
     "freelance": ["фриланс", "freelance", "подработ", "заказ", "buyurtma", "проект", "loyiha"],
     "gift_in": ["подарили", "sovg'a qildi", "подарок от"],
-    "debt_back": ["вернул долг", "qarz qaytar", "возврат долга", "долг вернул", "отдал долг"],
+    "debt_back": ["вернул долг", "qarz qaytar", "возврат долга", "долг вернул", "отдал долг", "вернули", "мне вернул", "qaytarishdi", "qaytarib berishdi"],
 }
 _INCOME_KEYS = {"salary", "business", "freelance", "gift_in", "debt_back"}
 

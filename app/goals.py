@@ -1,5 +1,6 @@
 """Savings goals and debts. Money moves between cards and goals/debts through Move rows: card balances change,
 reports of income and expenses do not."""
+import re
 import logging
 from datetime import timedelta
 
@@ -87,6 +88,9 @@ _ALIASES = {"айфон": "iphone", "iphon": "iphone", "айфн": "iphone", "ay
             "sayohat": "sayohat", "путешеств": "sayohat", "свадьб": "toy", "to'y": "toy", "той": "toy"}
 
 
+_UZ_SUFFIX = ("ga", "ka", "qa", "ni", "ning", "da", "dan", "im", "imga", "imiz", "u", "a", "e", "y", "om", "ом")
+
+
 def _norm(text: str) -> str:
     low = (text or "").lower().replace("'", "").replace("`", "").replace("ʻ", "")
     for k, v in _ALIASES.items():
@@ -103,7 +107,10 @@ async def find_goal(uid: int, text: str, allow_single: bool = True) -> Goal | No
     for g in items:
         n = _norm(g["name"]).strip()
         words = [w for w in n.split() if len(w) >= 3 and not w.isdigit()]
-        if n and (n in low or any(w[:5] in low for w in words if len(w) >= 4) or any(w == x for w in words for x in low.split())):
+        short = [w for w in re.findall(r"\w+", n) if 2 <= len(w) <= 3 and not w.isdigit()]  # "uy" in "Купить дом"
+        toks = re.findall(r"\w+", low)
+        if n and (n in low or any(w[:5] in low for w in words if len(w) >= 4) or any(w == x for w in words for x in low.split())
+                  or any(x == w or (x.startswith(w) and x[len(w):] in _UZ_SUFFIX) for w in short for x in toks)):
             best = g
             break
     if not best and allow_single and len(items) == 1:

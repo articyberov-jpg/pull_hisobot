@@ -286,6 +286,8 @@ T = {
     "debt_saved_lent": {"uz": "🤝 Qarzga berildi: <b>{person}</b> — {amount}", "ru": "🤝 Дали в долг: <b>{person}</b> — {amount}"},
     "debt_saved_owe": {"uz": "🤝 Qarz olindi: <b>{person}</b> — {amount}", "ru": "🤝 Взяли в долг: <b>{person}</b> — {amount}"},
     "debt_paid": {"uz": "✅ Qarz bo'yicha to'lov: <b>{person}</b> — {amount}. Qoldi: {left}", "ru": "✅ Платёж по долгу: <b>{person}</b> — {amount}. Осталось: {left}"},
+    "debt_not_found": {"uz": "🤝 «{person}» bilan ochiq qarz topilmadi, shuning uchun hech narsa yozilmadi.\n\nYangi qarz bo'lsa, shunday yozing: <i>Azizga 200k qarz berdim</i> yoki <i>Sardordan 1 mln qarz oldim</i>.\nShunchaki pul tushgan bo'lsa: <i>+50k</i>",
+                       "ru": "🤝 Открытый долг с «{person}» не нашёл, поэтому ничего не записал.\n\nЕсли это новый долг, напишите: <i>дал в долг Азизу 200к</i> или <i>взял в долг у Сардора 1 млн</i>.\nЕсли просто пришли деньги: <i>+50к</i>"},
     "debt_closed": {"uz": "🎉 Qarz to'liq yopildi: <b>{person}</b>", "ru": "🎉 Долг закрыт полностью: <b>{person}</b>"},
     "goal_first_hint": {
         "uz": "🎯 «{name}» maqsadi yaratildi!\n\nEndi uni shu chatdan to'ldirish mumkin — summa va maqsad nomini yozing:\n"

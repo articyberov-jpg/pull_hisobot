@@ -391,7 +391,7 @@ async function renderHome() {
   const greet = L(h < 5 ? "night" : h < 12 ? "morning" : h < 18 ? "day" : h < 23 ? "evening" : "night");
   const initials = (u.first_name || "?").trim().slice(0, 2).toUpperCase();
   v.innerHTML = `
-    <div class="hello"><div class="avatar">${esc(initials)}</div><div><small>${greet}</small><b>${esc(u.first_name || "")}</b></div></div>
+    <div class="hello"><div class="avatar">${esc(initials)}</div><div class="grow"><small>${greet}</small><b>${esc(u.first_name || "")}</b></div>${guideBtn("expense")}</div>
     <div class="hero">
       <button class="eye" id="eye" aria-label="${L(hidden() ? "show_sums" : "hide_sums")}">${hidden() ? EYE_OFF : EYE_OPEN}</button>
       <div class="label">${L("spent_today")}</div>
@@ -487,7 +487,7 @@ async function renderHistory() {
     <div class="head-actions"><h1>${S.historyDeleted ? L("deleted") : L("history")}</h1>
       <div class="icons">
         ${S.historyDeleted ? `<button class="icon-btn" id="h-back"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>` :
-        `<button class="xl-btn" id="h-export" aria-label="Excel"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Excel${S.me.user.pro ? "" : `<span class="xl-pro">PRO</span>`}</button>
+        `${guideBtn("expense")}<button class="xl-btn" id="h-export" aria-label="Excel"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Excel${S.me.user.pro ? "" : `<span class="xl-pro">PRO</span>`}</button>
          <button class="icon-btn" id="h-deleted" aria-label="deleted"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`}
       </div></div>
     <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="h-q" placeholder="${L("search")}" value="${esc(HF.q)}"></div>
@@ -783,16 +783,96 @@ function bindNum(el) {  // "1500000" -> "1 500 000" while typing
 
 async function loadGoals() { S.gd = await api("/api/goals"); return S.gd; }
 
+// ---------- "How to write to the bot" guide: the "?" button on top of every screen ----------
+const GOAL_STOP = /^(купить|куплю|накопить|копить|на|для|новый|новая|новую|свой|свою|мой|моя|sotib|olish|olishga|uchun|yangi|buy|new|my)$/i;
+function goalWord(name) {
+  const ws = String(name || "").split(/\s+/).filter((w) => w && !/^\d+$/.test(w));
+  return ws.find((w) => !GOAL_STOP.test(w)) || ws[0] || "iPhone";
+}
+function guideData() {
+  const g = goalWord(S.gd?.goals?.[0]?.name || "iPhone");
+  const card = (S.me.accounts || []).find((a) => a.kind !== "cash")?.name?.split(" ")[0] || "Uzum";
+  const ru = S.lang === "ru";
+  return [
+    { id: "expense", icon: "💸", t: ru ? "Расходы" : "Xarajatlar",
+      ex: ru ? ["обед 45к", "такси 30к", "бензин 200 000", "вчера кофе 18к", "обед 45к, такси 20к"]
+             : ["tushlik 45k", "taksi 30k", "benzin 200 000", "kecha kofe 18k", "tushlik 45k, taksi 20k"],
+      tips: ru ? ["«к» — это тысяча: 45к = 45 000", "Просто «обед 45» тоже поймём как 45 000", "Несколько трат — через запятую", "«вчера» — запишем вчерашним днём"]
+               : ["«k» — ming: 45k = 45 000", "«tushlik 45» ham 45 000 deb tushuniladi", "Bir nechta xarajat — vergul bilan", "«kecha» — kechagi kunga yoziladi"] },
+    { id: "income", icon: "💰", t: ru ? "Доходы" : "Daromadlar",
+      ex: ru ? ["зарплата 7 млн", "+500к", "получил 2 млн за фриланс", "подарили 300к"]
+             : ["oylik 7 mln", "+500k", "maosh tushdi 6 mln", "+300k sovg'a"],
+      tips: ru ? ["Плюс в начале — всегда доход", "Слова «зарплата», «получил», «премия» бот понимает сам"]
+               : ["Boshida plyus — har doim daromad", "«oylik», «maosh», «tushdi» so'zlarini bot o'zi tushunadi"] },
+    { id: "goals", icon: "🎯", t: ru ? "Цели" : "Maqsadlar",
+      ex: ru ? [`отложил 100к на ${g}`, `коплю на ${g} 50 тысяч`, `в копилку на ${g} 20к`]
+             : [`${g} uchun 100k yig'dim`, `${g} uchun 50 ming jamg'ardim`, `${g}ga 20k chetga qo'ydim`],
+      tips: ru ? ["Назовите цель хотя бы одним словом из названия", "Если цель одна — хватит «отложил 100к»", "Сначала создайте цель на экране «Цели»"]
+               : ["Maqsad nomidan bitta so'z yetarli", "Maqsad bitta bo'lsa — «100k yig'dim» kifoya", "Avval «Maqsadlar» ekranida maqsad yarating"] },
+    { id: "debts", icon: "🤝", t: ru ? "Долги" : "Qarzlar",
+      ex: ru ? ["дал в долг Азизу 200к", "взял в долг у Сардора 1 млн", "я должен Сардору 100к", "Азиз вернул 50к", "вернул долг Сардору 100к"]
+             : ["Azizga 200k qarz berdim", "Sardordan 1 mln qarz oldim", "Aziz qarzni qaytardi 50k", "Sardorga qarzimni qaytardim 100k"],
+      tips: ru ? ["Новый долг — «дал в долг» или «взял в долг» и имя", "Возврат запишется в уже открытый долг этого человека"]
+               : ["Yangi qarz — «qarz berdim» yoki «qarz oldim» va ism", "Qaytarish shu odamning ochiq qarziga yoziladi"] },
+    { id: "cards", icon: "💳", t: ru ? "Карты и валюта" : "Kartalar va valyuta",
+      ex: ru ? [`такси 30к ${card}`, "обед 45к наличными", "такси 30к картой", "кофе 5$", "отель 100 долларов"]
+             : [`taksi 30k ${card}`, "tushlik 45k naqd", "taksi 30k kartadan", "kofe 5$", "mehmonxona 100 dollar"],
+      tips: ru ? ["Напишите название карты — спишем с неё", "Без карты — со счёта по умолчанию", "Доллары переведём по курсу ЦБ"]
+               : ["Karta nomini yozing — o'shandan yechiladi", "Karta yozilmasa — asosiy hisobdan", "Dollar MB kursi bo'yicha hisoblanadi"] },
+    { id: "voice", icon: "🎤", t: ru ? "Голос и чеки" : "Ovoz va cheklar",
+      ex: ru ? ["обед сорок пять тысяч", "отложил сто тысяч на " + g, "дал в долг Азизу двести тысяч"]
+             : ["tushlik qirq besh ming", g + " uchun yuz ming yig'dim", "Azizga ikki yuz ming qarz berdim"],
+      tips: ru ? ["Говорите так же, как пишете — суммы можно словами", "Фото чека: бот сам найдёт сумму и покупки", "Бесплатно — несколько голосовых и чеков в день, в Pro без лимита"]
+               : ["Yozgandek gapiring — summani so'z bilan aytsa ham bo'ladi", "Chek rasmi: bot summa va xaridlarni o'zi topadi", "Bepul — kuniga bir nechta ovoz va chek, Pro'da cheksiz"] },
+  ];
+}
+function guideBtn(section) {
+  return `<button class="icon-btn guide-btn" data-guide="${section}" aria-label="help">?</button>`;
+}
+function openGuide(section) {
+  const data = guideData();
+  let cur = data.find((d) => d.id === section) ? section : "expense";
+  const ru = S.lang === "ru";
+  const draw = (box) => {
+    const d = data.find((x) => x.id === cur);
+    box.querySelector("#gd-tabs").innerHTML = data.map((x) => `<button class="gd-tab${x.id === cur ? " on" : ""}" data-gd="${x.id}">${x.icon} ${x.t}</button>`).join("");
+    box.querySelector("#gd-body").innerHTML = `
+      <div class="gd-ex">${d.ex.map((e) => `<button class="gd-chip" data-copy="${esc(e)}"><span>${esc(e)}</span><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg></button>`).join("")}</div>
+      <ul class="gd-tips">${d.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
+    box.querySelectorAll("[data-gd]").forEach((b) => b.onclick = () => { haptic(); cur = b.dataset.gd; draw(box); b.scrollIntoView?.({ inline: "center", block: "nearest" }); });
+    box.querySelectorAll("[data-copy]").forEach((b) => b.onclick = async () => {
+      haptic();
+      try { await navigator.clipboard.writeText(b.dataset.copy); } catch (e) {
+        const ta = document.createElement("textarea"); ta.value = b.dataset.copy; document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); } catch (_) {} ta.remove();
+      }
+      toast(ru ? "Скопировано — вставьте в чат с ботом" : "Nusxalandi — bot chatiga qo'ying");
+    });
+  };
+  openSheet(`<div class="sheet-title">📖 ${ru ? "Как писать боту" : "Botga qanday yozish"}</div>
+    <div class="muted gd-sub">${ru ? "Пишите или говорите боту обычными словами. Нажмите на пример, чтобы скопировать." : "Botga oddiy so'zlar bilan yozing yoki gapiring. Nusxalash uchun misolga bosing."}</div>
+    <div class="gd-tabs" id="gd-tabs"></div><div id="gd-body"></div>
+    <button class="btn" id="gd-chat" style="margin-top:14px">${ru ? "✍️ Перейти в чат с ботом" : "✍️ Bot chatiga o'tish"}</button>`, (box) => {
+    draw(box);
+    box.querySelector(".gd-tab.on")?.scrollIntoView?.({ inline: "center", block: "nearest" });
+    box.querySelector("#gd-chat").onclick = () => { haptic(); if (tg?.close) tg.close(); else closeSheet(); };
+  });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-guide]"); if (!b) return;
+  e.stopPropagation(); haptic(); openGuide(b.dataset.guide);
+});
+
 // "You can also do this from the chat": examples of bot phrases, shown under goals and debts until dismissed.
 function chatHint(kind, goalName) {
   if (localStorage.getItem("hint_" + kind) === "off") return "";
-  const n = esc((goalName || "iPhone").split(" ")[0]);
+  const n = esc(goalWord(goalName));
   const ex = kind === "goals"
     ? (S.lang === "ru" ? [`отложил 100к на ${n}`, `коплю на ${n} 50 тысяч`] : [`${n} uchun 100k yig'dim`, `${n} uchun 50 ming jamg'ardim`])
     : (S.lang === "ru" ? ["дал в долг Азизу 200к", "взял в долг у Сардора 1 млн", "Азиз вернул 50к"] : ["qarzga berdim Aziz 200k", "qarz oldim Sardor 1 mln", "Aziz qarzni qaytardi 50k"]);
   return `<div class="chat-hint" data-hint="${kind}"><button class="x" data-hint-x="${kind}" aria-label="close">✕</button>
     <b>💬 ${L("hint_title")}</b><span>${L(kind === "goals" ? "hint_goals" : "hint_debts")}</span>
-    <div class="hint-ex">${ex.map((e) => `<code>${e}</code>`).join("")}</div><small>🎤 ${L("hint_voice")}</small></div>`;
+    <div class="hint-ex">${ex.map((e) => `<code>${e}</code>`).join("")}</div><small>🎤 ${L("hint_voice")} · <a data-guide="${kind}">${S.lang === "ru" ? "все подсказки" : "barcha maslahatlar"}</a></small></div>`;
 }
 function bindChatHint(box) {
   box.querySelectorAll("[data-hint-x]").forEach((b) => b.onclick = (e) => {
@@ -1271,6 +1351,7 @@ async function renderProfile() {
       <div class="row"><div class="ico" style="background:#6C47FF22">🔒</div><div class="grow">${L("pin")}</div><div class="switch ${u.pin ? "on" : ""}" id="p-pin"></div></div>
     </div>
     <div class="card">
+      <div class="row link" data-guide="expense"><div class="ico" style="background:#6C47FF22">📖</div><div class="grow">${S.lang === "ru" ? "Как писать боту" : "Botga qanday yozish"}<div class="sub">${S.lang === "ru" ? "Примеры для чата и голосовых" : "Chat va ovozli xabarlar uchun misollar"}</div></div>${chev}</div>
       <div class="row link" data-go="support"><div class="ico" style="background:#22C55E22">💬</div><div class="grow">${L("sup_title")}<div class="sub">${L("sup_sub")}</div></div>${chev}</div>
       <div class="row link" data-go="share"><div class="ico" style="background:#0EA5E922">🎁</div><div class="grow">${L("share")}<div class="sub" id="st-invited"></div></div>${chev}</div>
       <div class="row link" data-go="offer"><div class="ico" style="background:#64748B22">📄</div><div class="grow">${L("legal_offer")}</div>${chev}</div>
@@ -1836,17 +1917,17 @@ function nativeLabel(a, sum) {
   return a.currency && a.currency !== "UZS" && n !== undefined ? `<div class="sub">≈ ${fmt(n)} ${a.currency}</div>` : "";
 }
 
-function viewHead(title, onAdd) {
+function viewHead(title, guide) {
   return `<div class="head-actions"><h1>${title}</h1>
-      <div class="icons"><button class="icon-btn" id="c-add" aria-label="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>`;
+      <div class="icons">${guideBtn(guide || "expense")}<button class="icon-btn" id="c-add" aria-label="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>`;
 }
 async function renderGoalsView() {
-  const v = $("#view"); v.innerHTML = viewHead(L("tab_goals")) + `<div id="acc-body"><div class="empty"><div class="spinner"></div></div></div>`;
+  const v = $("#view"); v.innerHTML = viewHead(L("tab_goals"), "goals") + `<div id="acc-body"><div class="empty"><div class="spinner"></div></div></div>`;
   $("#c-add").onclick = () => openGoalSheet(null);
   await renderGoals($("#acc-body"));
 }
 async function renderDebtsView() {
-  const v = $("#view"); v.innerHTML = viewHead(L("tab_debts")) + `<div id="acc-body"><div class="empty"><div class="spinner"></div></div></div>`;
+  const v = $("#view"); v.innerHTML = viewHead(L("tab_debts"), "debts") + `<div id="acc-body"><div class="empty"><div class="spinner"></div></div></div>`;
   $("#c-add").onclick = () => openDebtSheet(null);
   await renderDebts($("#acc-body"));
 }
@@ -1865,7 +1946,7 @@ function plastic(a, bal, sum) {
 }
 async function renderCards() {
   const v = $("#view");
-  v.innerHTML = viewHead(L("acc_title")) + `<div id="acc-body"><div class="empty"><div class="spinner"></div></div></div>`;
+  v.innerHTML = viewHead(L("acc_title"), "cards") + `<div id="acc-body"><div class="empty"><div class="spinner"></div></div></div>`;
   $("#c-add").onclick = () => openCardSheet(null);
   const box = $("#acc-body");
   const sum = await api("/api/summary");

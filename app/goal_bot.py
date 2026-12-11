@@ -30,7 +30,7 @@ STOP = {"дал", "дала", "одолжил", "одолжила", "в", "до�
         "вернула", "отдал", "отдала", "погасил", "погасила", "qarz", "qarzga", "berdim", "oldim", "qarzni", "qaytardi",
         "qaytardim", "to'ladim", "uzdim", "qarzimni", "karz", "karzga", "займ", "займа", "пластика", "пластик",
         "карты", "картой", "карте", "карту", "по", "наличными", "наличные", "налом", "naqd", "naqdga", "с", "со", "plastik", "plastikdan", "kartadan", "karta", "bilan", "дал", "долг", "сум", "so'm", "som", "сумов", "и", "ga", "dan", "долга", "часть",
-        "отложил", "отложила", "должен", "должна", "я", "копилка", "qaytardim", "весь", "на", "копилку", "цель", "накопил", "jamg'ardim", "yig'dim", "maqsadga", "uchun"}
+        "отложил", "отложила", "вернули", "отдали", "qaytarishdi", "должен", "должна", "я", "копилка", "qaytardim", "весь", "на", "копилку", "цель", "накопил", "jamg'ardim", "yig'dim", "maqsadga", "uchun"}
 
 
 def _amount(text: str) -> tuple[float, str, re.Match] | None:
@@ -126,7 +126,12 @@ async def handle(m, user) -> bool:
     if not d:  # "Алишер вернул долг": the words say "paid", but only Алишер owes us
         d = await G.find_debt(user.id, person, "lent" if kind == "paid_back" else "owe")
     if not d:
-        return False  # no such open debt: let the normal parser record it
+        explicit = re.search(r"долг|[qk]arz|\bмне\b", low) or re.match(r"\s*[A-ZА-ЯЁЎҚҒҲ]\w+ (вернул|вернула|отдал|отдала|qaytardi)", text)
+        if not explicit or person == "—":
+            return False  # "вернул товар 50к": not about a debt, the normal parser records it
+        who = html.escape(person if person != "—" else "")
+        await m.answer(t("debt_not_found", lang, person=who), reply_markup=_kb(user.id, lang, "debts"))
+        return True
     res = await G.pay_debt(user.id, d, amount, acc.id if acc else None)
     msg = t("debt_closed", lang, person=html.escape(d.person)) if res["closed"] else t(
         "debt_paid", lang, person=html.escape(d.person), amount=_fmt(amount, d.currency, lang),
