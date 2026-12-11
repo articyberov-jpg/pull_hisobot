@@ -81,7 +81,7 @@ const I18N = {
     pz_buy: "{p} ga sotib olish", pz_offer: "To'lov orqali siz ommaviy ofertani qabul qilasiz", legal_offer: "Ommaviy oferta",
     legal_privacy: "Maxfiylik siyosati", legal_privacy_s: "Barcha ma'lumotlar maxfiy saqlanadi", thanks: "Biz bilan ekaningiz uchun rahmat!", close: "Yopish", pz_f_adv: "AI maslahatchi", pz_f_adv_s: "Haftalik tahlil va xarajatlar haqida savollar",
     pz_f_rec: "Doimiy to'lovlar", pz_f_rec_s: "Ijara, internet, kredit — o'zi yoziladi va eslatadi",
-    advisor: "AI maslahatchi", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
+    advisor: "AI maslahatchi", adv_card_s: "Xarajatlaringiz haqida so'rang yoki hafta tahlilini oling", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
     adv_examples: "Shu oyda kafega qancha ketdi?|Qayerda tejashim mumkin?|Bu oyni o'tgan oy bilan solishtir|Eng katta xarajatlarim qaysi?",
     adv_week_btn: "Hafta tahlili", adv_ph: "Savol yozing...", adv_pro_note: "Maslahatchi — Pro imkoniyati", adv_fail: "Hozir javob bera olmadim, keyinroq urinib ko'ring",
     adv_limit: "Bugungi savollar limiti tugadi", adv_week_empty: "Bu hafta yozuvlar yo'q",
@@ -167,7 +167,7 @@ const I18N = {
     pz_buy: "Купить за {p}", pz_offer: "Оплачивая, вы принимаете публичную оферту", legal_offer: "Публичная оферта",
     legal_privacy: "Политика конфиденциальности", legal_privacy_s: "Все данные хранятся конфиденциально", thanks: "Спасибо, что вы с нами!", close: "Закрыть", pz_f_adv: "ИИ-советник", pz_f_adv_s: "Разбор недели и ответы на вопросы о тратах",
     pz_f_rec: "Регулярные платежи", pz_f_rec_s: "Аренда, интернет, кредит — записываются сами и напоминают",
-    advisor: "ИИ-советник", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
+    advisor: "ИИ-советник", adv_card_s: "Спросите о своих тратах или получите разбор недели", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
     adv_examples: "Сколько ушло на кафе в этом месяце?|Где я могу сэкономить?|Сравни этот месяц с прошлым|Мои самые большие траты?",
     adv_week_btn: "Разбор недели", adv_ph: "Напишите вопрос...", adv_pro_note: "ИИ-советник — возможность Pro", adv_fail: "Сейчас не получилось ответить, попробуйте позже",
     adv_limit: "Лимит вопросов на сегодня закончился", adv_week_empty: "За неделю записей нет",
@@ -410,6 +410,9 @@ async function renderHome() {
       <button class="action" data-act="budget"><div class="ico">📊</div>${L("budget")}</button>
       <button class="action" data-act="cards"><div class="ico">💳</div>${L("acc_title")}</button>
     </div>
+    <button class="adv-card" id="adv-card"><div class="adv-ico">🧠</div>
+      <div class="grow"><b>${L("advisor")}${u.pro ? "" : ` <span class="pro-tag">PRO</span>`}</b><span>${L("adv_card_s")}</span></div>
+      <svg viewBox="0 0 24 24" class="adv-go"><path d="M9 6l6 6-6 6"/></svg></button>
     <div class="section-title">${L("recent")} <button id="see-all">${L("see_all")}</button></div>
     <div class="card" id="recent">${sum.recent.length ? sum.recent.map(entryRow).join("") : `<div class="empty">${L("no_entries")}</div>`}</div>
     <div class="section-title">${L("rates")}</div>
@@ -418,6 +421,7 @@ async function renderHome() {
   $("#eye").onclick = () => { localStorage.setItem("hideSums", hidden() ? "0" : "1"); haptic(); renderHome(); };
   loadRates(); loadOverview();
   $("#see-all").onclick = () => go("history");
+  $("#adv-card").onclick = () => { haptic(); openAdvisor(); };
   v.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => {
     const a = b.dataset.act;
     if (a === "goals" || a === "debts") go(a);
