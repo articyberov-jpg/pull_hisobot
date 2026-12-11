@@ -109,9 +109,15 @@ async def weekly_loop(bot: Bot) -> None:
         hh, mm = map(int, settings.admin_report_time.split(":"))
     except ValueError:
         hh, mm = 10, 0
-    sent_on = None
+    sent_on = checked_on = None
     while True:
         now = svc.local_now()
+        if checked_on != now.date() and (now.hour * 60 + now.minute) >= hh * 60 + mm:
+            checked_on = now.date()
+            try:
+                await check_milestones(bot)
+            except Exception as e:
+                log.warning("milestone check failed: %s", e)
         if now.weekday() == 0 and sent_on != now.date() and 0 <= (now.hour * 60 + now.minute) - (hh * 60 + mm) < 30:
             sent_on = now.date()
             try:
@@ -119,6 +125,38 @@ async def weekly_loop(bot: Bot) -> None:
             except Exception as e:
                 log.warning("admin weekly report failed: %s", e)
         await asyncio.sleep(60)
+
+
+MILESTONES = (50, 70)
+
+
+async def check_milestones(bot: Bot) -> None:
+    """Once a day: tell the admin when weekly active users reach 50 and 70 (time to turn on Gemini billing)."""
+    import json
+    from .db import KV, Session
+    active = (await svc.user_stats(7))["active"]
+    async with Session() as s:
+        row = await s.get(KV, "milestones_active")
+        done = json.loads(row.value) if row and row.value else []
+        hit = [m for m in MILESTONES if active >= m and m not in done]
+        if not hit:
+            return
+        done += hit
+        if row:
+            row.value = json.dumps(done)
+        else:
+            s.add(KV(key="milestones_active", value=json.dumps(done)))
+        await s.commit()
+    from .aiusage import week_usd
+    n, usd = await week_usd()
+    await send(bot, "\n".join([
+        f"🔔 <b>Напоминание: активных пользователей уже {active}</b> (делали записи за 7 дней)", "",
+        "Пора подключить оплату Gemini, чтобы бесплатных лимитов хватало всем:",
+        "1. Откройте aistudio.google.com → Billing и привяжите карту.",
+        "2. Поставьте лимит расходов, например $5–10 в месяц.",
+        "3. Ключ в .env менять не нужно.", "",
+        f"🤖 Gemini за неделю: {n} запросов · ≈ ${usd:.2f}. Подробно: /gemini",
+    ]))
 
 
 # ---------- commands in the admin group ----------
