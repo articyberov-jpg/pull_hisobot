@@ -81,7 +81,7 @@ const I18N = {
     pz_buy: "{p} ga sotib olish", pz_offer: "To'lov orqali siz ommaviy ofertani qabul qilasiz", legal_offer: "Ommaviy oferta",
     legal_privacy: "Maxfiylik siyosati", legal_privacy_s: "Barcha ma'lumotlar maxfiy saqlanadi", thanks: "Biz bilan ekaningiz uchun rahmat!", close: "Yopish", pz_f_adv: "AI maslahatchi", pz_f_adv_s: "Haftalik tahlil va xarajatlar haqida savollar",
     pz_f_rec: "Doimiy to'lovlar", pz_f_rec_s: "Ijara, internet, kredit — o'zi yoziladi va eslatadi",
-    advisor: "AI maslahatchi", notif: "Bildirishnomalar", notif_off: "O'chirilgan", adv_card_s: "Xarajatlaringiz haqida so'rang yoki hafta tahlilini oling", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
+    advisor: "AI maslahatchi", notif: "Bildirishnomalar", accent: "Rang mavzusi", notif_off: "O'chirilgan", adv_card_s: "Xarajatlaringiz haqida so'rang yoki hafta tahlilini oling", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
     adv_examples: "Shu oyda kafega qancha ketdi?|Qayerda tejashim mumkin?|Bu oyni o'tgan oy bilan solishtir|Eng katta xarajatlarim qaysi?",
     adv_week_btn: "Hafta tahlili", adv_ph: "Savol yozing...", adv_pro_note: "Maslahatchi — Pro imkoniyati", adv_fail: "Hozir javob bera olmadim, keyinroq urinib ko'ring",
     adv_limit: "Bugungi savollar limiti tugadi", adv_week_empty: "Bu hafta yozuvlar yo'q",
@@ -167,7 +167,7 @@ const I18N = {
     pz_buy: "Купить за {p}", pz_offer: "Оплачивая, вы принимаете публичную оферту", legal_offer: "Публичная оферта",
     legal_privacy: "Политика конфиденциальности", legal_privacy_s: "Все данные хранятся конфиденциально", thanks: "Спасибо, что вы с нами!", close: "Закрыть", pz_f_adv: "ИИ-советник", pz_f_adv_s: "Разбор недели и ответы на вопросы о тратах",
     pz_f_rec: "Регулярные платежи", pz_f_rec_s: "Аренда, интернет, кредит — записываются сами и напоминают",
-    advisor: "ИИ-советник", notif: "Уведомления", notif_off: "Выключены", adv_card_s: "Спросите о своих тратах или получите разбор недели", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
+    advisor: "ИИ-советник", notif: "Уведомления", accent: "Цвет оформления", notif_off: "Выключены", adv_card_s: "Спросите о своих тратах или получите разбор недели", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
     adv_examples: "Сколько ушло на кафе в этом месяце?|Где я могу сэкономить?|Сравни этот месяц с прошлым|Мои самые большие траты?",
     adv_week_btn: "Разбор недели", adv_ph: "Напишите вопрос...", adv_pro_note: "ИИ-советник — возможность Pro", adv_fail: "Сейчас не получилось ответить, попробуйте позже",
     adv_limit: "Лимит вопросов на сегодня закончился", adv_week_empty: "За неделю записей нет",
@@ -1108,6 +1108,8 @@ async function renderProfile() {
       <div class="row link" data-go="lang"><div class="ico" style="background:#A855F722">🌐</div><div class="grow">${L("language")}</div><span class="muted">${S.lang === "ru" ? "Русский" : "O'zbekcha"}</span>${chev}</div>
       <div class="row"><div class="ico" style="background:#64748B22">🌓</div><div class="grow">${L("theme")}</div>
         <div class="seg mini" id="p-theme">${["auto", "light", "dark"].map((x) => `<button data-t="${x}" class="${(u.theme || "auto") === x ? "on" : ""}">${L("th_" + x)}</button>`).join("")}</div></div>
+      <div class="row accent-row"><div class="ico" style="background:#EC489922">🎨</div><div class="grow">${L("accent")}</div>
+        <div class="accents" id="p-accent">${Object.entries(ACCENTS).map(([k, c]) => `<button data-a="${k}" aria-label="${k}" style="background:${c}" class="${(localStorage.getItem("accent") || "violet") === k ? "on" : ""}"></button>`).join("")}</div></div>
       <div class="row"><div class="ico" style="background:#16A34A22">💱</div><div class="grow">${L("def_currency")}</div>
         <select class="inline-input" id="p-cur" style="width:auto">${["UZS", "USD", "EUR", "RUB"].map((c) => `<option ${c === u.currency ? "selected" : ""}>${c}</option>`).join("")}</select></div>
       <div class="row"><div class="ico" style="background:#6C47FF22">🔒</div><div class="grow">${L("pin")}</div><div class="switch ${u.pin ? "on" : ""}" id="p-pin"></div></div>
@@ -1128,6 +1130,11 @@ async function renderProfile() {
     $("#st-invited").textContent = `${L("invited")}: ${st.invited}`;
   }).catch(() => {});
   $("#p-cur").onchange = async (e) => { u.currency = e.target.value; await api("/api/settings", { method: "PATCH", json: { currency: u.currency } }); toast(L("saved")); };
+  $("#p-accent").onclick = (e) => {
+    const b = e.target.closest("[data-a]"); if (!b) return;
+    localStorage.setItem("accent", b.dataset.a); applyAccent(); haptic();
+    $("#p-accent").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  };
   $("#p-theme").onclick = async (e) => {
     const b = e.target.closest("[data-t]"); if (!b) return;
     u.theme = b.dataset.t; applyTheme(); haptic();
@@ -1427,7 +1434,14 @@ function openCardPay(r, planId) {
 }
 
 /* ---------------- Theme & PIN ---------------- */
+const ACCENTS = { violet: "#6C47FF", pink: "#E8457C", blue: "#2F6BFF", green: "#12A150", orange: "#F06A1B", teal: "#0E9F9E", graphite: "#374151" };
+function applyAccent() {
+  const a = localStorage.getItem("accent") || "violet";
+  if (a === "violet") delete document.body.dataset.accent; else document.body.dataset.accent = a;
+}
+applyAccent();
 function applyTheme() {
+  applyAccent();
   const th = S.me?.user?.theme || "auto";
   document.body.classList.toggle("theme-dark", th === "dark");
   document.body.classList.toggle("theme-light", th === "light");
