@@ -33,7 +33,7 @@ const I18N = {
     restore: "Tiklash", saved: "Saqlandi", removed: "O'chirildi", restored: "Tiklandi",
     spent_in: "Sarflandi", income_label: "Daromad", highlights: "Asosiy", biggest: "Eng katta xarajat",
     forecast: "Shu sur'atda oy oxirigacha ~{x} sarflanadi", tip: "Maslahat", running: "Oy davomida jami",
-    this_month_l: "Shu oy", forecast_l: "Prognoz", by_day: "Kunlar bo'yicha", avg: "o'rtacha",
+    this_month_l: "Shu oy", forecast_l: "Prognoz", by_day: "Kunlar bo'yicha", this_day: "shu kuni", no_spend: "xarajat yo'q", avg: "o'rtacha",
     categories: "Kategoriyalar", exp_cats: "Xarajat kategoriyalari", inc_cats: "Daromad kategoriyalari",
     settings: "Sozlamalar", daily_report: "Kunlik hisobot", weekly_report: "Haftalik hisobot",
     reminders: "Eslatmalar", language: "Til", money: "Pul", budgets: "Budjetlar", accounts: "Hisoblar va balans",
@@ -119,7 +119,7 @@ const I18N = {
     restore: "Восстановить", saved: "Сохранено", removed: "Удалено", restored: "Восстановлено",
     spent_in: "Потрачено", income_label: "Доход", highlights: "Главное", biggest: "Самый крупный расход",
     forecast: "При таком темпе к концу месяца уйдёт ~{x}", tip: "Совет", running: "Нарастающий итог за месяц",
-    this_month_l: "Этот месяц", forecast_l: "Прогноз", by_day: "По дням", avg: "в среднем",
+    this_month_l: "Этот месяц", forecast_l: "Прогноз", by_day: "По дням", this_day: "за день", no_spend: "трат нет", avg: "в среднем",
     categories: "Категории", exp_cats: "Категории расходов", inc_cats: "Категории доходов",
     settings: "Настройки", daily_report: "Ежедневный отчёт", weekly_report: "Еженедельный отчёт",
     reminders: "Напоминания", language: "Язык", money: "Деньги", budgets: "Бюджеты", accounts: "Счета и баланс",
@@ -1011,11 +1011,12 @@ async function renderReport() {
     ${r.budgets.length ? `<div class="section-title">${L("budgets")}</div><div class="card">${budgetRows(r.budgets)}</div>` : ""}
     <div class="section-title">${L("running")}</div>
     <div class="card pad"><div class="legend"><span><i></i>${L("this_month_l")}</span>${isCurrent ? `<span><i class="dash"></i>${L("forecast_l")}</span>` : ""}</div>${runningChart(r, isCurrent)}</div>
-    <div class="section-title">${L("by_day")} <span style="text-transform:none">${L("avg")} ${short(r.elapsed ? r.expense / r.elapsed : 0)}</span></div>
+    <div class="section-title">${L("by_day")}</div>
     <div class="card pad">${dayBars(r)}</div>` : `<div class="empty">${L("no_entries")}</div>`}`;
   $("#m-prev").onclick = () => { S.reportMonth = m === 1 ? { y: y - 1, m: 12 } : { y, m: m - 1 }; renderReport(); };
   $("#m-next").onclick = () => { S.reportMonth = m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 }; renderReport(); };
   $("#r-kind")?.addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) { S.reportKind = b.dataset.k; renderReport(); } });
+  if (r.count) bindReportCharts(r);
   if ($("#tip")) api(`/api/tip?month=${key}`).then((t) => { const el = $("#tip-text"); if (el) el.textContent = t.tip || L("no_tip"); }).catch(() => { const el = $("#tip-text"); if (el) el.textContent = L("no_tip"); });
 }
 
@@ -1030,31 +1031,108 @@ function budgetRows(list) {
   }).join("");
 }
 
+/* ---------- Report charts: plain SVG at a fixed viewBox (no stretching), tap/hover shows the exact value ---------- */
+const axisShort = (n) => {
+  if (!n) return "0";
+  const ru = S.lang === "ru";
+  if (n >= 1e6) return String(+(n / 1e6).toFixed(n % 1e6 ? 1 : 0)).replace(".", ",") + (ru ? " млн" : " mln");
+  if (n >= 1e3) return Math.round(n / 1e3) + (ru ? " тыс" : " ming");
+  return String(n);
+};
+function niceMax(v) {
+  if (v <= 0) return 1000;
+  const p = Math.pow(10, Math.floor(Math.log10(v))); const f = v / p;
+  return ([1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((x) => f <= x) || 10) * p;
+}
+const dayDate = (d) => `${String(d).padStart(2, "0")}.${String(S.reportMonth?.m || new Date().getMonth() + 1).padStart(2, "0")}`;
+
 function runningChart(r, isCurrent) {
-  const W = 320, H = 160, P = { l: 34, r: 8, t: 8, b: 20 };
+  const W = 340, H = 190, P = { l: 52, r: 14, t: 22, b: 24 };
   let acc = 0; const pts = r.by_day.slice(0, r.elapsed || r.days).map((d) => (acc += d.expense));
-  const maxV = Math.max(acc, isCurrent ? r.forecast : 0, 1) * 1.08;
-  const x = (d) => P.l + (d - 1) / (r.days - 1) * (W - P.l - P.r);
-  const yv = (val) => H - P.b - val / maxV * (H - P.t - P.b);
-  const line = pts.map((val, i) => `${i ? "L" : "M"}${x(i + 1).toFixed(1)},${yv(val).toFixed(1)}`).join("");
+  const top = niceMax(Math.max(acc, isCurrent ? r.forecast : 0) * 1.05);
+  const x = (d) => P.l + (d - 1) / Math.max(r.days - 1, 1) * (W - P.l - P.r);
+  const yv = (v) => H - P.b - v / top * (H - P.t - P.b);
+  const grid = [0, top / 2, top].map((t) => `<line class="grid" x1="${P.l}" x2="${W - P.r}" y1="${yv(t)}" y2="${yv(t)}"/><text class="ax" x="${P.l - 8}" y="${yv(t) + 4}" text-anchor="end">${axisShort(t)}</text>`).join("");
+  const days = [1, 8, 15, 22, r.days].map((d) => `<text class="ax" x="${x(d)}" y="${H - 6}" text-anchor="middle">${d}</text>`).join("");
+  const line = pts.map((v, i) => `${i ? "L" : "M"}${x(i + 1).toFixed(1)},${yv(v).toFixed(1)}`).join("");
   const area = pts.length ? `${line}L${x(pts.length).toFixed(1)},${yv(0)}L${x(1)},${yv(0)}Z` : "";
-  const ticks = [0, maxV / 2, maxV].map((t) => `<text x="${P.l - 4}" y="${yv(t) + 3}" text-anchor="end">${short(Math.round(t))}</text><line x1="${P.l}" x2="${W - P.r}" y1="${yv(t)}" y2="${yv(t)}" stroke="var(--line)"/>`).join("");
-  const days = [1, 8, 15, 22, r.days].map((d) => `<text x="${x(d)}" y="${H - 4}" text-anchor="middle">${d}</text>`).join("");
-  const fc = isCurrent && pts.length ? `<line x1="${x(pts.length)}" y1="${yv(acc)}" x2="${x(r.days)}" y2="${yv(r.forecast)}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4"/>` : "";
-  const dot = pts.length ? `<circle cx="${x(pts.length)}" cy="${yv(acc)}" r="4.5" fill="var(--primary)" stroke="#fff" stroke-width="2"/>` : "";
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:170px">
-    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6C47FF" stop-opacity=".28"/><stop offset="1" stop-color="#6C47FF" stop-opacity="0"/></linearGradient></defs>
-    ${ticks}${days}<path d="${area}" fill="url(#g)"/><path d="${line}" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linejoin="round"/>${fc}${dot}</svg>`;
+  const last = pts.length, lx = x(last || 1), ly = yv(acc);
+  const fc = isCurrent && last && last < r.days ? `<line class="fc" x1="${lx}" y1="${ly}" x2="${x(r.days)}" y2="${yv(r.forecast)}"/>
+    <circle class="fc-dot" cx="${x(r.days)}" cy="${yv(r.forecast)}" r="4"/>
+    <text class="lbl fc-l" x="${x(r.days)}" y="${yv(r.forecast) - 9}" text-anchor="end">~${axisShort(r.forecast)}</text>` : "";
+  const nowLbl = last ? `<text class="lbl" x="${Math.min(lx, W - P.r - 30)}" y="${ly - 10}" text-anchor="middle">${axisShort(acc)}</text>` : "";
+  return `<div class="chart-wrap" data-chart="run"><svg class="chart2" viewBox="0 0 ${W} ${H}" role="img" aria-label="${L("running")}">
+    <defs><linearGradient id="rg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--primary);stop-opacity:.25"/><stop offset="1" style="stop-color:var(--primary);stop-opacity:0"/></linearGradient></defs>
+    ${grid}${days}<path class="area" d="${area}"/><path class="ln" d="${line}"/>${fc}
+    ${last ? `<circle class="now-dot" cx="${lx}" cy="${ly}" r="5"/>` : ""}${nowLbl}
+    <g class="hover" style="display:none"><line class="cross" y1="${P.t - 6}" y2="${H - P.b}"/><circle class="hdot" r="5"/></g>
+    <rect class="hit" x="${P.l}" y="0" width="${W - P.l - P.r}" height="${H}"/></svg><div class="chart-tip"></div></div>`;
 }
 
 function dayBars(r) {
-  const W = 320, H = 130, P = { l: 4, r: 4, t: 6, b: 18 };
-  const maxV = Math.max(...r.by_day.map((d) => d.expense), 1);
-  const bw = (W - P.l - P.r) / r.days;
-  const bars = r.by_day.map((d, i) => { const h = d.expense / maxV * (H - P.t - P.b);
-    return `<rect x="${(P.l + i * bw + bw * .18).toFixed(1)}" y="${(H - P.b - h).toFixed(1)}" width="${(bw * .64).toFixed(1)}" height="${Math.max(h, d.expense ? 2 : 0).toFixed(1)}" rx="2" fill="${d.expense === maxV ? "var(--accent)" : "var(--primary)"}"><title>${d.day}: ${fmt(d.expense)}</title></rect>`; }).join("");
-  const labels = [1, 8, 15, 22, r.days].map((d) => `<text x="${P.l + (d - .5) * bw}" y="${H - 4}" text-anchor="middle">${d}</text>`).join("");
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:130px">${bars}${labels}</svg>`;
+  const W = 340, H = 170, P = { l: 52, r: 14, t: 16, b: 24 };
+  const vals = r.by_day.map((d) => d.expense);
+  const top = niceMax(Math.max(...vals, 1));
+  const avg = r.elapsed ? r.expense / r.elapsed : 0;
+  const slot = (W - P.l - P.r) / r.days, bw = Math.max(3, Math.min(14, slot - 2));
+  const cx = (i) => P.l + slot * i + slot / 2;
+  const yv = (v) => H - P.b - v / top * (H - P.t - P.b);
+  const today = r.elapsed && r.elapsed < r.days ? r.elapsed : 0;
+  const bars = vals.map((v, i) => {
+    if (!v) return `<rect class="stub" x="${(cx(i) - bw / 2).toFixed(1)}" y="${H - P.b - 2}" width="${bw.toFixed(1)}" height="2" rx="1"/>`;
+    const y = yv(v), h = H - P.b - y, rr = Math.min(4, bw / 2, h);
+    const x0 = cx(i) - bw / 2, x1 = cx(i) + bw / 2, b = H - P.b;
+    const d = `M${x0.toFixed(1)},${b}V${(y + rr).toFixed(1)}Q${x0.toFixed(1)},${y.toFixed(1)} ${(x0 + rr).toFixed(1)},${y.toFixed(1)}H${(x1 - rr).toFixed(1)}Q${x1.toFixed(1)},${y.toFixed(1)} ${x1.toFixed(1)},${(y + rr).toFixed(1)}V${b}Z`;
+    return `<path class="bar${i + 1 === today ? " today" : ""}" d="${d}"/>`;
+  }).join("");
+  const grid = [0, top / 2, top].map((t) => `<line class="grid" x1="${P.l}" x2="${W - P.r}" y1="${yv(t)}" y2="${yv(t)}"/><text class="ax" x="${P.l - 8}" y="${yv(t) + 4}" text-anchor="end">${axisShort(t)}</text>`).join("");
+  const avgLine = avg ? `<line class="avg" x1="${P.l}" x2="${W - P.r}" y1="${yv(avg)}" y2="${yv(avg)}"/><text class="lbl avg-l" x="${W - P.r}" y="${yv(avg) - 5}" text-anchor="end">${L("avg")} ${axisShort(Math.round(avg))}</text>` : "";
+  const labels = [1, 8, 15, 22, r.days].map((d) => `<text class="ax" x="${cx(d - 1)}" y="${H - 6}" text-anchor="middle">${d}</text>`).join("");
+  return `<div class="chart-wrap" data-chart="bars"><svg class="chart2" viewBox="0 0 ${W} ${H}" role="img" aria-label="${L("by_day")}">
+    ${grid}${bars}${avgLine}${labels}
+    <g class="hover" style="display:none"><rect class="hbar" rx="4"/></g>
+    <rect class="hit" x="${P.l}" y="0" width="${W - P.l - P.r}" height="${H}"/></svg><div class="chart-tip"></div></div>`;
+}
+
+function bindReportCharts(r) {
+  const W = 340;
+  document.querySelectorAll(".chart-wrap").forEach((wrap) => {
+    const svg = wrap.querySelector("svg"), tip = wrap.querySelector(".chart-tip"), hov = wrap.querySelector(".hover"), hit = wrap.querySelector(".hit");
+    const kind = wrap.dataset.chart;
+    const n = kind === "run" ? (r.elapsed || r.days) : r.days;
+    const l = +hit.getAttribute("x"), w = +hit.getAttribute("width");
+    let acc = 0; const cum = r.by_day.map((d) => (acc += d.expense));
+    const show = (ev) => {
+      const box = svg.getBoundingClientRect(); const scale = box.width / W;
+      const px = (ev.clientX - box.left) / scale;
+      let i = kind === "run" ? Math.round((px - l) / w * (r.days - 1)) : Math.floor((px - l) / w * r.days);
+      i = Math.max(0, Math.min(n - 1, i));
+      const day = i + 1, d = r.by_day[i];
+      let hx, hy;
+      if (kind === "run") {
+        const P = { t: 22, b: 24 }, H = 190;
+        const top = niceMax(Math.max(cum[(r.elapsed || r.days) - 1] || 0, r.elapsed && r.elapsed < r.days ? r.forecast : 0) * 1.05);
+        hx = l + i / Math.max(r.days - 1, 1) * w; hy = H - P.b - cum[i] / top * (H - P.t - P.b);
+        hov.querySelector(".cross").setAttribute("x1", hx); hov.querySelector(".cross").setAttribute("x2", hx);
+        const c = hov.querySelector(".hdot"); c.setAttribute("cx", hx); c.setAttribute("cy", hy);
+        tip.innerHTML = `<small>${dayDate(day)}</small><b>${fmt(cum[i])} ${L("currency")}</b><span>${d.expense ? "+" + fmt(d.expense) + " " + L("this_day") : L("no_spend")}</span>`;
+      } else {
+        const slot = w / r.days; hx = l + slot * i + slot / 2; hy = 30;
+        const hb = hov.querySelector(".hbar"); hb.setAttribute("x", l + slot * i); hb.setAttribute("width", slot); hb.setAttribute("y", 8); hb.setAttribute("height", 170 - 8 - 24);
+        tip.innerHTML = `<small>${dayDate(day)}</small><b>${d.expense ? fmt(d.expense) + " " + L("currency") : L("no_spend")}</b>`;
+      }
+      hov.style.display = "";
+      tip.style.display = "block";
+      const tx = hx * scale, tw = tip.offsetWidth;
+      tip.style.left = Math.max(4, Math.min(box.width - tw - 4, tx - tw / 2)) + "px";
+      tip.style.top = Math.max(0, hy * scale - tip.offsetHeight - 12) + "px";
+    };
+    const hide = () => { hov.style.display = "none"; tip.style.display = "none"; };
+    hit.addEventListener("pointerdown", (e) => { show(e); haptic(); });
+    hit.addEventListener("pointermove", show);
+    hit.addEventListener("pointerleave", hide);
+    svg.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") setTimeout(hide, 1800); });
+  });
 }
 
 /* ---------------- Profile ---------------- */

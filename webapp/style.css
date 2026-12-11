@@ -109,7 +109,7 @@ h1 { font-size: 28px; margin: 4px 0 14px; letter-spacing: -.02em; }
 .chart text { font-size: 10px; fill: var(--hint); }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--hint); margin-bottom: 6px; }
 .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 4px; background: var(--primary); }
-.legend i.dash { background: repeating-linear-gradient(90deg, var(--accent) 0 4px, transparent 4px 7px); }
+.legend i.dash { background: repeating-linear-gradient(90deg, var(--hint) 0 2px, transparent 2px 6px); }
 .tip { display: flex; gap: 12px; }
 .tip .ico { background: linear-gradient(135deg, var(--primary), var(--accent)); color: #fff; }
 
@@ -603,3 +603,30 @@ body[data-bg="confetti"]::before { background: linear-gradient(160deg, color-mix
 body[data-bg="confetti"]::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(135deg, var(--primary), var(--accent)); opacity: .22;
   -webkit-mask: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22120%22%20height%3D%22120%22%20viewBox%3D%220%200%20120%20120%22%20fill%3D%22%23000%22%3E%20%3Ccircle%20cx%3D%2214%22%20cy%3D%2218%22%20r%3D%223%22/%3E%3Crect%20x%3D%2250%22%20y%3D%2210%22%20width%3D%2210%22%20height%3D%224%22%20rx%3D%222%22%20transform%3D%22rotate%2830%2055%2012%29%22/%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2226%22%20r%3D%222.5%22/%3E%20%3Crect%20x%3D%2224%22%20y%3D%2258%22%20width%3D%2212%22%20height%3D%224%22%20rx%3D%222%22%20transform%3D%22rotate%28-25%2030%2060%29%22/%3E%3Ccircle%20cx%3D%2270%22%20cy%3D%2254%22%20r%3D%224%22/%3E%3Crect%20x%3D%22100%22%20y%3D%2270%22%20width%3D%2210%22%20height%3D%224%22%20rx%3D%222%22%20transform%3D%22rotate%2860%20105%2072%29%22/%3E%20%3Ccircle%20cx%3D%2240%22%20cy%3D%22100%22%20r%3D%222.5%22/%3E%3Crect%20x%3D%2274%22%20y%3D%2296%22%20width%3D%2212%22%20height%3D%224%22%20rx%3D%222%22%20transform%3D%22rotate%2815%2080%2098%29%22/%3E%3Ccircle%20cx%3D%228%22%20cy%3D%2288%22%20r%3D%222%22/%3E%3C/svg%3E") 0 0 / 120px 120px repeat; mask: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22120%22%20height%3D%22120%22%20viewBox%3D%220%200%20120%20120%22%20fill%3D%22%23000%22%3E%20%3Ccircle%20cx%3D%2214%22%20cy%3D%2218%22%20r%3D%223%22/%3E%3Crect%20x%3D%2250%22%20y%3D%2210%22%20width%3D%2210%22%20height%3D%224%22%20rx%3D%222%22%20transform%3D%22rotate%2830%2055%2012%29%22/%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2226%22%20r%3D%222.5%22/%3E%20%3Crect%20x%3D%2224%22%20y%3D%2258%22%20width%3D%2212%22%20height%3D%224%22%20rx%3D%222%22%20transform%3D%22rotate%28-25%2030%2060%29%22/%3E%3Ccircle%20cx%3D%2270%22%20cy%3D%2254%22%20r%3D%224%22/%3E%3Crect%20x%3D%22100%22%20y%3D%2270%22%20width%3D%2210%22%20height%3D%224%22%20rx%3D%222%22%20transform%3D%22rotate%2860%20105%2072%29%22/%3E%20%3Ccircle%20cx%3D%2240%22%20cy%3D%22100%22%20r%3D%222.5%22/%3E%3Crect%20x%3D%2274%22%20y%3D%2296%22%20width%3D%2212%22%20height%3D%224%22%20rx%3D%222%22%20transform%3D%22rotate%2815%2080%2098%29%22/%3E%3Ccircle%20cx%3D%228%22%20cy%3D%2288%22%20r%3D%222%22/%3E%3C/svg%3E") 0 0 / 120px 120px repeat; }
 .bgs button .lock { position: absolute; right: 3px; bottom: 3px; font-size: 10px; background: rgba(0,0,0,.45); color: #fff; border-radius: 6px; padding: 1px 3px; line-height: 1.2; }
+
+/* Report charts */
+.chart-wrap { position: relative; }
+.chart2 { width: 100%; height: auto; display: block; overflow: visible; touch-action: pan-y; }
+.chart2 * { stroke-linecap: round; stroke-linejoin: round; }
+.chart2 .grid { stroke: var(--line); stroke-width: 1; }
+.chart2 .ax { font-size: 11px; fill: var(--hint); stroke: none; }
+.chart2 .lbl { font-size: 12px; font-weight: 700; fill: var(--text); stroke: none; }
+.chart2 .fc-l { fill: var(--hint); font-weight: 600; }
+.chart2 .area { fill: url(#rg); stroke: none; }
+.chart2 .ln { fill: none; stroke: var(--primary); stroke-width: 2.5; }
+.chart2 .fc { stroke: var(--hint); stroke-width: 2; stroke-dasharray: 2 6; fill: none; }
+.chart2 .fc-dot { fill: var(--card); stroke: var(--hint); stroke-width: 2; }
+.chart2 .now-dot, .chart2 .hdot { fill: var(--primary); stroke: var(--card); stroke-width: 2.5; }
+.chart2 .cross { stroke: var(--hint); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart2 .bar { fill: var(--primary); stroke: none; }
+.chart2 .bar.today { fill: var(--primary-2); }
+.chart2 .stub { fill: var(--line); stroke: none; }
+.chart2 .avg { stroke: var(--hint); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.chart2 .avg-l { fill: var(--hint); font-weight: 600; font-size: 11px; }
+.chart2 .hbar { fill: var(--primary-soft); stroke: none; }
+.chart2 .hit { fill: transparent; stroke: none; cursor: crosshair; }
+.chart-tip { display: none; position: absolute; pointer-events: none; background: var(--card); color: var(--text); border-radius: 12px; padding: 7px 10px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.14); font-size: 12px; white-space: nowrap; z-index: 2; }
+.chart-tip small { display: block; color: var(--hint); font-size: 11px; }
+.chart-tip b { display: block; font-size: 14px; }
+.chart-tip span { display: block; color: var(--hint); font-size: 11px; }
