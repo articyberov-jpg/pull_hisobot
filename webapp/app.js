@@ -333,14 +333,21 @@ function whoBlock(r) {
       <div class="bar"><i style="width:${total ? v * 100 / total : 0}%;background:${FAM_COLORS[i % FAM_COLORS.length]}"></i></div>
       <div class="sub">${total ? Math.round(v * 100 / total) : 0}%</div></div></div>`).join("")}</div>`;
 }
-function openVideo() {
-  const lang = S.lang === "ru" ? "ru" : "uz";
-  openSheet(`<div class="sheet-title">🎬 ${lang === "ru" ? "Видео-инструкция" : "Video-qo'llanma"}</div>
+function openVideo(lang) {
+  lang = lang || (S.lang === "ru" ? "ru" : "uz");
+  const ru = S.lang === "ru";
+  openSheet(`<div class="sheet-title">🎬 ${ru ? "Видео-инструкция" : "Video-qo'llanma"}</div>
+    <div class="seg" id="vid-lang" style="margin-bottom:10px"><button data-l="uz" class="${lang === "uz" ? "on" : ""}">O'zbekcha</button><button data-l="ru" class="${lang === "ru" ? "on" : ""}">Русский</button></div>
     <video class="tut-video" src="/static/tutorial_${lang}.mp4?v=3" controls playsinline preload="metadata"></video>
-    <div class="muted" style="font-size:12.5px;margin:8px 2px 0">${lang === "ru" ? "Звук включается кнопкой на видео." : "Ovozni videodagi tugma bilan yoqing."}</div>`, (root) => {
+    <div class="muted" style="font-size:12.5px;margin:8px 2px 0">${ru ? "Звук включается кнопкой на видео." : "Ovozni videodagi tugma bilan yoqing."}</div>`, (root) => {
     root.querySelector("video").play?.().catch(() => {});
+    root.querySelector("#vid-lang").onclick = (e) => {
+      const b = e.target.closest("[data-l]"); if (!b || b.dataset.l === lang) return;
+      haptic(); root.querySelector("video").pause(); openVideo(b.dataset.l);
+    };
   });
 }
+
 function famSub() {
   const f = S.me?.family, ru = S.lang === "ru";
   if (!f || f.role === "none") return ru ? "Ведите бюджет вместе с семьёй" : "Budjetni oila bilan birga yuriting";
