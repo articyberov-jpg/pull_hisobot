@@ -48,7 +48,7 @@ async def info(real_id: int, data_uid: int) -> dict:
     while d in days:
         n += 1
         d -= timedelta(days=1)
-    return {"days": n, "today": today in days, "last": max(days) if days else None}
+    return {"days": n, "today": today in days, "last": max(days) if days else None, "total": len(days)}
 
 
 def keep_line(n: int, lang: str) -> str:

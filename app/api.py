@@ -823,7 +823,9 @@ async def stats(user=Depends(current_user)):
         invited = await s.scalar(select(func.count()).select_from(User).where(User.referred_by == svc.real_of(user).id))
     days = {svc.as_utc(x).astimezone(svc.TZ).date() for x in recent}
     from . import streaks  # same streak as the 🔥 on Home and the bot's congratulations
-    streak = (await streaks.info(svc.real_of(user).id, user.id))["days"]
+    st = await streaks.info(svc.real_of(user).id, user.id)
+    streak = st["days"]
+    days = {i for i in range(st["total"])}  # days on which this person wrote something
     since = svc.as_utc(first).astimezone(svc.TZ).date().isoformat() if first else None
     return {"count": count or 0, "since": since, "streak": streak, "active_days": len(days), "invited": invited or 0}
 
