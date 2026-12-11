@@ -189,6 +189,13 @@ class Budget(Base):
     monthly_limit: Mapped[int] = mapped_column(BigInteger)
 
 
+class KV(Base):
+    """Small key-value store for bot-wide settings (e.g. animated emoji ids)."""
+    __tablename__ = "kv"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, default="")
+
+
 if settings.database_url.startswith("sqlite"):
     os.makedirs("data", exist_ok=True)
 

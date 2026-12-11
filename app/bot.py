@@ -6,7 +6,7 @@ import io
 import logging
 from datetime import datetime, timedelta
 
-from . import admin, apptoken, pro
+from . import admin, apptoken, emoji, pro
 from .rates import RateError, fmt_orig, fmt_rate
 from .tg import Bot, CallbackQuery, Message, inline, web_app
 
@@ -78,7 +78,7 @@ def entry_line(e: Entry, cats: dict, accs: dict, lang: str, subs: dict | None = 
     desc = (e.description or "").strip()
     label = f"{name} › {sub}" if sub else name
     if c is not None and getattr(c, "icon", None):
-        label = f"{c.icon} {label}"
+        label = f"{emoji.tg(c.icon)} {label}"
     if desc and desc.lower() not in (name.lower(), sub.lower()):
         label += f" ({html.escape(desc)})"
     amount = f"<b>{sign}{money(e.amount, lang)}</b>"
@@ -98,7 +98,7 @@ async def entries_text(uid: int, entries: list[Entry], lang: str, transcript: st
     subs = {x.id: x for x in await svc.subcategories(uid)}
     lines = [f"🎤 <i>{html.escape(transcript)}</i>", ""] if transcript else []
     if len(entries) == 1:
-        lines.append("✅ " + entry_line(entries[0], cats, accs, lang, subs))
+        lines.append(emoji.tg("✅") + " " + entry_line(entries[0], cats, accs, lang, subs))
         return "\n".join(lines)
     lines.append(t("saved_many", lang, n=len(entries)))
     for e in entries[:40]:
@@ -624,6 +624,7 @@ def create_bot() -> Bot:
 
 async def setup_bot(bot: Bot):
     global BOT_USERNAME_ANY
+    await emoji.load()
     me = await bot.call("getMe")
     if isinstance(me, dict):
         BOT_USERNAME_ANY = me.get("username")
@@ -810,9 +811,38 @@ async def on_successful_payment(m: Message):
 
 # ---------- routing ----------
 
+async def cmd_emoji(m: Message):
+    """Owner only: '/emoji' + premium emoji -> use these animated emoji in bot messages and buttons."""
+    if not pro.is_owner(m.from_user.id):
+        return
+    text = m.text or ""
+    if text.split()[1:2] == ["reset"]:
+        await emoji.save({})
+        await m.answer("Анимированные эмодзи выключены.")
+        return
+    ents = [e for e in (m.entities or []) if e.type == "custom_emoji"]
+    if not ents:
+        known = " ".join(f'<tg-emoji emoji-id="{v}">{k}</tg-emoji>' for k, v in emoji.MAP.items()) or "—"
+        await m.answer("Пришлите <code>/emoji</code> и затем premium-эмодзи из любого набора, например:\n"
+                       "<code>/emoji 💵💳🗂🗑📊✅🛒🚕🍽💼</code> (каждое — анимированное).\n"
+                       "Бот запомнит их и будет показывать в сообщениях и на кнопках. Нужен Telegram Premium у владельца.\n"
+                       "<code>/emoji reset</code> — выключить.\n\nСейчас: " + known)
+        return
+    ids = [e.custom_emoji_id for e in ents]
+    stickers = await m._bot.call("getCustomEmojiStickers", custom_emoji_ids=ids) or []
+    new = dict(emoji.MAP)
+    for st in stickers:
+        if st.get("emoji") and st.get("custom_emoji_id"):
+            new[st["emoji"]] = st["custom_emoji_id"]
+            new[st["emoji"].replace("\ufe0f", "")] = st["custom_emoji_id"]
+    await emoji.save(new)
+    shown = " ".join(f'<tg-emoji emoji-id="{st["custom_emoji_id"]}">{st["emoji"]}</tg-emoji>' for st in stickers if st.get("emoji"))
+    await m.answer(f"✅ Запомнил {len(stickers)}: {shown}\nТеперь они будут в ответах и на кнопках.")
+
+
 COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd_today, "week": cmd_week,
             "month": cmd_month, "ask": cmd_ask, "advice": cmd_advice, "balance": cmd_balance, "aicheck": cmd_aicheck, "undo": cmd_undo,
-            "resetpin": cmd_resetpin, "pro": cmd_pro, "support": cmd_support}
+            "resetpin": cmd_resetpin, "pro": cmd_pro, "support": cmd_support, "emoji": cmd_emoji}
 BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}

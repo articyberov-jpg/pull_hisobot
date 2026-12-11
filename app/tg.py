@@ -8,10 +8,45 @@ import json
 import os
 import logging
 
+import re
+
 import aiohttp
+
+from . import emoji
 
 log = logging.getLogger(__name__)
 API = os.getenv("TELEGRAM_API_URL", "https://api.telegram.org")
+
+
+_TG_EMOJI = re.compile(r'<tg-emoji emoji-id="[^"]*">(.*?)</tg-emoji>')
+
+
+def _uses_custom_emoji(payload: dict) -> bool:
+    raw = json.dumps(payload, ensure_ascii=False)
+    return "tg-emoji" in raw or "icon_custom_emoji_id" in raw
+
+
+def _plain(params: dict) -> dict:
+    """The same request with ordinary emoji instead of custom ones."""
+    rev = {v: k for k, v in emoji.MAP.items()}
+    out = dict(params)
+    for k in ("text", "caption"):
+        if isinstance(out.get(k), str):
+            out[k] = _TG_EMOJI.sub(r"\1", out[k])
+    kb = out.get("reply_markup")
+    if isinstance(kb, dict) and "inline_keyboard" in kb:
+        rows = []
+        for row in kb["inline_keyboard"]:
+            new = []
+            for b in row:
+                b = dict(b)
+                cid = b.pop("icon_custom_emoji_id", None)
+                if cid and rev.get(cid):
+                    b["text"] = f"{rev[cid]} {b['text']}"
+                new.append(b)
+            rows.append(new)
+        out["reply_markup"] = {**kb, "inline_keyboard": rows}
+    return out
 
 
 class TGError(Exception):
@@ -59,6 +94,11 @@ class Bot:
         payload = {k: v for k, v in params.items() if v is not None}
         async with self.session.post(f"{API}/bot{self.token}/{method}", json=payload) as r:
             data = await r.json(content_type=None)
+        if not data.get("ok") and emoji.ENABLED and emoji.MAP and _uses_custom_emoji(payload):
+            # Custom emoji refused (owner without Premium): switch them off and send with ordinary emoji.
+            log.warning("custom emoji refused (%s), falling back", data.get("description"))
+            emoji.ENABLED = False
+            return await self.call(method, **_plain(params))
         if not data.get("ok"):
             desc = data.get("description", "")
             if "message is not modified" in desc:
@@ -133,12 +173,19 @@ def inline(rows: list[list[tuple]]) -> dict:
     out = []
     for row in rows:
         btns = []
-        for text, action in row:
+        for item in row:
+            text, action = item[0], item[1]
             b = {"text": text}
             if isinstance(action, dict):
                 b.update(action)
             else:
                 b["callback_data"] = action
+            style = item[2] if len(item) > 2 else emoji.style_for(action)
+            if style:
+                b["style"] = style
+            icon, rest = emoji.split_icon(text)
+            if icon:
+                b["text"], b["icon_custom_emoji_id"] = rest, emoji.emoji_id(icon)
             btns.append(b)
         out.append(btns)
     return {"inline_keyboard": out}

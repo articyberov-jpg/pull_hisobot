@@ -81,7 +81,7 @@ const I18N = {
     pz_buy: "{p} ga sotib olish", pz_offer: "To'lov orqali siz ommaviy ofertani qabul qilasiz", legal_offer: "Ommaviy oferta",
     legal_privacy: "Maxfiylik siyosati", legal_privacy_s: "Barcha ma'lumotlar maxfiy saqlanadi", thanks: "Biz bilan ekaningiz uchun rahmat!", close: "Yopish", pz_f_adv: "AI maslahatchi", pz_f_adv_s: "Haftalik tahlil va xarajatlar haqida savollar",
     pz_f_rec: "Doimiy to'lovlar", pz_f_rec_s: "Ijara, internet, kredit — o'zi yoziladi va eslatadi",
-    advisor: "AI maslahatchi", notif: "Bildirishnomalar", accent: "Rang mavzusi", bg: "Fon", look: "Ko'rinish", done: "Tayyor", acc_sample: "Oziq-ovqat", acc_violet: "Binafsha", acc_pink: "Pushti", acc_blue: "Ko'k", acc_green: "Yashil", acc_orange: "To'q sariq", acc_teal: "Feruza", acc_graphite: "Grafit", bg_none: "fonsiz", bg_aurora: "Shafaq", bg_sunset: "Quyosh botishi", bg_ocean: "Okean", bg_mint: "Yalpiz", bg_lavender: "Lavanda", bg_doodle: "Naqsh", notif_off: "O'chirilgan", adv_card_s: "Xarajatlaringiz haqida so'rang yoki hafta tahlilini oling", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
+    advisor: "AI maslahatchi", notif: "Bildirishnomalar", accent: "Rang mavzusi", bg: "Fon", look: "Ko'rinish", done: "Tayyor", acc_sample: "Oziq-ovqat", acc_violet: "Binafsha", acc_pink: "Pushti", acc_blue: "Ko'k", acc_green: "Yashil", acc_orange: "To'q sariq", acc_teal: "Feruza", acc_graphite: "Grafit", bg_none: "fonsiz", bg_aurora: "Shafaq", bg_sunset: "Quyosh botishi", bg_ocean: "Okean", bg_mint: "Yalpiz", bg_lavender: "Lavanda", bg_doodle: "Naqsh", bg_peach: "Shaftoli", bg_sky: "Osmon", bg_sakura: "Sakura", bg_forest: "O'rmon", bg_candy: "Karamel", bg_night: "Tun", bg_ornament: "Ornament", bg_confetti: "Konfetti", bg_pro_note: "Yana 11 ta fon Pro'da mavjud", pz_f_bg: "Chiroyli fonlar", pz_f_bg_s: "11 ta qo'shimcha fon va naqsh", notif_off: "O'chirilgan", adv_card_s: "Xarajatlaringiz haqida so'rang yoki hafta tahlilini oling", adv_sub: "Xarajatlaringiz haqida so'rang", adv_hello: "Salom! Men sizning yozuvlaringizni ko'raman. Xarajatlar haqida istalgan savol bering 👇",
     adv_examples: "Shu oyda kafega qancha ketdi?|Qayerda tejashim mumkin?|Bu oyni o'tgan oy bilan solishtir|Eng katta xarajatlarim qaysi?",
     adv_week_btn: "Hafta tahlili", adv_ph: "Savol yozing...", adv_pro_note: "Maslahatchi — Pro imkoniyati", adv_fail: "Hozir javob bera olmadim, keyinroq urinib ko'ring",
     adv_limit: "Bugungi savollar limiti tugadi", adv_week_empty: "Bu hafta yozuvlar yo'q",
@@ -167,7 +167,7 @@ const I18N = {
     pz_buy: "Купить за {p}", pz_offer: "Оплачивая, вы принимаете публичную оферту", legal_offer: "Публичная оферта",
     legal_privacy: "Политика конфиденциальности", legal_privacy_s: "Все данные хранятся конфиденциально", thanks: "Спасибо, что вы с нами!", close: "Закрыть", pz_f_adv: "ИИ-советник", pz_f_adv_s: "Разбор недели и ответы на вопросы о тратах",
     pz_f_rec: "Регулярные платежи", pz_f_rec_s: "Аренда, интернет, кредит — записываются сами и напоминают",
-    advisor: "ИИ-советник", notif: "Уведомления", accent: "Цвет оформления", bg: "Фон", look: "Оформление", done: "Готово", acc_sample: "Продукты", acc_violet: "Фиолетовый", acc_pink: "Розовый", acc_blue: "Синий", acc_green: "Зелёный", acc_orange: "Оранжевый", acc_teal: "Бирюзовый", acc_graphite: "Графит", bg_none: "без фона", bg_aurora: "Сияние", bg_sunset: "Закат", bg_ocean: "Океан", bg_mint: "Мята", bg_lavender: "Лаванда", bg_doodle: "Узор", notif_off: "Выключены", adv_card_s: "Спросите о своих тратах или получите разбор недели", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
+    advisor: "ИИ-советник", notif: "Уведомления", accent: "Цвет оформления", bg: "Фон", look: "Оформление", done: "Готово", acc_sample: "Продукты", acc_violet: "Фиолетовый", acc_pink: "Розовый", acc_blue: "Синий", acc_green: "Зелёный", acc_orange: "Оранжевый", acc_teal: "Бирюзовый", acc_graphite: "Графит", bg_none: "без фона", bg_aurora: "Сияние", bg_sunset: "Закат", bg_ocean: "Океан", bg_mint: "Мята", bg_lavender: "Лаванда", bg_doodle: "Узор", bg_peach: "Персик", bg_sky: "Небо", bg_sakura: "Сакура", bg_forest: "Лес", bg_candy: "Карамель", bg_night: "Ночь", bg_ornament: "Орнамент", bg_confetti: "Конфетти", bg_pro_note: "Ещё 11 фонов доступны в Pro", pz_f_bg: "Красивые фоны", pz_f_bg_s: "11 дополнительных фонов и узоров", notif_off: "Выключены", adv_card_s: "Спросите о своих тратах или получите разбор недели", adv_sub: "Спросите о своих тратах", adv_hello: "Привет! Я вижу ваши записи. Спросите что угодно о своих тратах 👇",
     adv_examples: "Сколько ушло на кафе в этом месяце?|Где я могу сэкономить?|Сравни этот месяц с прошлым|Мои самые большие траты?",
     adv_week_btn: "Разбор недели", adv_ph: "Напишите вопрос...", adv_pro_note: "ИИ-советник — возможность Pro", adv_fail: "Сейчас не получилось ответить, попробуйте позже",
     adv_limit: "Лимит вопросов на сегодня закончился", adv_week_empty: "За неделю записей нет",
@@ -1070,7 +1070,8 @@ function openLook() {
     <div class="look-label">${L("accent")}</div>
     <div class="accents" id="lk-accent">${Object.entries(ACCENTS).map(([k, c]) => `<button data-a="${k}" aria-label="${k}" style="background:${c}" class="${cur("accent", "violet") === k ? "on" : ""}"></button>`).join("")}</div>
     <div class="look-label">${L("bg")}</div>
-    <div class="bgs" id="lk-bg">${Object.entries(BGS).map(([k, g]) => `<button data-b="${k}" aria-label="${k}" style="${g ? `background:${g}` : ""}" class="${cur("bg", "none") === k ? "on" : ""}"></button>`).join("")}</div>
+    <div class="bgs" id="lk-bg">${Object.entries(BGS).map(([k, g]) => `<button data-b="${k}" aria-label="${k}" style="${g ? `background:${g}` : ""}" class="${cur("bg", "none") === k ? "on" : ""}">${bgAllowed(k) ? "" : `<span class="lock">🔒</span>`}</button>`).join("")}</div>
+    ${S.me.user.pro ? "" : `<div class="muted" style="font-size:12px;margin:8px 2px 0">🔒 ${L("bg_pro_note")}</div>`}
     <button class="btn" id="lk-done" style="margin-top:16px">${L("done")}</button>`, (root) => {
     const upd = () => { const x = $("#p-look-sub"); if (x) x.textContent = lookSub(); const d = document.querySelector(".look-dot"); if (d) d.style.background = ACCENTS[cur("accent", "violet")]; };
     const pick = (sel, attr, fn) => $(sel, root).onclick = (e) => {
@@ -1078,7 +1079,12 @@ function openLook() {
       $(sel, root).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); fn(b); upd();
     };
     pick("#lk-accent", "data-a", (b) => { localStorage.setItem("accent", b.dataset.a); applyAccent(); });
-    pick("#lk-bg", "data-b", (b) => { localStorage.setItem("bg", b.dataset.b); applyBg(); });
+    $("#lk-bg", root).onclick = (e) => {
+      const b = e.target.closest("[data-b]"); if (!b) return; haptic();
+      if (!bgAllowed(b.dataset.b)) { toast(L("pz_need")); setTimeout(openPro, 50); return; }
+      $("#lk-bg", root).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+      localStorage.setItem("bg", b.dataset.b); applyBg(); upd();
+    };
     pick("#lk-theme", "data-t", (b) => { u.theme = b.dataset.t; applyTheme(); api("/api/settings", { method: "PATCH", json: { theme: u.theme } }).catch(() => {}); });
     $("#lk-done", root).onclick = closeSheet;
   });
@@ -1367,7 +1373,7 @@ async function openPro() {
   const meter = (used, limit) => `<span class="pz-meter"><i style="width:${Math.min(100, used / limit * 100)}%"></i></span><b>${used}/${limit}</b>`;
   const feats = [["🧠", L("pz_f_adv"), L("pz_f_adv_s")], ["🔁", L("pz_f_rec"), L("pz_f_rec_s")],
     ["✨", L("pz_f_ai"), L("pz_free_n", { n: P.ai_limit })], ["🎙", L("pz_f_voice"), L("pz_free_n", { n: P.media_limit })],
-    ["🧾", L("pz_f_photo"), L("pz_f_photo_s")], ["📥", L("pz_f_excel"), L("pz_f_excel_s")], ["💜", L("pz_f_support"), L("pz_f_support_s")]];
+    ["🧾", L("pz_f_photo"), L("pz_f_photo_s")], ["📥", L("pz_f_excel"), L("pz_f_excel_s")], ["🖼", L("pz_f_bg"), L("pz_f_bg_s")], ["💜", L("pz_f_support"), L("pz_f_support_s")]];
   $("#sheet-body").innerHTML = `<div class="pz">
     <div class="pz-hero"><div class="pz-star">★</div><h2>${L("pz_title")}</h2>
       <div>${P.owner ? L("pro_forever") : P.pro ? L("pro_until", { d: fmtDate(P.pro_until) }) : L("pz_sub")}</div></div>
@@ -1451,10 +1457,19 @@ const BGS = {
   none: "", aurora: "linear-gradient(160deg, color-mix(in srgb, var(--primary) 35%, var(--bg)), var(--bg) 55%, color-mix(in srgb, var(--accent) 35%, var(--bg)))",
   sunset: "linear-gradient(160deg, #FFB4A8, #FFE0EC 50%, #FFE3A8)", ocean: "linear-gradient(160deg, #9CCBFF, #D8F5F3 50%, #C9C4FF)",
   mint: "linear-gradient(160deg, #C9F2D9, #F2F8C8 50%, #BFEBEA)", lavender: "linear-gradient(160deg, #DCC9FF, #FFD6F1 50%, #CFE0FF)",
+  peach: "linear-gradient(160deg, #FFD0B5, #FFE6D6 50%, #FFE7B8)", sky: "linear-gradient(180deg, #A9D3FF, #E3F4FF 50%, #FFE1D2)",
+  sakura: "linear-gradient(160deg, #FFC4D8, #FFE6EF 50%, #E5D2FF)", forest: "linear-gradient(160deg, #A8DDBF, #DCEFC4 50%, #9FD3C7)",
+  candy: "conic-gradient(from 200deg, #FFC2E2, #C5DAFF, #C6F7E2, #FFF0C2, #FFC2E2)",
+  night: "url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22140%22%20height%3D%22140%22%20viewBox%3D%220%200%20140%20140%22%20fill%3D%22%23fff%22%3E%20%3Ccircle%20cx%3D%2212%22%20cy%3D%2220%22%20r%3D%221.2%22/%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%228%22%20r%3D%22.9%22/%3E%3Ccircle%20cx%3D%22110%22%20cy%3D%2230%22%20r%3D%221.5%22/%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2270%22%20r%3D%221%22/%3E%3Ccircle%20cx%3D%2290%22%20cy%3D%2264%22%20r%3D%221.1%22/%3E%20%3Ccircle%20cx%3D%22128%22%20cy%3D%2296%22%20r%3D%22.9%22/%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%22118%22%20r%3D%221.4%22/%3E%3Ccircle%20cx%3D%2270%22%20cy%3D%22110%22%20r%3D%221%22/%3E%3Cpath%20d%3D%22M100%20110l1.5%204%204%201.5-4%201.5-1.5%204-1.5-4-4-1.5%204-1.5z%22/%3E%3Cpath%20d%3D%22M48%2036l1%203%203%201-3%201-1%203-1-3-3-1%203-1z%22/%3E%3C/svg%3E') 0 0 / 60px 60px, linear-gradient(160deg, #3A2C8F, #141128 60%, #123A66)",
   doodle: "radial-gradient(circle at 30% 30%, var(--primary) 0 3px, transparent 4px) 0 0 / 14px 14px, linear-gradient(160deg, color-mix(in srgb, var(--primary) 25%, var(--bg)), var(--bg))",
+  ornament: "url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%20viewBox%3D%220%200%2096%2096%22%20fill%3D%22none%22%20stroke%3D%22%23888%22%20stroke-width%3D%221.6%22%3E%20%3Cpath%20d%3D%22M48%2018l8.5%2021.5L78%2048l-21.5%208.5L48%2078l-8.5-21.5L18%2048l21.5-8.5z%22/%3E%20%3Cpath%20d%3D%22M48%2030l5%2013%2013%205-13%205-5%2013-5-13-13-5%2013-5z%22/%3E%20%3Crect%20x%3D%2227%22%20y%3D%2227%22%20width%3D%2242%22%20height%3D%2242%22%20transform%3D%22rotate%2845%2048%2048%29%22/%3E%20%3Cpath%20d%3D%22M0%200l12%2012M96%200L84%2012M0%2096l12-12M96%2096L84%2084%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2248%22%20r%3D%223%22/%3E%20%3Ccircle%20cx%3D%220%22%20cy%3D%2248%22%20r%3D%225%22/%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2248%22%20r%3D%225%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%220%22%20r%3D%225%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2296%22%20r%3D%225%22/%3E%3C/svg%3E') 0 0 / 36px 36px, linear-gradient(160deg, color-mix(in srgb, var(--primary) 22%, var(--bg)), var(--bg))",
+  confetti: "url('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22120%22%20height%3D%22120%22%20viewBox%3D%220%200%20120%20120%22%20fill%3D%22%23999%22%3E%20%3Ccircle%20cx%3D%2214%22%20cy%3D%2218%22%20r%3D%223%22/%3E%3Crect%20x%3D%2250%22%20y%3D%2210%22%20width%3D%2210%22%20height%3D%224%22%20rx%3D%222%22%20transform%3D%22rotate%2830%2055%2012%29%22/%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2226%22%20r%3D%222.5%22/%3E%20%3Crect%20x%3D%2224%22%20y%3D%2258%22%20width%3D%2212%22%20height%3D%224%22%20rx%3D%222%22%20transform%3D%22rotate%28-25%2030%2060%29%22/%3E%3Ccircle%20cx%3D%2270%22%20cy%3D%2254%22%20r%3D%224%22/%3E%3Crect%20x%3D%22100%22%20y%3D%2270%22%20width%3D%2210%22%20height%3D%224%22%20rx%3D%222%22%20transform%3D%22rotate%2860%20105%2072%29%22/%3E%20%3Ccircle%20cx%3D%2240%22%20cy%3D%22100%22%20r%3D%222.5%22/%3E%3Crect%20x%3D%2274%22%20y%3D%2296%22%20width%3D%2212%22%20height%3D%224%22%20rx%3D%222%22%20transform%3D%22rotate%2815%2080%2098%29%22/%3E%3Ccircle%20cx%3D%228%22%20cy%3D%2288%22%20r%3D%222%22/%3E%3C/svg%3E') 0 0 / 44px 44px, linear-gradient(160deg, color-mix(in srgb, var(--accent) 25%, var(--bg)), var(--bg))",
 };
+const FREE_BGS = ["none", "aurora", "sunset"];
+const bgAllowed = (k) => FREE_BGS.includes(k) || !!S.me?.user?.pro;
 function applyBg() {
-  const b = localStorage.getItem("bg") || "none";
+  let b = localStorage.getItem("bg") || "none";
+  if (S.me && !bgAllowed(b)) { b = "none"; localStorage.setItem("bg", b); }
   if (b === "none") delete document.body.dataset.bg; else document.body.dataset.bg = b;
 }
 applyBg();
@@ -1464,7 +1479,7 @@ function applyAccent() {
 }
 applyAccent();
 function applyTheme() {
-  applyAccent();
+  applyAccent(); applyBg();
   const th = S.me?.user?.theme || "auto";
   document.body.classList.toggle("theme-dark", th === "dark");
   document.body.classList.toggle("theme-light", th === "light");
