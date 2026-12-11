@@ -202,7 +202,7 @@ def _parse_json(raw: str, default_cur: str = "UZS") -> ParseResult:
     return out
 
 
-FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3-flash-preview", "gemini-2.5-flash"]
+FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-2.5-flash"]
 _working_model: str | None = None
 
 
