@@ -834,7 +834,8 @@ async def cmd_emoji(m: Message):
                        "Бот запомнит их и будет показывать в сообщениях и на кнопках. Нужен Telegram Premium у владельца.\n"
                        "<code>/emoji reset</code> — выключить.\n\nСейчас: " + known)
         return
-    _EMOJI_WAIT.pop(m.from_user.id, None)
+    import time
+    _EMOJI_WAIT[m.from_user.id] = time.time() + 600  # keep listening: more emoji can follow one by one
     ids = [e.custom_emoji_id for e in ents]
     stickers = await m._bot.call("getCustomEmojiStickers", custom_emoji_ids=ids) or []
     new = dict(emoji.MAP)
@@ -843,8 +844,20 @@ async def cmd_emoji(m: Message):
             new[st["emoji"]] = st["custom_emoji_id"]
             new[st["emoji"].replace("\ufe0f", "")] = st["custom_emoji_id"]
     await emoji.save(new)
-    shown = " ".join(f'<tg-emoji emoji-id="{st["custom_emoji_id"]}">{st["emoji"]}</tg-emoji>' for st in stickers if st.get("emoji"))
-    await m.answer(f"✅ Запомнил {len(stickers)}: {shown}\nТеперь они будут в ответах и на кнопках.")
+    from .texts import EXPENSE_CATEGORIES, INCOME_CATEGORIES
+    used = {"💵", "💳", "🗂", "🗑", "📊", "✅", "🤝", "🎯"} | {c[1] for c in EXPENSE_CATEGORIES + INCOME_CATEGORIES}
+    lines = []
+    for st in stickers:
+        e, cid = st.get("emoji"), st.get("custom_emoji_id")
+        if not (e and cid):
+            continue
+        anim = f'<tg-emoji emoji-id="{cid}">{e}</tg-emoji>'
+        ok = e in used or e.replace("\ufe0f", "") in used
+        lines.append(f"{anim} → {e}" + ("" if ok else "  (бот такой значок не использует)"))
+    missing = [u for u in sorted(used) if u not in emoji.MAP]
+    await m.answer("✅ Запомнил:\n" + "\n".join(lines) +
+                   ("\n\nЕщё можно прислать: " + " ".join(missing) if missing else "\n\nВсе значки готовы 🎉") +
+                   "\n\nПрисылайте следующие (по одному или пачкой) ещё 10 минут.")
 
 
 COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd_today, "week": cmd_week,
