@@ -1075,7 +1075,14 @@ async def export_csv(user=Depends(current_user)):
 
 @router.delete("/data")
 async def delete_data(user=Depends(current_user)):
-    await svc.delete_all_data(user.id)
+    real = svc.real_of(user)
+    if real.family_owner:
+        # A member must not wipe the shared budget: leave it first.
+        raise HTTPException(409, "family_member")
+    if real.family_token:
+        from . import family
+        await family.stop(real.id, _bot_soft())  # members go back to their own records
+    await svc.delete_all_data(real.id)
     return {"ok": True}
 
 

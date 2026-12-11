@@ -1529,7 +1529,16 @@ async function renderProfile() {
     else if (g === "export") u.pro ? exportCsv() : openPro();
     else if (g === "pro") openPro();
     else if (g === "share") shareBot();
-    else if (g === "delete") { if (await confirmDialog(L("delete_confirm"))) { await api("/api/data", { method: "DELETE" });
+    else if (g === "delete") {
+      const ru = S.lang === "ru", fam = S.me.family?.role || "none";
+      if (fam === "member") {
+        const msg = ru ? "Вы в общем бюджете. Удалить общие данные нельзя: сначала выйдите из него в Профиль → Общий бюджет." : "Siz umumiy budjetdasiz. Umumiy ma'lumotlarni o'chirib bo'lmaydi: avval Profil → Umumiy budjet orqali chiqing.";
+        tg?.showAlert ? tg.showAlert(msg) : alert(msg); return;
+      }
+      const famNote = fam === "owner" ? (ru ? "\n\nОбщий бюджет будет выключен, участники вернутся к своим записям." : "\n\nUmumiy budjet o'chiriladi, a'zolar o'z yozuvlariga qaytadi.") : "";
+      if (!(await confirmDialog(L("delete_confirm") + famNote))) return;
+      if (!(await confirmDialog(ru ? "⚠️ Точно удалить всё? Вернуть данные будет нельзя." : "⚠️ Hammasi o'chirilsinmi? Ma'lumotlarni qaytarib bo'lmaydi."))) return;
+      if (true) { await api("/api/data", { method: "DELETE" });
       sessionStorage.removeItem("ph_pin"); ["hint_goals", "hint_debts", "bt"].forEach((k) => localStorage.removeItem(k));
       try { tg?.BiometricManager?.updateBiometricToken?.("", () => {}); } catch (e) {}
       S.tab = "home"; await boot(); toast(S.lang === "ru" ? "Данные удалены" : "Ma'lumotlar o'chirildi"); } }
