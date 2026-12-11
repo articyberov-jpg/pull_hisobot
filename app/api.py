@@ -820,14 +820,10 @@ async def stats(user=Depends(current_user)):
         recent = (await s.scalars(select(Entry.occurred_at).where(
             Entry.user_id == user.id, Entry.deleted_at.is_(None),
             Entry.occurred_at >= svc.local_range(svc.local_today() - timedelta(days=400), svc.local_today())[0]))).all()
-        invited = await s.scalar(select(func.count()).select_from(User).where(User.referred_by == user.id))
+        invited = await s.scalar(select(func.count()).select_from(User).where(User.referred_by == svc.real_of(user).id))
     days = {svc.as_utc(x).astimezone(svc.TZ).date() for x in recent}
-    today = svc.local_today()
-    day = today if today in days else today - timedelta(days=1)  # today not logged yet keeps the streak
-    streak = 0
-    while day in days:
-        streak += 1
-        day -= timedelta(days=1)
+    from . import streaks  # same streak as the 🔥 on Home and the bot's congratulations
+    streak = (await streaks.info(svc.real_of(user).id, user.id))["days"]
     since = svc.as_utc(first).astimezone(svc.TZ).date().isoformat() if first else None
     return {"count": count or 0, "since": since, "streak": streak, "active_days": len(days), "invited": invited or 0}
 
