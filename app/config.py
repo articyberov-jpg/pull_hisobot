@@ -12,6 +12,8 @@ class Settings:
     bot_token: str = os.getenv("BOT_TOKEN", "")
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
     gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    groq_api_key: str = os.getenv("GROQ_API_KEY", "").strip()  # optional backup for text when Gemini is down
+    groq_model: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
     # Render sets RENDER_EXTERNAL_URL automatically, so WEBAPP_URL is optional there.
     webapp_url: str = (os.getenv("WEBAPP_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").rstrip("/")
     # webhook: Telegram calls us (works on hosts that sleep when idle, e.g. Render free).

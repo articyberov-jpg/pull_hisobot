@@ -16,6 +16,7 @@ PRICES = {
     "gemini-2.5-flash": (0.30, 1.00, 2.50),
     "gemini-3-flash-preview": (0.50, 1.00, 3.00),
     "gemini-3.5-flash": (1.50, 1.50, 9.00),
+    "groq:": (0.0, 0.0, 0.0),  # Groq free plan: the backup costs nothing
 }
 _DEFAULT = PRICES["gemini-2.5-flash"]
 _lock = asyncio.Lock()

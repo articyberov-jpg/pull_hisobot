@@ -37,6 +37,32 @@ class GeminiError(Exception):
         self.code, self.status = code, status
 
 
+GROQ_API = "https://api.groq.com/openai/v1/chat/completions"
+
+
+async def _call_groq(contents: list, json_mode: bool, purpose: str) -> "_Resp":
+    """Backup for text-only requests when every Gemini model failed (overloaded, out of quota).
+    Groq's free plan: about 1 000 requests a day, no card. Voice and photos still need Gemini."""
+    import aiohttp
+    from . import aiusage
+    prompt = "\n\n".join(contents)
+    body = {"model": settings.groq_model, "temperature": 0.1,
+            "messages": [{"role": "user", "content": prompt}],
+            **({"response_format": {"type": "json_object"}} if json_mode else {})}
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as http:
+        async with http.post(GROQ_API, json=body, headers={"Authorization": f"Bearer {settings.groq_api_key}"}) as r:
+            data = await r.json(content_type=None)
+    model = "groq:" + settings.groq_model
+    if r.status != 200 or not isinstance(data, dict) or "error" in data:
+        aiusage.record(model, purpose, None, ok=False)
+        err = (data or {}).get("error", {}) if isinstance(data, dict) else {}
+        raise GeminiError(r.status, "GROQ", str(err.get("message", ""))[:300])
+    u = data.get("usage") or {}
+    aiusage.record(model, purpose, {"promptTokenCount": u.get("prompt_tokens", 0), "candidatesTokenCount": u.get("completion_tokens", 0)})
+    text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    return _Resp(text)
+
+
 class _Resp:
     def __init__(self, text: str):
         self.text = text
@@ -260,6 +286,13 @@ async def generate(contents: list, json_mode: bool = False, purpose: str = "othe
                 _missing[model] = time.time()
             if code in (400, 401, 403) and "model" not in str(e).lower():
                 break  # bad key or bad request: other models will fail the same way
+    if settings.groq_api_key and all(isinstance(p, str) for p in contents):
+        try:
+            resp = await _call_groq(contents, json_mode, purpose)
+            log.info("Gemini unavailable, answered by Groq %s", settings.groq_model)
+            return resp
+        except Exception as e:
+            log.warning("Groq backup failed: %s", str(e)[:300])
     raise AIError(_reason(last) if last else "unknown") from last
 
 
