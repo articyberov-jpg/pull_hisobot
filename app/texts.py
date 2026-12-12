@@ -332,8 +332,8 @@ T.update({
         "ru": "🆘 Опишите проблему или вопрос одним сообщением (можно приложить скриншот). Мы скоро ответим.",
     },
     "support_ai": {
-        "uz": "🤖 <b>Yordamchi:</b>\n\n{text}\n\n<i>Javob yordam bermadimi? Mutaxassisni chaqiring.</i>",
-        "ru": "🤖 <b>Ассистент:</b>\n\n{text}\n\n<i>Не помогло? Позовите специалиста.</i>",
+        "uz": "🤖 <b>Jamshid (yordamchi):</b>\n\n{text}\n\n<i>Javob yordam bermadimi? Mutaxassisni chaqiring.</i>",
+        "ru": "🤖 <b>Жамшид (ассистент):</b>\n\n{text}\n\n<i>Не помогло? Позовите специалиста.</i>",
     },
     "support_human_btn": {"uz": "👤 Mutaxassis bilan bog'lanish", "ru": "👤 Связаться со специалистом"},
     "support_sent": {"uz": "✅ Xabaringiz yuborildi. Javob shu chatga keladi.", "ru": "✅ Сообщение отправлено. Ответ придёт в этот чат."},

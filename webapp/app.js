@@ -1465,7 +1465,7 @@ function openSupport() {
     const render = (msgs) => {
       const key = JSON.stringify(msgs.map((m) => m.id)); if (key === last) return; last = key;
       log.innerHTML = `<div class="adv-msg bot">${L("sup_hello")}</div>` + msgs.map((m) =>
-        `<div class="adv-msg ${m.admin ? "bot" : "me"}">${m.admin ? `<b class="sup-from">${m.text.startsWith("🤖 ") ? (S.lang === "ru" ? "🤖 Ассистент" : "🤖 Yordamchi") : L("sup_team")}</b>` : ""}${esc(m.admin && m.text.startsWith("🤖 ") ? m.text.slice(3) : m.text).replace(/\n/g, "<br>")}<span class="sup-t">${time(m.at)}</span></div>`).join("");
+        `<div class="adv-msg ${m.admin ? "bot" : "me"}">${m.admin ? `<b class="sup-from">${m.text.startsWith("🤖 ") ? (S.lang === "ru" ? "🤖 Жамшид · ассистент" : "🤖 Jamshid · yordamchi") : L("sup_team")}</b>` : ""}${esc(m.admin && m.text.startsWith("🤖 ") ? m.text.slice(3) : m.text).replace(/\n/g, "<br>")}<span class="sup-t">${time(m.at)}</span></div>`).join("");
       log.scrollTop = log.scrollHeight;
     };
     const load = async () => {
