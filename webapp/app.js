@@ -515,7 +515,7 @@ function setSupBadge(n) {
   const b = document.getElementById("sup-badge");
   if (grew) {
     tg?.HapticFeedback?.notificationOccurred?.("success");
-    if (!document.getElementById("sup-log")) showNotice(S.lang === "ru" ? "💬 Новый ответ от поддержки — открыть" : "💬 Qo'llab-quvvatlashdan yangi javob — ochish", () => { setSupBadge(0); openSupport(); });
+    if (!supChatOpen()) showNotice(S.lang === "ru" ? "💬 Новый ответ от поддержки — открыть" : "💬 Qo'llab-quvvatlashdan yangi javob — ochish", () => { setSupBadge(0); openSupport(); });
   }
   if (!b) return;
   if (grew) { b.parentElement.classList.remove("ring"); void b.offsetWidth; b.parentElement.classList.add("ring"); }
@@ -527,6 +527,8 @@ function showNotice(text, onTap) {
   el.textContent = text; el.onclick = () => { el.classList.remove("show"); haptic(); onTap?.(); };
   el.classList.add("show"); clearTimeout(showNotice.t); showNotice.t = setTimeout(() => el.classList.remove("show"), 8000);
 }
+// the sheet keeps its content after closing, so "open" = the sheet is shown AND it holds the support chat
+const supChatOpen = () => document.body.classList.contains("sheet-open") && !!document.getElementById("sup-log");
 let POLL_BUSY = false, POLL_AT = 0, PING_OK = 0, PING_ERR = "";
 const BUILD = (document.querySelector('script[src*="/static/app.js"]')?.src.match(/v=(\d+)/) || [])[1] || "?";
 function pingInfo() {  // shown small in the Profile footer: which build is loaded and whether live checks work
@@ -541,7 +543,7 @@ async function pollUpdates() {
   try {
     const r = await api("/api/ping"); PING_OK = Date.now(); PING_ERR = "";
     if (r.win && r.win !== WIN_ID) { windowTaken(); return; }
-    if (document.getElementById("sup-log")) { SUP_LAST = 0; const bd = document.getElementById("sup-badge"); if (bd) { bd.hidden = true; bd.parentElement.classList.remove("has"); } }
+    if (supChatOpen()) { SUP_LAST = 0; const bd = document.getElementById("sup-badge"); if (bd) { bd.hidden = true; bd.parentElement.classList.remove("has"); } }
     else setSupBadge(r.unread);
     if (DATA_VER === null || r.ver === DATA_VER) { DATA_VER = r.ver; return; }
     if (!["home", "history", "report", "cards"].includes(S.tab)) { DATA_VER = r.ver; return; }  // those screens load fresh when opened
@@ -1520,7 +1522,7 @@ function openSupport() {
       log.scrollTop = log.scrollHeight;
     };
     const load = async () => {
-      if (!document.body.contains(log)) { clearInterval(SUP_TIMER); return; }
+      if (!document.body.contains(log) || !document.body.classList.contains("sheet-open")) { clearInterval(SUP_TIMER); return; }
       try { const r = await api("/api/support"); if (!r.enabled) { log.innerHTML = `<div class="empty">${L("sup_off")}</div>`; $("#sup-form", root).style.display = "none"; return; } render(r.messages); } catch (e) {}
     };
     clearInterval(SUP_TIMER); load(); SUP_TIMER = setInterval(load, 6000);
