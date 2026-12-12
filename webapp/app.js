@@ -496,19 +496,44 @@ const SUP_ICO = `<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0v4a2 2 0 
 function supBtn(n) {
   return `<button class="icon-btn sup-btn${n ? " has" : ""}" id="sup-btn" aria-label="support">${SUP_ICO}<span class="sup-badge" id="sup-badge"${n ? "" : " hidden"}>${n > 9 ? "9+" : n || ""}</span></button>`;
 }
-let SUP_POLL = null, SUP_LAST = 0;
+let SUP_POLL = null, SUP_LAST = 0, DATA_VER = null;
 function setSupBadge(n) {
-  const b = document.getElementById("sup-badge"); if (!b) return;
-  if (n > SUP_LAST) { tg?.HapticFeedback?.notificationOccurred?.("success"); b.parentElement.classList.remove("ring"); void b.offsetWidth; b.parentElement.classList.add("ring"); }
-  SUP_LAST = n; b.hidden = !n; b.textContent = n > 9 ? "9+" : n || ""; b.parentElement.classList.toggle("has", !!n);
+  const grew = n > SUP_LAST; SUP_LAST = n;
+  const b = document.getElementById("sup-badge");
+  if (grew) {
+    tg?.HapticFeedback?.notificationOccurred?.("success");
+    if (!document.getElementById("sup-log")) showNotice(S.lang === "ru" ? "💬 Новый ответ от поддержки — открыть" : "💬 Qo'llab-quvvatlashdan yangi javob — ochish", () => { setSupBadge(0); openSupport(); });
+  }
+  if (!b) return;
+  if (grew) { b.parentElement.classList.remove("ring"); void b.offsetWidth; b.parentElement.classList.add("ring"); }
+  b.hidden = !n; b.textContent = n > 9 ? "9+" : n || ""; b.parentElement.classList.toggle("has", !!n);
+}
+function showNotice(text, onTap) {
+  let el = document.getElementById("notice");
+  if (!el) { el = document.createElement("div"); el.id = "notice"; document.body.appendChild(el); }
+  el.textContent = text; el.onclick = () => { el.classList.remove("show"); haptic(); onTap?.(); };
+  el.classList.add("show"); clearTimeout(showNotice.t); showNotice.t = setTimeout(() => el.classList.remove("show"), 8000);
+}
+async function pollUpdates() {
+  if (document.hidden) return;
+  try {
+    const r = await api("/api/support/unread");
+    if (document.getElementById("sup-log")) SUP_LAST = r.unread; else setSupBadge(r.unread);
+    if (DATA_VER !== null && r.ver !== DATA_VER && ["home", "history", "report", "cards"].includes(S.tab)
+        && !document.body.classList.contains("sheet-open") && !document.activeElement?.matches?.("input,textarea") && !SEL.on) {
+      DATA_VER = r.ver; render(); return;
+    }
+    DATA_VER = r.ver;
+  } catch (e) {}
 }
 function startSupPoll() {
   clearInterval(SUP_POLL);
-  SUP_POLL = setInterval(async () => {
-    if (S.tab !== "home" || document.hidden || !document.getElementById("sup-badge")) return;
-    try { setSupBadge((await api("/api/support/unread")).unread); } catch (e) {}
-  }, 20000);
+  if (DATA_VER === null) api("/api/support/unread").then((r) => { if (DATA_VER === null) DATA_VER = r.ver; }).catch(() => {});
+  SUP_POLL = setInterval(pollUpdates, 8000);
 }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pollUpdates(); });
+window.addEventListener("focus", () => pollUpdates());
+tg?.onEvent?.("activated", () => pollUpdates());
 function streakChip(st) {
   if (!st || st.days < 2) return "";
   const ru = S.lang === "ru";

@@ -779,3 +779,8 @@ svg.ava-svg { stroke: none; fill: #000; width: 100%; height: 100%; }
 .pay-qr span { font-size: 13px; color: var(--hint); line-height: 1.35; }
 .pay-ussd { display: flex; gap: 8px; align-items: center; background: var(--card); border-radius: 14px; padding: 12px; margin: 0 0 10px; color: var(--text); text-decoration: none; font-size: 14px; } .pay-ussd b { color: var(--primary); }
 .sup-human { margin: 6px 0 2px; font-size: 14px; }
+
+#notice { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translate(-50%, -140%); transition: transform .3s;
+  background: var(--primary, #6c4cf5); color: #fff; padding: 11px 16px; border-radius: 14px; font-size: 14px; font-weight: 600; z-index: 40;
+  max-width: 90vw; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.18); cursor: pointer; }
+#notice.show { transform: translate(-50%, 0); }

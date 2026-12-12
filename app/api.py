@@ -1044,8 +1044,13 @@ async def support_history(user=Depends(current_user)):
 
 @router.get("/support/unread")
 async def support_unread(user=Depends(current_user)):
+    from sqlalchemy import func, select
     from . import support
-    return {"unread": await support.unread(svc.real_of(user).id)}
+    from .db import Entry
+    async with Session() as s:
+        mx, cnt, tot = (await s.execute(select(func.max(Entry.id), func.count(Entry.id), func.sum(Entry.amount))
+                                        .where(Entry.user_id == user.id, Entry.deleted_at.is_(None)))).one()
+    return {"unread": await support.unread(svc.real_of(user).id), "ver": f"{mx or 0}:{cnt}:{tot or 0}"}
 
 
 @router.post("/support")
