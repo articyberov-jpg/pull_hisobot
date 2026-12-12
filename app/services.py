@@ -192,8 +192,35 @@ async def subcategories(uid: int) -> list[Subcategory]:
                     s.add(Subcategory(user_id=uid, category_id=c.id, key=key, name=uz, sort=i))
             user.subcats_seeded = True
             await s.commit()
+        if user is not None:
+            await _split_bread_dairy(s, uid)
         return list((await s.scalars(select(Subcategory).where(Subcategory.user_id == uid)
                                      .order_by(Subcategory.category_id, Subcategory.sort, Subcategory.id))).all())
+
+
+async def _split_bread_dairy(s, uid: int) -> None:
+    """Once per user: "Bread and milk" became "Bread" + "Dairy". Adds the Dairy subcategory and moves
+    milk / kefir / cheese records there."""
+    from .db import KV
+    from .texts import SUB_WORDS
+    mark = f"subs_dairy:{uid}"
+    if await s.get(KV, mark):
+        return
+    bread = await s.scalar(select(Subcategory).where(Subcategory.user_id == uid, Subcategory.key == "food.bread"))
+    if bread and not await s.scalar(select(Subcategory.id).where(Subcategory.user_id == uid, Subcategory.key == "food.dairy")):
+        dairy = Subcategory(user_id=uid, category_id=bread.category_id, key="food.dairy", name="Sut mahsulotlari",
+                            sort=bread.sort)
+        s.add(dairy)
+        await s.flush()
+        milk = SUB_WORDS.get("food.dairy", [])
+        bread_w = SUB_WORDS.get("food.bread", [])
+        rows = (await s.scalars(select(Entry).where(Entry.user_id == uid, Entry.subcategory_id == bread.id))).all()
+        for e in rows:
+            d = (e.description or "").lower()
+            if any(w in d for w in milk) and not any(w in d for w in bread_w):
+                e.subcategory_id = dairy.id
+    s.add(KV(key=mark, value="1"))
+    await s.commit()
 
 
 def _sub_words(sub: Subcategory) -> list[str]:

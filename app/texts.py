@@ -32,7 +32,8 @@ BUILTIN = {k: {"uz": uz, "ru": ru} for k, _i, _c, uz, ru in EXPENSE_CATEGORIES +
 SUBCATEGORIES = {
     "food": [("food.bazaar", "Bozor", "Базар", ["bozor", "базар", "rynok", "рынок"]),
              ("food.market", "Supermarket", "Супермаркет", ["korzinka", "корзинк", "makro", "макро", "havas", "carrefour", "супермаркет", "magazin", "магазин"]),
-             ("food.bread", "Non va sut", "Хлеб и молоко", ["non", "sut", "хлеб", "молок", "кефир", "yogurt", "йогурт"]),
+             ("food.bread", "Non va pishiriqlar", "Хлеб и выпечка", ["non", "хлеб", "булк", "батон", "лепёш", "лепеш", "лаваш", "patir", "выпечк", "pishiriq", "bulochka", "булочк"]),
+             ("food.dairy", "Sut mahsulotlari", "Молочное", ["sut", "молок", "кефир", "yogurt", "йогурт", "сыр", "pishloq", "творог", "tvorog", "qatiq", "катык", "сметан", "qaymoq", "каймак", "smetana"]),
              ("food.meat", "Go'sht", "Мясо", ["go'sht", "gosht", "мясо", "курица", "tovuq"]),
              ("food.fruit", "Meva-sabzavot", "Фрукты и овощи", ["meva", "sabzavot", "фрукт", "овощ", "olma", "яблок"])],
     "cafe": [("cafe.breakfast", "Nonushta", "Завтрак", ["nonushta", "завтрак"]),

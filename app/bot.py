@@ -79,7 +79,7 @@ def entry_line(e: Entry, cats: dict, accs: dict, lang: str, subs: dict | None = 
     label = f"{name} › {sub}" if sub else name
     if c is not None and getattr(c, "icon", None):
         label = f"{c.icon} {label}"
-    if desc and desc.lower() not in (name.lower(), sub.lower()):
+    if desc and desc.lower() != name.lower() and not (sub and desc.lower() in sub.lower()):  # "Хлеб" in "Хлеб и выпечка"
         label += f" ({html.escape(desc)})"
     amount = f"<b>{sign}{money(e.amount, lang)}</b>"
     if e.orig_currency and e.orig_amount:
