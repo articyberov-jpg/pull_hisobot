@@ -518,12 +518,13 @@ async function pollUpdates() {
   if (document.hidden) return;
   try {
     const r = await api("/api/support/unread");
-    if (document.getElementById("sup-log")) SUP_LAST = r.unread; else setSupBadge(r.unread);
-    if (DATA_VER !== null && r.ver !== DATA_VER && ["home", "history", "report", "cards"].includes(S.tab)
-        && !document.body.classList.contains("sheet-open") && !document.activeElement?.matches?.("input,textarea") && !SEL.on) {
-      DATA_VER = r.ver; render(); return;
-    }
-    DATA_VER = r.ver;
+    if (document.getElementById("sup-log")) { SUP_LAST = 0; const bd = document.getElementById("sup-badge"); if (bd) { bd.hidden = true; bd.parentElement.classList.remove("has"); } }
+    else setSupBadge(r.unread);
+    if (DATA_VER === null || r.ver === DATA_VER) { DATA_VER = r.ver; return; }
+    if (!["home", "history", "report", "cards"].includes(S.tab)) { DATA_VER = r.ver; return; }  // those screens load fresh when opened
+    // busy (an open window, typing, selecting): keep the old version so the refresh happens on the next check
+    if (document.body.classList.contains("sheet-open") || document.activeElement?.matches?.("input,textarea") || SEL.on) return;
+    DATA_VER = r.ver; render();
   } catch (e) {}
 }
 function startSupPoll() {
@@ -798,7 +799,7 @@ function openSheet(html, onReady) {
   $("#sheet-body").innerHTML = html; document.body.classList.add("sheet-open");
   tg?.BackButton?.show(); onReady?.($("#sheet-body"));
 }
-function closeSheet() { document.querySelectorAll("#sheet video").forEach((v) => v.pause()); document.body.classList.remove("sheet-open"); if (S.tab === "home") tg?.BackButton?.hide(); }
+function closeSheet() { document.querySelectorAll("#sheet video").forEach((v) => v.pause()); document.body.classList.remove("sheet-open"); if (S.tab === "home") tg?.BackButton?.hide(); setTimeout(pollUpdates, 400); }
 $("#sheet-backdrop").onclick = closeSheet;
 // The grabber on top of every sheet: tap closes, dragging it (or the sheet scrolled to the top) down closes.
 (() => {
