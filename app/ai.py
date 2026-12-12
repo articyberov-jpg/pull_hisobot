@@ -77,12 +77,33 @@ def _part(p) -> dict:
     return {"inline_data": {"mime_type": mime, "data": base64.b64encode(data).decode()}}
 
 
+_NO_LEVEL: set[str] = set()  # models that rejected thinkingLevel
+
+
+def _gen_config(model: str, json_mode: bool, purpose: str) -> dict:
+    cfg: dict = {**({"responseMimeType": "application/json"} if json_mode else {})}
+    if model.startswith("gemini-3") and model not in _NO_LEVEL:
+        # Gemini 3.x thinks at "medium" by default: seconds of delay for a simple "обед 45к".
+        # Reading records needs almost no reasoning; answers to people get a little.
+        level = "low" if purpose in ("support", "advisor", "tip", "weekly") else "minimal"
+        cfg["thinkingConfig"] = {"thinkingLevel": level}
+    else:
+        cfg["temperature"] = 0.1
+    return cfg
+
+
 async def _call(model: str, contents: list, json_mode: bool, purpose: str = "other") -> _Resp:
+    import aiohttp
     body = {"contents": [{"role": "user", "parts": [_part(p) for p in contents]}],
-            "generationConfig": {"temperature": 0.1, **({"responseMimeType": "application/json"} if json_mode else {})}}
-    async with _gemini().post(f"{GEMINI_API}/{model}:generateContent", json=body,
+            "generationConfig": _gen_config(model, json_mode, purpose)}
+    media = any(not isinstance(p, str) for p in contents)
+    timeout = aiohttp.ClientTimeout(total=60 if media else 30)  # a stuck model should not hold the reply for 90 s
+    async with _gemini().post(f"{GEMINI_API}/{model}:generateContent", json=body, timeout=timeout,
                               headers={"x-goog-api-key": settings.gemini_api_key}) as r:
         data = await r.json(content_type=None)
+    if r.status == 400 and "thinkingConfig" in body["generationConfig"] and "think" in str(data).lower():
+        _NO_LEVEL.add(model)  # this model does not take thinkingLevel: ask again without it
+        return await _call(model, contents, json_mode, purpose)
     from . import aiusage
     if r.status != 200 or "error" in data:
         aiusage.record(model, purpose, None, ok=False)
@@ -234,13 +255,15 @@ _working_model: str | None = None
 
 
 _missing: dict[str, float] = {}  # model -> when Google answered 404 for it; skipped for a day
+_busy: dict[str, float] = {}  # model -> when it answered 503 / 429; skipped for two minutes
 
 
 def _models() -> list[str]:
     import time
     order = [_working_model, settings.gemini_model, *FALLBACK_MODELS]
     now = time.time()
-    good = [m for m in dict.fromkeys(m for m in order if m) if now - _missing.get(m, 0) > 86400]
+    good = [m for m in dict.fromkeys(m for m in order if m)
+            if now - _missing.get(m, 0) > 86400 and now - _busy.get(m, 0) > 120]
     return good or list(dict.fromkeys(m for m in order if m))
 
 
@@ -266,13 +289,7 @@ async def generate(contents: list, json_mode: bool = False, purpose: str = "othe
     last: Exception | None = None
     for model in _models():
         try:
-            try:
-                resp = await _call(model, contents, json_mode, purpose)
-            except Exception as e1:  # 503 "high demand" is usually gone in a second: one quick retry first
-                if getattr(e1, "code", None) != 503:
-                    raise
-                await asyncio.sleep(1.5)
-                resp = await _call(model, contents, json_mode, purpose)
+            resp = await _call(model, contents, json_mode, purpose)  # overloaded -> straight to the next model
             if _working_model != model:
                 log.info("Gemini model in use: %s", model)
             _working_model = model
@@ -281,9 +298,11 @@ async def generate(contents: list, json_mode: bool = False, purpose: str = "othe
             last = e
             code = getattr(e, "code", None)
             log.warning("Gemini %s failed: %s", model, str(e)[:300])
+            import time
             if code == 404:  # this model is not available for the key: do not ask it again today
-                import time
                 _missing[model] = time.time()
+            if code in (429, 503) or isinstance(e, asyncio.TimeoutError):  # overloaded: let the next requests go straight to another model
+                _busy[model] = time.time()
             if code in (400, 401, 403) and "model" not in str(e).lower():
                 break  # bad key or bad request: other models will fail the same way
     if settings.groq_api_key and all(isinstance(p, str) for p in contents):
