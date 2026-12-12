@@ -1042,6 +1042,41 @@ async def support_history(user=Depends(current_user)):
     return {"messages": msgs, "enabled": bool(admin.CHAT)}
 
 
+def _uid_only(x_telegram_init_data: str = Header(default=""), x_app_token: str = Header(default="")) -> int:
+    """Who is asking, without touching the database (signature check only)."""
+    if x_telegram_init_data:
+        return int(validate_init_data(x_telegram_init_data)["id"])
+    if x_app_token:
+        uid = apptoken.verify(x_app_token)
+        if uid is not None:
+            return uid
+        raise HTTPException(401, "bad link token")
+    if settings.dev_user_id:
+        return settings.dev_user_id
+    raise HTTPException(401, "no initData")
+
+
+@router.get("/ping")
+async def ping(rid: int = Depends(_uid_only)):
+    """The app's 8-second check, in a single database query: unread support replies, a version of the
+    records (to refresh the screen when they change) and which window is the active one."""
+    from sqlalchemy import Integer, and_, cast, func, select
+    from .db import KV, Entry, SupportMsg, User
+    owner = func.coalesce(select(User.family_owner).where(User.id == rid).scalar_subquery(), rid)
+    seen = func.coalesce(cast(select(KV.value).where(KV.key == f"sup_seen:{rid}").scalar_subquery(), Integer), 0)
+    live = and_(Entry.user_id == owner, Entry.deleted_at.is_(None))
+    q = select(
+        select(func.count(SupportMsg.id)).where(SupportMsg.user_id == rid, SupportMsg.from_admin.is_(True),
+                                                 SupportMsg.id > seen).scalar_subquery(),
+        select(func.max(Entry.id)).where(live).scalar_subquery(),
+        select(func.count(Entry.id)).where(live).scalar_subquery(),
+        select(func.sum(Entry.amount)).where(live).scalar_subquery(),
+        select(KV.value).where(KV.key == f"win:{rid}").scalar_subquery())
+    async with Session() as s:
+        unread, mx, cnt, tot, win = (await s.execute(q)).one()
+    return {"unread": unread or 0, "ver": f"{mx or 0}:{cnt or 0}:{tot or 0}", "win": win or ""}
+
+
 @router.get("/support/unread")
 async def support_unread(user=Depends(current_user)):
     from sqlalchemy import func, select

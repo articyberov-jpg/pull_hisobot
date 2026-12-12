@@ -527,10 +527,14 @@ function showNotice(text, onTap) {
   el.textContent = text; el.onclick = () => { el.classList.remove("show"); haptic(); onTap?.(); };
   el.classList.add("show"); clearTimeout(showNotice.t); showNotice.t = setTimeout(() => el.classList.remove("show"), 8000);
 }
+let POLL_BUSY = false, POLL_AT = 0;
 async function pollUpdates() {
-  if (document.hidden || WIN_GONE) return;
+  if (WIN_GONE || POLL_BUSY) return;
+  // a covered or background window still checks, just less often: the badge is ready when you look
+  if (document.hidden && Date.now() - POLL_AT < 30000) return;
+  POLL_BUSY = true; POLL_AT = Date.now();
   try {
-    const r = await api("/api/support/unread");
+    const r = await api("/api/ping");
     if (r.win && r.win !== WIN_ID) { windowTaken(); return; }
     if (document.getElementById("sup-log")) { SUP_LAST = 0; const bd = document.getElementById("sup-badge"); if (bd) { bd.hidden = true; bd.parentElement.classList.remove("has"); } }
     else setSupBadge(r.unread);
@@ -539,11 +543,11 @@ async function pollUpdates() {
     // busy (an open window, typing, selecting): keep the old version so the refresh happens on the next check
     if (document.body.classList.contains("sheet-open") || document.activeElement?.matches?.("input,textarea") || SEL.on) return;
     DATA_VER = r.ver; render();
-  } catch (e) {}
+  } catch (e) {} finally { POLL_BUSY = false; }
 }
 function startSupPoll() {
   clearInterval(SUP_POLL);
-  if (DATA_VER === null) api("/api/support/unread").then((r) => { if (DATA_VER === null) DATA_VER = r.ver; }).catch(() => {});
+  if (DATA_VER === null) api("/api/ping").then((r) => { if (DATA_VER === null) DATA_VER = r.ver; }).catch(() => {});
   SUP_POLL = setInterval(pollUpdates, 8000);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) pollUpdates(); });
