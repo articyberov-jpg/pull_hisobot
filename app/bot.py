@@ -542,6 +542,11 @@ def _is_question(text: str) -> bool:
 
 async def on_text(m: Message):
     user = await _user(m)
+    from . import smalltalk
+    small = smalltalk.reply(m.text or "", user.lang)  # "привет", "как дела?", "rahmat", jokes, weather...
+    if small:
+        await m.answer(small)
+        return
     if _is_question(m.text or ""):
         await _advisor_answer(m, user, m.text)
         return
