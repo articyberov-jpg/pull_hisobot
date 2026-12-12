@@ -835,6 +835,9 @@ $("#sheet-backdrop").onclick = closeSheet;
   sheet.addEventListener("touchstart", (e) => {
     fromGrab = !!e.target.closest("#grab");
     if (!fromGrab && sheet.scrollTop > 0) { y0 = null; return; }
+    // a scrolled list inside the sheet (support chat, advisor): pulling down scrolls it up, it does not close the sheet
+    for (let el = e.target; !fromGrab && el && el !== sheet; el = el.parentElement)
+      if (el.scrollHeight > el.clientHeight + 2 && el.scrollTop > 0) { y0 = null; return; }
     y0 = e.touches[0].clientY; dy = 0;
   }, { passive: true });
   sheet.addEventListener("touchmove", (e) => {
@@ -1516,10 +1519,11 @@ function openSupport() {
     let last = "";
     const time = (iso) => iso ? new Date(iso).toLocaleString(S.lang === "ru" ? "ru-RU" : "uz-UZ", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
     const render = (msgs) => {
-      const key = JSON.stringify(msgs.map((m) => m.id)); if (key === last) return; last = key;
+      const key = JSON.stringify(msgs.map((m) => m.id)); if (key === last) return;
+      const atBottom = !last || log.scrollHeight - log.scrollTop - log.clientHeight < 60; last = key;
       log.innerHTML = `<div class="adv-msg bot">${L("sup_hello")}</div>` + msgs.map((m) =>
         `<div class="adv-msg ${m.admin ? "bot" : "me"}">${m.admin ? `<b class="sup-from">${m.text.startsWith("🤖 ") ? "💬 Pulim Hisobot support" : L("sup_team")}</b>` : ""}${esc(m.admin && m.text.startsWith("🤖 ") ? m.text.slice(3) : m.text).replace(/\n/g, "<br>")}<span class="sup-t">${time(m.at)}</span></div>`).join("");
-      log.scrollTop = log.scrollHeight;
+      if (atBottom) log.scrollTop = log.scrollHeight;  // reading older messages: a new reply does not yank the list down
     };
     const load = async () => {
       if (!document.body.contains(log) || !document.body.classList.contains("sheet-open")) { clearInterval(SUP_TIMER); return; }
