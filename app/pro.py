@@ -221,7 +221,15 @@ async def start_trial(uid: int) -> datetime | None:
         user.trial_used = True
         user.pro_until = utcnow() + timedelta(days=settings.trial_days)
         await s.commit()
-        return user.pro_until
+        until, name, uname = user.pro_until, user.first_name, user.username
+    if BOT:
+        from . import admin
+        try:
+            await admin.send(BOT, f"🎁 <b>Пробный Pro включён</b>\n\n👤 {admin._who(name, uname, uid)}\n🆔 <code>{uid}</code>\n"
+                                  f"⏳ {settings.trial_days} дн., до {until_text(until)}")
+        except Exception as e:  # the admin notice must never break the trial itself
+            log.warning("trial notice: %s", e)
+    return until
 
 
 def trial_available(user: User) -> bool:

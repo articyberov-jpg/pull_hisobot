@@ -132,7 +132,7 @@ body.sheet-open #sheet { transform: none; visibility: visible; }
   background: var(--bg); border-top: 1px solid var(--line); box-shadow: 0 -8px 20px rgba(0, 0, 0, .06); z-index: 2; }
 .amount-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 4px 6px; }
 .amt-cat { color: var(--hint); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.amt-val b { font-size: 34px; font-weight: 800; letter-spacing: -.03em; display: inline-block; }
+.amt-val b { font-size: 34px; font-weight: 800; letter-spacing: -.01em; word-spacing: .12em; display: inline-block; }
 .amt-val small { color: var(--hint); font-weight: 600; font-size: 15px; }
 .amount-line.expense .amt-val b { color: var(--text); }
 .amount-line.income .amt-val b { color: var(--green); }
@@ -778,3 +778,4 @@ svg.ava-svg { stroke: none; fill: #000; width: 100%; height: 100%; }
 .pay-qr #cp-qr svg { width: 100%; height: 100%; stroke: none; }
 .pay-qr span { font-size: 13px; color: var(--hint); line-height: 1.35; }
 .pay-ussd { display: flex; gap: 8px; align-items: center; background: var(--card); border-radius: 14px; padding: 12px; margin: 0 0 10px; color: var(--text); text-decoration: none; font-size: 14px; } .pay-ussd b { color: var(--primary); }
+.sup-human { margin: 6px 0 2px; font-size: 14px; }

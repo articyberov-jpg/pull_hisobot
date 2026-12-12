@@ -66,3 +66,38 @@ def ticket_head(user, text: str, source: str = "") -> str:
     src = f" · {source}" if source else ""
     return (f"🆘 <b>Обращение в поддержку</b>\n\n👤 {who}\n🆔 <code>{user.id}</code> · {plan} · {user.lang}{src}\n\n"
             f"{html.escape(text) if text else '<i>(без текста)</i>'}\n\n↩️ Ответьте на это сообщение — ответ уйдёт пользователю.")
+
+
+AI_MARK = "🤖 "
+
+
+async def _kv(key: str, value: str | None = None) -> str:
+    from .db import KV
+    async with Session() as s:
+        row = await s.get(KV, key)
+        if value is None:
+            return row.value if row else ""
+        if row:
+            row.value = value
+        else:
+            s.add(KV(key=key, value=value))
+        await s.commit()
+        return value
+
+
+async def try_ai(uid: int, text: str, lang: str) -> str | None:
+    """Ask the assistant first. On an answer: both sides go to the history, the question waits for
+    "call a specialist". None: a person should handle it."""
+    from . import support_ai
+    ans = await support_ai.answer(text, lang)
+    if not ans:
+        return None
+    await save(uid, text, False)
+    await save(uid, AI_MARK + ans, True)
+    await mark_seen(uid)
+    await _kv(f"sup_q:{uid}", text[:3000])
+    return ans
+
+
+async def pending_question(uid: int) -> str:
+    return await _kv(f"sup_q:{uid}")

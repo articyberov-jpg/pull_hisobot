@@ -274,7 +274,25 @@ async def cmd_support(m: Message):
 
 async def cb_support(c: CallbackQuery):
     await c.answer()
-    await start_support(c._bot, await _user(c))
+    user = await _user(c)
+    if c.data == "sup:human":  # the assistant's answer did not help: hand the question to a person
+        from . import support
+        uid = svc.real_of(user).id
+        q = await support.pending_question(uid)
+        if not q or not admin.CHAT:
+            await start_support(c._bot, user)
+            return
+        try:
+            await admin.send(c._bot, support.ticket_head(svc.real_of(user), q, "🤖→👤 после ответа ассистента"))
+        except Exception as e:
+            log.warning("support to admin failed: %s", e)
+        try:
+            await c.message.edit_reply_markup(None)
+        except Exception:
+            pass
+        await c.message.answer(t("support_sent", user.lang))
+        return
+    await start_support(c._bot, user)
 
 
 def _waiting_support(uid: int) -> bool:
@@ -287,6 +305,12 @@ async def on_support_message(m: Message, user) -> None:
     SUPPORT_WAIT.pop(svc.real_of(user).id, None)
     from . import support
     text = m.text or m.caption or ""
+    if m.text and not (m.photo or m.document or m.voice):  # plain question: the assistant tries first
+        ans = await support.try_ai(svc.real_of(user).id, m.text, user.lang)
+        if ans:
+            await m.answer(t("support_ai", user.lang, text=html.escape(ans)),
+                           reply_markup=inline([[(t("support_human_btn", user.lang), "sup:human")]]))
+            return
     head = support.ticket_head(svc.real_of(user), text)
     await support.save(svc.real_of(user).id, text or "📎", False)
     try:

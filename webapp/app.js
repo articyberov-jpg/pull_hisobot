@@ -208,7 +208,7 @@ const S = { lang: "uz", me: null, tab: "home", cats: {}, accs: {}, reportMonth: 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const L = (k, vars) => { let s = I18N[S.lang][k] ?? I18N.uz[k] ?? k; for (const [a, b] of Object.entries(vars || {})) s = s.replace(`{${a}}`, b); return s; };
-const fmt = (n) => Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ");
+const fmt = (n) => Math.round(n).toLocaleString("ru-RU").replace(/[,\u202f\u00a0]/g, "\u00a0");  // a full-width gap between thousands
 const short = (n) => { const a = Math.abs(n); return a >= 1e6 ? +(n / 1e6).toFixed(1) + (S.lang === "ru" ? " млн" : " mln") : a >= 1e3 ? Math.round(n / 1e3) + (S.lang === "ru" ? "к" : "k") : String(n); };
 const haptic = (t = "light") => tg?.HapticFeedback?.impactOccurred?.(t);
 
@@ -957,8 +957,8 @@ const defAcc = () => S.me.accounts.find((a) => a.is_default)?.id || S.me.account
 const numVal = (el) => +(String(el.value).replace(/\s/g, "").replace(",", ".")) || 0;
 function bindNum(el) {  // "1500000" -> "1 500 000" while typing
   el.addEventListener("input", () => {
-    const raw = el.value.replace(/[^\d.,]/g, ""); const [i, d] = raw.split(/[.,]/);
-    el.value = (i ? (+i).toLocaleString("ru-RU").replace(/,/g, " ") : "") + (d !== undefined ? "," + d.slice(0, 2) : "");
+    const neg = /^\s*-/.test(el.value), raw = el.value.replace(/[^\d.,]/g, ""); const [i, d] = raw.split(/[.,]/);
+    el.value = (neg ? "-" : "") + (i ? fmt(+i).replace(/\u00a0/g, " ") : "") + (d !== undefined ? "," + d.slice(0, 2) : "");
   });
 }
 
@@ -1465,7 +1465,7 @@ function openSupport() {
     const render = (msgs) => {
       const key = JSON.stringify(msgs.map((m) => m.id)); if (key === last) return; last = key;
       log.innerHTML = `<div class="adv-msg bot">${L("sup_hello")}</div>` + msgs.map((m) =>
-        `<div class="adv-msg ${m.admin ? "bot" : "me"}">${m.admin ? `<b class="sup-from">${L("sup_team")}</b>` : ""}${esc(m.text).replace(/\n/g, "<br>")}<span class="sup-t">${time(m.at)}</span></div>`).join("");
+        `<div class="adv-msg ${m.admin ? "bot" : "me"}">${m.admin ? `<b class="sup-from">${m.text.startsWith("🤖 ") ? (S.lang === "ru" ? "🤖 Ассистент" : "🤖 Yordamchi") : L("sup_team")}</b>` : ""}${esc(m.admin && m.text.startsWith("🤖 ") ? m.text.slice(3) : m.text).replace(/\n/g, "<br>")}<span class="sup-t">${time(m.at)}</span></div>`).join("");
       log.scrollTop = log.scrollHeight;
     };
     const load = async () => {
@@ -1477,7 +1477,18 @@ function openSupport() {
     $("#sup-form", root).onsubmit = async (e) => {
       e.preventDefault(); const text = input.value.trim(); if (!text) return;
       const btn = $("#sup-send", root); btn.disabled = true;
-      try { await api("/api/support", { method: "POST", json: { text } }); input.value = ""; input.oninput(); haptic("medium"); last = ""; await load(); toast(L("sup_sent")); }
+      try {
+        const r = await api("/api/support", { method: "POST", json: { text } }); input.value = ""; input.oninput(); haptic("medium"); last = ""; await load();
+        if (r.ai) {  // the assistant answered: offer a person if it did not help
+          log.insertAdjacentHTML("beforeend", `<button class="btn ghost sup-human" id="sup-human">👤 ${S.lang === "ru" ? "Не помогло? Связаться со специалистом" : "Yordam bermadimi? Mutaxassis bilan bog'lanish"}</button>`);
+          log.scrollTop = log.scrollHeight;
+          $("#sup-human", root).onclick = async (ev) => {
+            ev.currentTarget.disabled = true;
+            try { await api("/api/support", { method: "POST", json: { text: "__last__", human: true } }); ev.currentTarget.remove(); toast(L("sup_sent")); }
+            catch (err2) { toast(L("sup_fail")); ev.currentTarget.disabled = false; }
+          };
+        } else toast(L("sup_sent"));
+      }
       catch (err) { toast(L("sup_fail")); }
       btn.disabled = false;
     };
@@ -2349,7 +2360,7 @@ function openCardSheet(acc, keep) {
       <div class="card">
         <div class="row link" id="k-bank"><div class="grow">${L("bank")}</div><span class="${bank ? "" : "muted"}">${esc(bank ? bank.name : L("choose_bank"))}</span>${chev}</div>
         <div class="row"><div class="grow">${L("card_name")}</div><input id="k-name" class="inline-input" placeholder="${esc(cardAutoName(st) || L("card_name_ph"))}" value="${esc(st.name)}" maxlength="40"></div>
-        <div class="row"><div class="grow">${L("initial_balance")}</div><input id="k-bal" class="inline-input" type="number" inputmode="numeric" value="${st.start_balance || ""}" placeholder="0"><span class="muted">${st.currency === "UZS" ? L("currency") : st.currency}</span></div>
+        <div class="row"><div class="grow">${L("initial_balance")}</div><input id="k-bal" class="inline-input" inputmode="numeric" value="${st.start_balance ? fmt(st.start_balance).replace(/\u00a0/g, " ") : ""}" placeholder="0"><span class="muted">${st.currency === "UZS" ? L("currency") : st.currency}</span></div>
         <div class="row"><div class="grow">${L("currency_l")}</div>
           <select id="k-cur" class="inline-input" style="width:auto">${["UZS", "USD", "EUR", "RUB"].map((c) => `<option ${c === st.currency ? "selected" : ""}>${c}</option>`).join("")}</select></div>
         <div class="row"><div class="grow">${L("make_main")}</div><div class="switch ${st.is_default ? "on" : ""}" id="k-main"></div></div>
@@ -2363,10 +2374,11 @@ function openCardSheet(acc, keep) {
       <div class="chips">${NETWORKS.map((n) => `<button class="chip ${st.network === n.id ? "on" : ""}" data-n="${n.id}">${esc(n.name)}</button>`).join("")}</div>
       <button class="btn" id="k-save">${acc ? L("save") : L("add")}</button>
       ${acc && S.me.accounts.length > 1 ? `<div style="height:8px"></div><button class="btn danger" id="k-del">${L("delete_card")}</button>` : ""}`;
-    const sync = () => { st.name = $("#k-name", root).value; st.start_balance = +$("#k-bal", root).value || 0; };
+    const sync = () => { st.name = $("#k-name", root).value; st.start_balance = numVal($("#k-bal", root)); };
     $("#k-cur", root).onchange = (e) => { sync(); st.currency = e.target.value; draw(root); };
     $("#k-main", root).onclick = () => { sync(); st.is_default = !st.is_default; haptic(); draw(root); };
     if ($("#k-priv", root)) $("#k-priv", root).onclick = () => { sync(); st.private = !st.private; haptic(); draw(root); };
+    bindNum($("#k-bal", root));
     $("#k-name", root).oninput = () => { const v = $("#k-name", root).value; $(".cp-name", root).textContent = v || cardAutoName(st) || "••••"; };
     $("#k-bank", root).onclick = () => { sync(); openBankPicker(st, () => openCardSheet(acc, st)); };
     $("#k-colors", root).onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; sync(); st.color = b.dataset.c; haptic(); draw(root); };

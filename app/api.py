@@ -1030,6 +1030,7 @@ async def export_xlsx(user=Depends(current_user)):
 
 class SupportIn(BaseModel):
     text: str = Field(min_length=1, max_length=3000)
+    human: bool = False  # True: skip the assistant / "call a specialist" after its answer
 
 
 @router.get("/support")
@@ -1053,7 +1054,21 @@ async def support_send(body: SupportIn, user=Depends(current_user)):
     if not admin.CHAT:
         raise HTTPException(503, "support off")
     text = body.text.strip()
-    await support.save(svc.real_of(user).id, text, False)
+    uid = svc.real_of(user).id
+    if not body.human:
+        ans = await support.try_ai(uid, text, user.lang)
+        if ans:
+            return {"ok": True, "ai": ans}
+    elif text == "__last__":  # "call a specialist" right after an assistant answer
+        text = await support.pending_question(uid) or ""
+        if not text:
+            raise HTTPException(400, "nothing to send")
+        try:
+            await admin.send(_bot(), support.ticket_head(svc.real_of(user), text, "📱 🤖→👤 после ответа ассистента"))
+        except Exception as e:
+            raise HTTPException(502, f"send failed: {e}")
+        return {"ok": True}
+    await support.save(uid, text, False)
     try:
         await admin.send(_bot(), support.ticket_head(svc.real_of(user), text, "📱 из приложения"))
     except HTTPException:

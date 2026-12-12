@@ -331,6 +331,11 @@ T.update({
         "uz": "🆘 Muammo yoki savolingizni bitta xabarda yozing (skrinshot ham yuborishingiz mumkin). Biz tez orada javob beramiz.",
         "ru": "🆘 Опишите проблему или вопрос одним сообщением (можно приложить скриншот). Мы скоро ответим.",
     },
+    "support_ai": {
+        "uz": "🤖 <b>Yordamchi:</b>\n\n{text}\n\n<i>Javob yordam bermadimi? Mutaxassisni chaqiring.</i>",
+        "ru": "🤖 <b>Ассистент:</b>\n\n{text}\n\n<i>Не помогло? Позовите специалиста.</i>",
+    },
+    "support_human_btn": {"uz": "👤 Mutaxassis bilan bog'lanish", "ru": "👤 Связаться со специалистом"},
     "support_sent": {"uz": "✅ Xabaringiz yuborildi. Javob shu chatga keladi.", "ru": "✅ Сообщение отправлено. Ответ придёт в этот чат."},
     "support_off": {"uz": "Qo'llab-quvvatlash hozircha ulanmagan.", "ru": "Поддержка пока не подключена."},
     "support_reply": {"uz": "💬 <b>Qo'llab-quvvatlash javobi:</b>\n\n{text}", "ru": "💬 <b>Ответ поддержки:</b>\n\n{text}"},
