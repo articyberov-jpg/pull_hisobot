@@ -496,7 +496,20 @@ const SUP_ICO = `<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0v4a2 2 0 
 function supBtn(n) {
   return `<button class="icon-btn sup-btn${n ? " has" : ""}" id="sup-btn" aria-label="support">${SUP_ICO}<span class="sup-badge" id="sup-badge"${n ? "" : " hidden"}>${n > 9 ? "9+" : n || ""}</span></button>`;
 }
-let SUP_POLL = null, SUP_LAST = 0, DATA_VER = null;
+let SUP_POLL = null, SUP_LAST = 0, DATA_VER = null, WIN_GONE = false;
+const WIN_ID = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+function claimWindow() { return api("/api/window", { method: "POST", json: { sid: WIN_ID } }).catch(() => {}); }
+function windowTaken() {
+  if (WIN_GONE) return; WIN_GONE = true; clearInterval(SUP_POLL); clearInterval(SUP_TIMER);
+  const ru = S.lang === "ru";
+  const el = document.createElement("div"); el.id = "win-taken";
+  el.innerHTML = `<div class="wt-box"><div class="wt-ico">🪟</div><b>${ru ? "Приложение открыто в другом окне" : "Ilova boshqa oynada ochilgan"}</b>
+    <p>${ru ? "Это окно закроется, чтобы данные не путались." : "Ma'lumotlar aralashmasligi uchun bu oyna yopiladi."}</p>
+    <button class="btn" id="wt-here">${ru ? "Открыть здесь" : "Shu yerda ochish"}</button></div>`;
+  document.body.appendChild(el);
+  const t = setTimeout(() => tg?.close?.(), 2500);
+  $("#wt-here").onclick = async () => { clearTimeout(t); await claimWindow(); location.reload(); };
+}
 function setSupBadge(n) {
   const grew = n > SUP_LAST; SUP_LAST = n;
   const b = document.getElementById("sup-badge");
@@ -515,9 +528,10 @@ function showNotice(text, onTap) {
   el.classList.add("show"); clearTimeout(showNotice.t); showNotice.t = setTimeout(() => el.classList.remove("show"), 8000);
 }
 async function pollUpdates() {
-  if (document.hidden) return;
+  if (document.hidden || WIN_GONE) return;
   try {
     const r = await api("/api/support/unread");
+    if (r.win && r.win !== WIN_ID) { windowTaken(); return; }
     if (document.getElementById("sup-log")) { SUP_LAST = 0; const bd = document.getElementById("sup-badge"); if (bd) { bd.hidden = true; bd.parentElement.classList.remove("has"); } }
     else setSupBadge(r.unread);
     if (DATA_VER === null || r.ver === DATA_VER) { DATA_VER = r.ver; return; }
@@ -2501,6 +2515,7 @@ async function boot() {
     }).catch(() => {});
     return;
   }
+  if (!boot.claimed) { boot.claimed = true; await claimWindow(); }
   document.documentElement.lang = S.lang;
   document.querySelectorAll("[data-i18n]").forEach((el) => el.textContent = L(el.dataset.i18n));
   applyTheme();

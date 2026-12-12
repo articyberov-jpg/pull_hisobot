@@ -1050,7 +1050,20 @@ async def support_unread(user=Depends(current_user)):
     async with Session() as s:
         mx, cnt, tot = (await s.execute(select(func.max(Entry.id), func.count(Entry.id), func.sum(Entry.amount))
                                         .where(Entry.user_id == user.id, Entry.deleted_at.is_(None)))).one()
-    return {"unread": await support.unread(svc.real_of(user).id), "ver": f"{mx or 0}:{cnt}:{tot or 0}"}
+    rid = svc.real_of(user).id
+    return {"unread": await support.unread(rid), "ver": f"{mx or 0}:{cnt}:{tot or 0}", "win": await support._kv(f"win:{rid}")}
+
+
+class WindowIn(BaseModel):
+    sid: str = Field(min_length=6, max_length=40)
+
+
+@router.post("/window")
+async def window_open(body: WindowIn, user=Depends(current_user)):
+    """One open app window per account: the newest one wins, older ones close themselves."""
+    from . import support
+    await support._kv(f"win:{svc.real_of(user).id}", body.sid)
+    return {"ok": True}
 
 
 @router.post("/support")
