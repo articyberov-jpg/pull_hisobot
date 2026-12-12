@@ -2,6 +2,7 @@
 
 Without GEMINI_API_KEY the bot still works for plain text via a simple rule-based parser.
 """
+import asyncio
 import json
 import os
 import logging
@@ -202,7 +203,7 @@ def _parse_json(raw: str, default_cur: str = "UZS") -> ParseResult:
     return out
 
 
-FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-2.5-flash"]
+FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-2.5-flash"]
 _working_model: str | None = None
 
 
@@ -239,7 +240,13 @@ async def generate(contents: list, json_mode: bool = False, purpose: str = "othe
     last: Exception | None = None
     for model in _models():
         try:
-            resp = await _call(model, contents, json_mode, purpose)
+            try:
+                resp = await _call(model, contents, json_mode, purpose)
+            except Exception as e1:  # 503 "high demand" is usually gone in a second: one quick retry first
+                if getattr(e1, "code", None) != 503:
+                    raise
+                await asyncio.sleep(1.5)
+                resp = await _call(model, contents, json_mode, purpose)
             if _working_model != model:
                 log.info("Gemini model in use: %s", model)
             _working_model = model
