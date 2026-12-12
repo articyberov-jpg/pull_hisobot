@@ -259,7 +259,7 @@ SUPPORT_TTL = 15 * 60
 
 async def start_support(bot: Bot, user) -> None:
     uid = svc.real_of(user).id  # the person, not the shared budget they write into
-    if not admin.CHAT:
+    if not admin.sup_chat():
         await bot.send_message(uid, t("support_off", user.lang))
         return
     import time
@@ -279,11 +279,11 @@ async def cb_support(c: CallbackQuery):
         from . import support
         uid = svc.real_of(user).id
         q = await support.pending_question(uid)
-        if not q or not admin.CHAT:
+        if not q or not admin.sup_chat():
             await start_support(c._bot, user)
             return
         try:
-            await admin.send(c._bot, support.ticket_head(svc.real_of(user), q, "🤖→👤 после ответа ассистента"))
+            await admin.send_support(c._bot, support.ticket_head(svc.real_of(user), q, "🤖→👤 после ответа ассистента"))
         except Exception as e:
             log.warning("support to admin failed: %s", e)
         try:
@@ -315,8 +315,8 @@ async def on_support_message(m: Message, user) -> None:
     await support.save(svc.real_of(user).id, text or "📎", False)
     try:
         if not (m.text and not (m.photo or m.document or m.voice)):
-            await m._bot.call("copyMessage", chat_id=admin.CHAT, from_chat_id=m.chat_id, message_id=m.message_id)
-        await admin.send(m._bot, head)
+            await m._bot.call("copyMessage", chat_id=admin.sup_chat(), from_chat_id=m.chat_id, message_id=m.message_id)
+        await admin.send_support(m._bot, head)
     except Exception as e:
         log.warning("support to admin failed: %s", e)
     await m.answer(t("support_sent", user.lang))
@@ -714,14 +714,28 @@ async def on_group_message(bot: Bot, raw: dict):
         await admin.moved(chat_id)  # the admin group became a supergroup and got a new id
         await bot.send_message(chat_id, "🆔 Группа сменила ID. Обновите строку в .env:\n<code>ADMIN_CHAT_ID=%s</code>" % chat_id)
         return
+    if admin.SUP and raw.get("migrate_from_chat_id") in (admin.SUP, admin.SUPPORT_CHAT_ID):
+        await admin.sup_moved(chat_id)
+        await bot.send_message(chat_id, "🆔 Группа поддержки сменила ID. Обновите строку в .env:\n<code>SUPPORT_CHAT_ID=%s</code>" % chat_id)
+        return
     if raw.get("migrate_to_chat_id"):
+        return
+    if admin.SUP and chat_id == admin.SUP and chat_id != admin.CHAT:
+        # the support group: only replies to tickets, and /id
+        text = (raw.get("text") or "").strip()
+        if raw.get("reply_to_message") and not text.startswith("/"):
+            await on_admin_reply(bot, raw)
+        elif text.startswith(("/id", "/chatid", "/start")):
+            await bot.send_message(chat_id, "✅ Эта группа подключена для поддержки: сюда приходят обращения, "
+                                            "ответьте на обращение (Reply), и ответ уйдёт человеку.")
         return
     frm = raw.get("from") or {}
     if admin.CHAT and chat_id != admin.CHAT and pro.is_owner(frm.get("id") or 0, frm.get("username")):
         # The owner writes from a group the bot does not know yet (for example the admin group got a new id
         # after becoming a supergroup): stay and tell the id instead of leaving.
         if (raw.get("text") or "").startswith(("/chatid", "/id", "/start")) or raw.get("new_chat_members"):
-            await bot.send_message(chat_id, "🆔 ID этой группы: <code>%s</code>\nЧтобы сделать её админ-группой, поставьте в .env:\n<code>ADMIN_CHAT_ID=%s</code> и нажмите Restart." % (chat_id, chat_id))
+            await bot.send_message(chat_id, "🆔 ID этой группы: <code>%s</code>\nЧтобы сделать её админ-группой, поставьте в .env:\n<code>ADMIN_CHAT_ID=%s</code>\n"
+                                            "Чтобы сюда приходили обращения в поддержку:\n<code>SUPPORT_CHAT_ID=%s</code>\nи нажмите Restart." % (chat_id, chat_id, chat_id))
         return
     if admin.CHAT and chat_id != admin.CHAT:
         # The bot works in one group only: the admin group. Any other group it leaves at once.

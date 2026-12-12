@@ -68,6 +68,9 @@ settings = Settings()
 _admin = (os.getenv("ADMIN_CHAT_ID") or "").strip().strip("\"'").replace(" ", "")
 if _admin.lstrip("-").isdigit():
     object.__setattr__(settings, "admin_chat_id", int(_admin))
+# Optional separate group for support tickets; without it they go to the admin group.
+_sup = (os.getenv("SUPPORT_CHAT_ID") or "").strip().strip("\"'").replace(" ", "")
+SUPPORT_CHAT_ID: int | None = int(_sup) if _sup.lstrip("-").isdigit() else None
 
 # Railway/Heroku give postgres:// URLs; SQLAlchemy async needs the asyncpg driver.
 # Railway/Render/Neon give postgres:// URLs with libpq options; asyncpg needs its own driver name

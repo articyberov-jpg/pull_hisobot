@@ -1039,7 +1039,7 @@ async def support_history(user=Depends(current_user)):
     uid = svc.real_of(user).id  # the person's own support chat, also inside a shared budget
     msgs = await support.history(uid)
     await support.mark_seen(uid)
-    return {"messages": msgs, "enabled": bool(admin.CHAT)}
+    return {"messages": msgs, "enabled": bool(admin.sup_chat())}
 
 
 def _uid_only(x_telegram_init_data: str = Header(default=""), x_app_token: str = Header(default="")) -> int:
@@ -1104,7 +1104,7 @@ async def window_open(body: WindowIn, user=Depends(current_user)):
 @router.post("/support")
 async def support_send(body: SupportIn, user=Depends(current_user)):
     from . import admin, support
-    if not admin.CHAT:
+    if not admin.sup_chat():
         raise HTTPException(503, "support off")
     text = body.text.strip()
     uid = svc.real_of(user).id
@@ -1117,13 +1117,13 @@ async def support_send(body: SupportIn, user=Depends(current_user)):
         if not text:
             raise HTTPException(400, "nothing to send")
         try:
-            await admin.send(_bot(), support.ticket_head(svc.real_of(user), text, "📱 🤖→👤 после ответа ассистента"))
+            await admin.send_support(_bot(), support.ticket_head(svc.real_of(user), text, "📱 🤖→👤 после ответа ассистента"))
         except Exception as e:
             raise HTTPException(502, f"send failed: {e}")
         return {"ok": True}
     await support.save(uid, text, False)
     try:
-        await admin.send(_bot(), support.ticket_head(svc.real_of(user), text, "📱 из приложения"))
+        await admin.send_support(_bot(), support.ticket_head(svc.real_of(user), text, "📱 из приложения"))
     except HTTPException:
         raise
     except Exception as e:

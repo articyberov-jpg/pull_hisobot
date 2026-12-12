@@ -36,6 +36,48 @@ async def send(bot: Bot, text: str) -> None:
         await bot.send_message(CHAT, text)
 
 
+from .config import SUPPORT_CHAT_ID
+SUP: int | None = SUPPORT_CHAT_ID  # separate support group, if set
+
+
+def sup_chat() -> int | None:
+    """Where support tickets go: the support group, or the admin group when there is none."""
+    return SUP or CHAT
+
+
+async def send_support(bot: Bot, text: str) -> None:
+    global SUP
+    if not SUP:
+        await send(bot, text)
+        return
+    try:
+        await bot.send_message(SUP, text)
+    except TGError as e:
+        new = e.params.get("migrate_to_chat_id")
+        if not new:
+            raise
+        log.warning("support group moved to %s: set SUPPORT_CHAT_ID=%s in .env", new, new)
+        await sup_moved(int(new))
+        await bot.send_message(SUP, text)
+
+
+async def sup_moved(new_id: int) -> None:
+    global SUP
+    SUP = new_id
+    try:
+        from .db import KV, Session
+        async with Session() as s:
+            row = await s.get(KV, "support_chat_moved")
+            val = json.dumps({"from": SUPPORT_CHAT_ID, "to": new_id})
+            if row:
+                row.value = val
+            else:
+                s.add(KV(key="support_chat_moved", value=val))
+            await s.commit()
+    except Exception as e:
+        log.warning("could not store the new support group id: %s", e)
+
+
 async def moved(new_id: int) -> None:
     """The admin group became a supergroup: use the new id now and after restarts, even before .env is updated."""
     global CHAT
@@ -64,6 +106,13 @@ async def load_moved() -> None:
             d = json.loads(row.value)
             if d.get("from") == settings.admin_chat_id and d.get("to"):
                 CHAT = int(d["to"])
+        global SUP
+        async with Session() as s:
+            row = await s.get(KV, "support_chat_moved")
+        if row and SUPPORT_CHAT_ID:
+            d = json.loads(row.value)
+            if d.get("from") == SUPPORT_CHAT_ID and d.get("to"):
+                SUP = int(d["to"])
     except Exception as e:
         log.info("admin group id check skipped: %s", e)
 
