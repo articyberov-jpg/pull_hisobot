@@ -1480,6 +1480,7 @@ function openLook() {
 }
 let SUP_TIMER = null;
 function openSupport() {
+  document.getElementById("notice")?.classList.remove("show");
   openSheet(`<div class="adv-head"><div class="adv-ico" style="background:linear-gradient(135deg,#22C55E,#0EA5E9)">💬</div><div><div class="sheet-title" style="margin:0">${L("sup_title")}</div>
       <div class="muted" style="font-size:13px">${L("sup_hint")}</div></div></div>
     <div id="sup-log" class="adv-log sup-log"><div class="empty"><div class="spinner"></div></div></div>
