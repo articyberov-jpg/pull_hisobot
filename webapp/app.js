@@ -527,14 +527,19 @@ function showNotice(text, onTap) {
   el.textContent = text; el.onclick = () => { el.classList.remove("show"); haptic(); onTap?.(); };
   el.classList.add("show"); clearTimeout(showNotice.t); showNotice.t = setTimeout(() => el.classList.remove("show"), 8000);
 }
-let POLL_BUSY = false, POLL_AT = 0;
+let POLL_BUSY = false, POLL_AT = 0, PING_OK = 0, PING_ERR = "";
+const BUILD = (document.querySelector('script[src*="/static/app.js"]')?.src.match(/v=(\d+)/) || [])[1] || "?";
+function pingInfo() {  // shown small in the Profile footer: which build is loaded and whether live checks work
+  const ago = PING_OK ? Math.round((Date.now() - PING_OK) / 1000) + "s" : "—";
+  return `b${BUILD} · ⟳ ${PING_ERR ? "⚠️ " + esc(PING_ERR) : ago}`;
+}
 async function pollUpdates() {
   if (WIN_GONE || POLL_BUSY) return;
   // a covered or background window still checks, just less often: the badge is ready when you look
-  if (document.hidden && Date.now() - POLL_AT < 30000) return;
+  if (document.hidden && !document.hasFocus() && Date.now() - POLL_AT < 30000) return;
   POLL_BUSY = true; POLL_AT = Date.now();
   try {
-    const r = await api("/api/ping");
+    const r = await api("/api/ping"); PING_OK = Date.now(); PING_ERR = "";
     if (r.win && r.win !== WIN_ID) { windowTaken(); return; }
     if (document.getElementById("sup-log")) { SUP_LAST = 0; const bd = document.getElementById("sup-badge"); if (bd) { bd.hidden = true; bd.parentElement.classList.remove("has"); } }
     else setSupBadge(r.unread);
@@ -543,7 +548,8 @@ async function pollUpdates() {
     // busy (an open window, typing, selecting): keep the old version so the refresh happens on the next check
     if (document.body.classList.contains("sheet-open") || document.activeElement?.matches?.("input,textarea") || SEL.on) return;
     DATA_VER = r.ver; render();
-  } catch (e) {} finally { POLL_BUSY = false; }
+  } catch (e) { PING_ERR = String(e.message || e).slice(0, 40); }
+  finally { POLL_BUSY = false; const pi = document.getElementById("ping-info"); if (pi) pi.innerHTML = pingInfo(); }
 }
 function startSupPoll() {
   clearInterval(SUP_POLL);
@@ -1659,7 +1665,7 @@ async function renderProfile() {
     </div>
     <button class="danger-link" data-go="delete">🗑 ${L("delete_data")}</button>
     <div class="thanks">${L("thanks")} <span class="heart">💜</span></div>
-    <div class="foot">Pulim Hisobot · ${L("version")} 1.4.0</div>`;
+    <div class="foot">Pulim Hisobot · ${L("version")} 1.4.0 · <span id="ping-info">${pingInfo()}</span></div>`;
   api("/api/stats").then((st) => {
     if (!$("#st-since")) return;
     $("#st-since").textContent = st.since ? st.since.split("-").reverse().join(".") : "—";
