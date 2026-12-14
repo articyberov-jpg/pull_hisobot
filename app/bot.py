@@ -671,6 +671,19 @@ async def on_photo(m: Message):
 
 # ---------- scheduled reports ----------
 
+async def _once(key: str, value: str) -> bool:
+    """True the first time `value` is seen for `key`, also across restarts (stored in the database).
+    Without it a server restart on Monday sent the weekly review again."""
+    from .support import _kv
+    try:
+        if await _kv(key) == value:
+            return False
+        await _kv(key, value)
+    except Exception:
+        log.exception("once %s", key)
+    return True
+
+
 async def report_loop(bot: Bot):
     """Daily report at each user's own time (Profile → report time), weekly report on Sundays."""
     sent: dict[int, str] = {}  # user id -> date of the last report
@@ -690,6 +703,8 @@ async def report_loop(bot: Bot):
             if not (0 <= minutes_now - (hh * 60 + mm) < 30):
                 continue
             sent[user.id] = today
+            if not await _once(f"rep:{user.id}", today):
+                continue
             try:
                 if user.daily_report and await svc.today_spent(svc.data_uid(user)):
                     await bot.send_message(user.id, await svc.report_text(svc.data_uid(user), user.lang, "day"))
@@ -704,20 +719,23 @@ async def report_loop(bot: Bot):
             except Exception as e:  # blocked bot, deleted account...
                 log.info("report to %s failed: %s", user.id, e)
             await asyncio.sleep(0.05)
+        # Each job runs once a day; the date is also kept in the database, so a restart does not repeat it.
         if now.weekday() == 0 and now.hour >= 10 and adv_sent != today:  # Monday: weekly review for Pro users
             adv_sent = today
-            try:
-                from . import advisor
-                await advisor.weekly(bot)
-            except Exception:
-                log.exception("weekly advisor failed")
+            if await _once("loop:advisor", today):
+                try:
+                    from . import advisor
+                    await advisor.weekly(bot)
+                except Exception:
+                    log.exception("weekly advisor failed")
         if now.hour >= 9 and rec_checked != today:  # regular payments: record today's, remind about tomorrow's
             rec_checked = today
-            try:
-                from . import recurring
-                await recurring.run(bot)
-            except Exception:
-                log.exception("recurring failed")
+            if await _once("loop:recurring", today):
+                try:
+                    from . import recurring
+                    await recurring.run(bot)
+                except Exception:
+                    log.exception("recurring failed")
         if 10 <= now.hour < 21 and pro_checked != now.strftime("%Y-%m-%d %H"):  # Pro ends tomorrow / has ended
             pro_checked = now.strftime("%Y-%m-%d %H")
             try:
@@ -726,11 +744,12 @@ async def report_loop(bot: Bot):
                 log.exception("pro notices failed")
         if now.hour == 10 and reminded_debts != today:  # debts due tomorrow / today, once a day at 10:00
             reminded_debts = today
-            try:
-                from . import goals
-                await goals.remind_debts(bot)
-            except Exception:
-                log.exception("debt reminders failed")
+            if await _once("loop:debts", today):
+                try:
+                    from . import goals
+                    await goals.remind_debts(bot)
+                except Exception:
+                    log.exception("debt reminders failed")
         await asyncio.sleep(30)
 
 
