@@ -85,6 +85,18 @@ async def _kv(key: str, value: str | None = None) -> str:
         return value
 
 
+async def once(key: str, value: str) -> bool:
+    """True the first time `value` is seen for `key`, also across restarts (kept in the database).
+    Scheduled jobs use it so that a server restart does not send the same report again."""
+    try:
+        if await _kv(key) == value:
+            return False
+        await _kv(key, value)
+    except Exception:
+        logging.getLogger(__name__).exception("once %s", key)
+    return True
+
+
 async def try_ai(uid: int, text: str, lang: str) -> str | None:
     """Ask the assistant first. On an answer: both sides go to the history, the question waits for
     "call a specialist". None: a person should handle it."""

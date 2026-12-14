@@ -672,16 +672,8 @@ async def on_photo(m: Message):
 # ---------- scheduled reports ----------
 
 async def _once(key: str, value: str) -> bool:
-    """True the first time `value` is seen for `key`, also across restarts (stored in the database).
-    Without it a server restart on Monday sent the weekly review again."""
-    from .support import _kv
-    try:
-        if await _kv(key) == value:
-            return False
-        await _kv(key, value)
-    except Exception:
-        log.exception("once %s", key)
-    return True
+    from .support import once
+    return await once(key, value)
 
 
 async def report_loop(bot: Bot):

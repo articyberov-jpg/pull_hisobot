@@ -200,11 +200,13 @@ async def weekly_loop(bot: Bot) -> None:
         now = svc.local_now()
         if checked_on != now.date() and (now.hour * 60 + now.minute) >= hh * 60 + mm:
             checked_on = now.date()
+            from .support import once
+            first = await once("loop:admin_daily", now.date().isoformat())  # not again after a restart
             try:
                 await check_milestones(bot)
             except Exception as e:
                 log.warning("milestone check failed: %s", e)
-            if os.getenv("ADMIN_DAILY", "1") != "0":
+            if first and os.getenv("ADMIN_DAILY", "1") != "0":
                 try:
                     from .admin_extra import daily_text
                     await send(bot, await daily_text())
@@ -212,8 +214,10 @@ async def weekly_loop(bot: Bot) -> None:
                     log.warning("admin daily summary failed: %s", e)
         if now.weekday() == 0 and sent_on != now.date() and 0 <= (now.hour * 60 + now.minute) - (hh * 60 + mm) < 30:
             sent_on = now.date()
+            from .support import once
             try:
-                await send(bot, await weekly_text())
+                if await once("loop:admin_weekly", now.date().isoformat()):
+                    await send(bot, await weekly_text())
             except Exception as e:
                 log.warning("admin weekly report failed: %s", e)
         await asyncio.sleep(60)
