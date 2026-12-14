@@ -265,8 +265,9 @@ async def add_entry(body: EntryIn, user=Depends(current_user)):
     sub = await _valid_sub(user.id, body.category_id, body.subcategory_id)
     e = await svc.create_entry(user.id, body.kind, body.amount, body.category_id, body.account_id,
                                body.description.strip()[:200], body.date, subcategory_id=sub)
-    from . import streaks
+    from . import streaks, budget_alerts
     st = await streaks.after_save(_bot_soft(), user)
+    await budget_alerts.check(_bot_soft(), user, [e])
     return {**entry_json(e), "streak": {"days": st["days"], "milestone": st.get("milestone")} if st else None}
 
 

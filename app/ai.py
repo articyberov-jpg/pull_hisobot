@@ -339,6 +339,9 @@ async def parse_text(text: str, today: date, custom=(), lang: str = "ru", defaul
                      use_ai: bool = True) -> list[ParsedEntry]:
     if _gemini() is None or not use_ai:
         return rule_parse(text, today, default_cur)
+    simple = simple_parse(text, today, custom, default_cur)
+    if simple:  # "обед 45к", "такси 30 000": no need to wait for the AI or spend its quota
+        return simple
     try:
         return await _ask([f"User message: {text}"], today, list(custom), "text", lang, default_cur)
     except AIError:
@@ -583,6 +586,33 @@ def _currency_of(text: str) -> str:
     if "₽" in low or re.search(r"\b(rub|руб\w*|rubl\w*)", low):
         return "RUB"
     return "UZS"
+
+
+_NOT_SIMPLE = re.compile(r"(долг|qarz|верн|qaytar|отлож|копил|jamg'ar|цел[ьи]|maqsad|перев[её]л|o'tkaz|с карты на|"
+                         r"kartadan kartaga|снял|yechib|курс|kurs|\$|€|₽|доллар|dollar|евро|euro|руб|позавчера|"
+                         r"\d{1,2}[./]\d{1,2}|январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр|"
+                         r"yanvar|fevral|aprel|iyun|iyul|avgust|sentabr|oktabr|noyabr|dekabr|\bи\b|\bva\b|,|;|\n)", re.I)
+
+
+def simple_parse(text: str, today: date, custom=(), default_cur: str = "UZS") -> list[ParsedEntry] | None:
+    """One clear record ("обед 45к", "taksi 30 000", "зарплата 8 млн") read by the rules alone, or None for the AI.
+    Anything with several items, dates, currencies, transfers, debts or a custom category name goes to the AI."""
+    t = (text or "").strip()
+    if not t or len(t) > 60 or len(t.split()) > 5 or default_cur != "UZS" or _NOT_SIMPLE.search(t):
+        return None
+    low = t.lower()
+    if any(name and name.lower() in low for _kind, name in custom):
+        return None
+    if len(_AMOUNT_RE.findall(t)) != 1:
+        return None
+    items = rule_parse(t, today, default_cur)
+    if len(items) != 1:
+        return None
+    e = items[0]
+    key, strength = _guess(t, e.kind)
+    if e.currency != "UZS" or e.category in ("other", "other_in") or strength < 3 or not e.description:
+        return None
+    return items
 
 
 def rule_parse(text: str, today: date, default_cur: str = "UZS") -> list[ParsedEntry]:

@@ -149,8 +149,12 @@ async def _save_and_reply(m: Message, status: Message, user, items, source: str,
         return
     await status.edit_text(await entries_text(user.id, entries, user.lang, transcript) + note,
                            reply_markup=entry_keyboard(entries, user.lang))
-    from . import streaks
+    from . import streaks, budget_alerts
     await streaks.after_save(m._bot, user)
+    await budget_alerts.check(m._bot, user, entries)
+    if source == "text":
+        from . import quick
+        await quick.maybe_refresh(m, user)
 
 
 # ---------- commands ----------
@@ -176,7 +180,9 @@ async def cmd_start(m: Message):
     if created:  # first the language, then the welcome in that language (cb_lang)
         await m.answer("🇺🇿 Tilni tanlang\n🇷🇺 Выберите язык", reply_markup=lang_keyboard())
         return
-    await m.answer(t("welcome", user.lang, name=u.first_name or ""), reply_markup=main_keyboard(user.lang, user.id))
+    from . import quick
+    kb, _ = await quick.for_user(await _user(m))
+    await m.answer(t("welcome", user.lang, name=u.first_name or ""), reply_markup=kb)
 
 
 async def cb_family(c: CallbackQuery):
@@ -217,9 +223,16 @@ async def cb_lang(c: CallbackQuery):
     await c.answer()
 
 
+async def cmd_quick(m: Message):
+    from . import quick
+    await quick.cmd_quick(m, await _user(m))
+
+
 async def cmd_help(m: Message):
     user = await _user(m)
-    await m.answer(t("help", user.lang))
+    from . import quick
+    kb, _ = await quick.for_user(user)
+    await m.answer(t("help", user.lang), reply_markup=kb)
     rows = [[(t("btn_tutorial", user.lang), "vid:" + user.lang)], [(t("support_btn", user.lang), "sup:start")]]
     if settings.webapp_url:
         rows.insert(1, [(t("open_app", user.lang), open_app_action(user.id))])
@@ -542,6 +555,12 @@ def _is_question(text: str) -> bool:
 
 async def on_text(m: Message):
     user = await _user(m)
+    from . import reply_edit
+    try:
+        if await reply_edit.handle(m, user):  # a reply to "✅ saved": "45к", "кафе", "наличными", "удали"
+            return
+    except Exception:
+        log.exception("reply edit failed")
     from . import smalltalk
     small = smalltalk.reply(m.text or "", user.lang)  # "привет", "как дела?", "rahmat", jokes, weather...
     if small:
@@ -705,7 +724,7 @@ async def setup_bot(bot: Bot):
     cmds = [("start", "Boshlash / Начать"), ("today", "Bugun / Сегодня"), ("week", "Hafta / Неделя"),
             ("month", "Oy / Месяц"), ("balance", "Balans / Баланс"), ("undo", "Bekor qilish / Отменить"),
             ("ask", "AI'dan so'rash / Спросить ИИ"), ("advice", "Haftalik tahlil / Разбор недели"),
-            ("lang", "Til / Язык"), ("pro", "Pro"), ("support", "Yordam xizmati / Поддержка"), ("aicheck", "AI tekshiruvi / Проверка AI"), ("help", "Yordam / Помощь")]
+            ("quick", "Tez xarajatlar / Частые траты"), ("lang", "Til / Язык"), ("pro", "Pro"), ("support", "Yordam xizmati / Поддержка"), ("aicheck", "AI tekshiruvi / Проверка AI"), ("help", "Yordam / Помощь")]
     await bot.call("setMyCommands", commands=[{"command": c, "description": d} for c, d in cmds])
     if settings.webapp_url:
         await bot.call("setChatMenuButton", menu_button={"type": "web_app", "text": "Hisobot",
@@ -966,7 +985,8 @@ async def cmd_emoji(m: Message):
 
 COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd_today, "week": cmd_week,
             "month": cmd_month, "ask": cmd_ask, "advice": cmd_advice, "balance": cmd_balance, "aicheck": cmd_aicheck, "undo": cmd_undo,
-            "resetpin": cmd_resetpin, "pro": cmd_pro, "support": cmd_support, "emoji": cmd_emoji}
+            "resetpin": cmd_resetpin, "pro": cmd_pro, "support": cmd_support, "emoji": cmd_emoji,
+            "quick": cmd_quick}
 BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}

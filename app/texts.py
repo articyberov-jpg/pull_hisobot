@@ -174,9 +174,10 @@ T = {
             "<b>9. Buyruqlar</b>\n"
             "/today · /week · /month — hisobot\n"
             "/balance — balans · /undo — oxirgi yozuvni bekor qilish\n"
+            "/quick — tez-tez xarajatlar tugmalari\n"
             "👑 Pro: /ask — AI'dan xarajatlar haqida so'rash · /advice — hafta tahlili\n"
             "/pro — Pro · /lang — til · /support — yordam xizmati\n\n"
-            "💡 Xato bo'ldimi? Yozuv ostidagi 🗑 yoki /undo."
+            "💡 Xato bo'ldimi? Bot xabariga javob yozing: «55k», «taksi», «naqd», «kecha» yoki «o'chir»."
         ),
         "ru": (
             "📘 <b>Pulim Hisobot — инструкция (1/2): бот</b>\n\n"
@@ -199,9 +200,10 @@ T = {
             "<b>9. Команды</b>\n"
             "/today · /week · /month — отчёт\n"
             "/balance — баланс · /undo — отменить последнюю запись\n"
+            "/quick — кнопки частых трат\n"
             "👑 Pro: /ask — спросить ИИ о своих тратах · /advice — разбор недели\n"
             "/pro — Pro · /lang — язык · /support — поддержка\n\n"
-            "💡 Ошиблись? Нажмите 🗑 под записью или /undo."
+            "💡 Ошиблись? Ответьте на сообщение бота: «55к», «такси», «наличными», «вчера» или «удали»."
         ),
     },
     "help_app": {
