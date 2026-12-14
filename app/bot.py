@@ -435,7 +435,8 @@ async def cb_category_menu(c: CallbackQuery):
         return
     cats = await svc.categories(user.id, e.kind)
     buttons = [(f"{x.icon} {category_name(x, user.lang)}", f"setcat:{eid}:{x.id}") for x in cats]
-    await c.message.edit_reply_markup(reply_markup=inline([buttons[i:i + 2] for i in range(0, len(buttons), 2)]))
+    rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)] + [[back_button(user.lang, e.batch)]]
+    await c.message.edit_reply_markup(reply_markup=inline(rows))
     await c.answer(t("choose_category", user.lang))
 
 
@@ -454,6 +455,9 @@ async def cb_account_menu(c: CallbackQuery):
     accs = await svc.accounts(user.id)
     rows = [[(("💵 " if a.kind == "cash" else "💳 ") + svc.account_label(a, user.lang), f"setacc:{eid}:{a.id}")]
             for a in accs]
+    e = await svc.get_entry(user.id, eid)
+    if e:
+        rows.append([back_button(user.lang, e.batch)])
     await c.message.edit_reply_markup(reply_markup=inline(rows))
     await c.answer(t("choose_account", user.lang))
 
@@ -465,6 +469,19 @@ async def cb_set_account(c: CallbackQuery):
     if e:
         await c.message.edit_text(await entries_text(user.id, [e], user.lang), reply_markup=entry_keyboard([e], user.lang))
     await c.answer("✅")
+
+
+def back_button(lang: str, batch: str | None) -> tuple:
+    return ("‹ " + ("Назад" if lang == "ru" else "Orqaga"), f"back:{batch}")
+
+
+async def cb_back(c: CallbackQuery):
+    """‹ Назад from the category / card list: the record's own buttons again."""
+    user = await _user(c)
+    entries = await _batch_entries(user.id, c.data.split(":", 1)[1])
+    if entries:
+        await c.message.edit_reply_markup(reply_markup=entry_keyboard(entries, user.lang))
+    await c.answer()
 
 
 async def _batch_entries(uid: int, batch: str) -> list[Entry]:
@@ -487,6 +504,7 @@ async def cb_pay(c: CallbackQuery):
         if len(cards) > 1:
             rows = [[(f"💳 {svc.account_label(a, user.lang)}" + (" ⭐" if a.is_default else ""), f"pay:{batch}:{a.id}")]
                     for a in cards]
+            rows.append([back_button(user.lang, batch)])
             await c.message.edit_reply_markup(reply_markup=inline(rows))
             await c.answer(t("choose_account", user.lang))
             return
@@ -499,9 +517,14 @@ async def cb_pay(c: CallbackQuery):
     if not acc or not entries:
         await c.answer()
         return
+    from sqlalchemy import update
+    from .db import Session
+    async with Session() as s:  # one query for the whole message instead of one per record
+        await s.execute(update(Entry).where(Entry.user_id == user.id, Entry.batch == batch, Entry.deleted_at.is_(None))
+                        .values(account_id=acc.id))
+        await s.commit()
     for e in entries:
-        await svc.update_entry(user.id, e.id, account_id=acc.id)
-    entries = await _batch_entries(user.id, batch)
+        e.account_id = acc.id
     first = (c.message.text or "").split("\n", 1)[0]
     transcript = first[1:].strip() if first.startswith("🎤") else ""
     await c.message.edit_text(await entries_text(user.id, entries, user.lang, transcript),
@@ -990,7 +1013,8 @@ COMMANDS = {"start": cmd_start, "lang": cmd_lang, "help": cmd_help, "today": cmd
 BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", cmd_month),
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}
-CALLBACKS = [("rec:", cb_recurring), ("trial:", cb_trial), ("sup:", cb_support), ("vid:", cb_tutorial), ("fam:", cb_family), ("bc:", admin.cb_broadcast), ("inact:", _cb_inactive), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
+FAST_CALLBACKS = {"back:", "pay:", "delb:", "del:", "setcat:", "cat:", "setacc:", "acc:"}
+CALLBACKS = [("back:", cb_back), ("rec:", cb_recurring), ("trial:", cb_trial), ("sup:", cb_support), ("vid:", cb_tutorial), ("fam:", cb_family), ("bc:", admin.cb_broadcast), ("inact:", _cb_inactive), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
              ("cat:", cb_category_menu), ("setacc:", cb_set_account), ("acc:", cb_account_menu)]
 
 
@@ -1000,6 +1024,8 @@ async def handle_update(bot: Bot, update: dict):
             c = CallbackQuery(bot, update["callback_query"])
             for prefix, fn in CALLBACKS:
                 if (c.data or "").startswith(prefix):
+                    if prefix in FAST_CALLBACKS:  # stop the spinner first, the message updates right after
+                        await c.answer()
                     await fn(c)
                     return
             await c.answer()

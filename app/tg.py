@@ -160,6 +160,11 @@ class CallbackQuery(Obj):
         self.message = Message(bot, data.get("message"))
 
     async def answer(self, text: str | None = None):
+        """Stops the button's spinner. The first call wins: the dispatcher answers at once (so the button
+        feels instant on phones), and the handler's later answer with a toast text is then skipped."""
+        if getattr(self, "_answered", False):
+            return
+        self._answered = True
         try:
             await self._bot.call("answerCallbackQuery", callback_query_id=self._d["id"], text=text)
         except TGError:
