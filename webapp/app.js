@@ -2541,6 +2541,7 @@ async function boot() {
   else go(S.tab);
   if (OPEN === "pro") { OPEN = ""; openPro(); }
   if (OPEN === "advisor") { OPEN = ""; openAdvisor(); }
+  if (OPEN === "add") { OPEN = ""; openEntrySheet(null, "expense"); }
   if (OPEN === "recurring") { OPEN = ""; openRecurring(); }
 }
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { haptic(); go(b.dataset.tab); });

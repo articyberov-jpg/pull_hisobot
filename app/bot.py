@@ -52,6 +52,32 @@ def advisor_keyboard(lang: str, user_id: int) -> dict:
     return inline([[(t("btn_advisor", lang), web_app(apptoken.link(user_id) + "&open=advisor"))]])
 
 
+REMINDERS = {
+    "ru": ["🌙 Добрый вечер! Если сегодня были траты, напишите их одним сообщением, например «обед 45к, такси 20к». Это займёт пару секунд 🙂",
+           "📝 Небольшое напоминание: сегодня записей пока нет. Если что-то покупали, просто напишите или скажите голосом.",
+           "✨ Как прошёл день? Если были расходы, запишите их сейчас, пока всё свежо в памяти.",
+           "💡 Чтобы отчёт за месяц был точным, не забудьте записать сегодняшние траты. Можно одним сообщением.",
+           "🙌 Вечерняя минутка для финансов: если сегодня что-то тратили, запишите это здесь."],
+    "uz": ["🌙 Xayrli kech! Bugun xarajatlar bo'lgan bo'lsa, bitta xabar bilan yozing, masalan «tushlik 45k, taksi 20k». Bir necha soniya oladi 🙂",
+           "📝 Kichik eslatma: bugun hali yozuv yo'q. Biror narsa xarid qilgan bo'lsangiz, yozing yoki ovozli xabar yuboring.",
+           "✨ Kuningiz qanday o'tdi? Xarajatlar bo'lgan bo'lsa, hammasi yodingizda turganda hozir yozib qo'ying.",
+           "💡 Oylik hisobot aniq bo'lishi uchun bugungi xarajatlarni yozishni unutmang. Bitta xabar bilan ham bo'ladi.",
+           "🙌 Moliya uchun kechki daqiqa: bugun nimadir sarflagan bo'lsangiz, shu yerga yozing."],
+}
+
+
+def reminder_text(lang: str, day) -> str:
+    """The evening nudge: polite, and a different wording each day."""
+    opts = REMINDERS["ru" if lang == "ru" else "uz"]
+    return opts[day.toordinal() % len(opts)]
+
+
+def reminder_keyboard(lang: str, user_id: int) -> dict | None:
+    if not settings.webapp_url:
+        return None
+    return inline([[(t("reminder_btn", lang), web_app(apptoken.link(user_id) + "&open=add"), "success")]])
+
+
 def lang_keyboard() -> dict:
     return inline([[("🇺🇿 O'zbekcha", "lang:uz"), ("🇷🇺 Русский", "lang:ru")]])
 
@@ -705,7 +731,8 @@ async def report_loop(bot: Bot):
                     from . import streaks
                     st = await streaks.info(user.id, svc.data_uid(user))
                     if not st["today"] and st["last"] and (now.date() - st["last"]).days <= 14:
-                        await bot.send_message(user.id, t("daily_reminder", user.lang) + streaks.keep_line(st["days"], user.lang))
+                        await bot.send_message(user.id, reminder_text(user.lang, now.date()) + streaks.keep_line(st["days"], user.lang),
+                                               reminder_keyboard(user.lang, user.id))
                 if user.weekly_report and now.weekday() == 6:
                     await bot.send_message(user.id, await svc.report_text(svc.data_uid(user), user.lang, "week"))
             except Exception as e:  # blocked bot, deleted account...

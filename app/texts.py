@@ -286,6 +286,7 @@ T = {
     "report_top": {"uz": "Kategoriyalar bo'yicha", "ru": "По категориям"},
     "report_forecast": {"uz": "Shu sur'atda oy oxirigacha ~{amount} sarflanadi", "ru": "При таком темпе к концу месяца уйдёт ~{amount}"},
     "balance": {"uz": "💳 <b>Hamyon va kartalarda: {amount}</b>", "ru": "💳 <b>В кошельке и на картах: {amount}</b>"},
+    "reminder_btn": {"uz": "✍️ Xarajat qo'shish", "ru": "✍️ Добавить расход"},
     "daily_reminder": {
         "uz": "📝 Bugun hech narsa yozmadingiz. Xarajatlar bo'lgan bo'lsa, bitta xabar bilan yozib qo'ying!",
         "ru": "📝 Сегодня вы ничего не записали. Если были расходы, запишите их одним сообщением!",
