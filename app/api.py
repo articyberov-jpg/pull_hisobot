@@ -143,7 +143,9 @@ async def bot_info():
 
 @router.get("/me")
 async def me(request: Request, user=Depends(current_user)):
-    info = {"id": svc.real_of(user).id, "first_name": user.first_name, "username": user.username, "lang": user.lang,
+    created = svc.real_of(user).created_at
+    info = {"id": svc.real_of(user).id, "is_new": bool(created and svc.utcnow() - svc.as_utc(created) < timedelta(days=3)),
+            "first_name": user.first_name, "username": user.username, "lang": user.lang,
             "daily_report": user.daily_report, "weekly_report": user.weekly_report, "reminders": user.reminders,
             "report_time": user.report_time or settings.daily_report_time, "theme": user.theme or "auto",
             "currency": user.currency or "UZS", "pin": bool(user.pin_hash), "bio": bool(user.pin_hash and user.bio_hash),

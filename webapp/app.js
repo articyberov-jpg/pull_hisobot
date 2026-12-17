@@ -567,6 +567,57 @@ function streakChip(st) {
   const tip = st.today ? (ru ? `Серия ${st.days} дн. подряд` : `Ketma-ket ${st.days} kun`) : (ru ? "Запишите что-нибудь сегодня, чтобы не прервать серию" : "Seriyani uzmaslik uchun bugun yozing");
   return `<button class="streak${st.today ? "" : " dim"}" id="streak" title="${esc(tip)}">🔥 ${st.days}</button>`;
 }
+// ---------- first-visit tour: a short tip next to each main button (new users only, once) ----------
+const TOUR = {
+  ru: [["#hero-track", "💰 Баланс", "Здесь видно, сколько потрачено сегодня и сколько денег осталось. Листайте вбок, чтобы увидеть каждую карту."],
+       ["#quick", "✍️ Быстрая запись", "Напишите трату своими словами, например «обед 45к». 📷 слева распознает чек, 🎤 справа запишет голосом."],
+       ["#fab", "➕ Добавить вручную", "Открывает форму: сумма, категория, карта и дата."],
+       [".actions", "🎯 Цели, долги, бюджет, карты", "Копите на цель, следите за долгами, ставьте лимиты на месяц и добавляйте свои карты."],
+       ["#adv-card", "🧠 ИИ-советник", "Задайте вопрос о своих деньгах, и советник ответит по вашим записям."],
+       ["#sup-btn", "🎧 Поддержка", "Если что-то непонятно, напишите сюда. Ответим в этом же чате."],
+       ["#tabbar", "📋 Разделы", "История всех записей, отчёт с графиками и профиль с настройками."]],
+  uz: [["#hero-track", "💰 Balans", "Bugun qancha sarflaganingiz va qancha pul qolgani shu yerda. Har bir kartani ko'rish uchun yon tomonga suring."],
+       ["#quick", "✍️ Tez yozish", "Xarajatni o'z so'zlaringiz bilan yozing, masalan «tushlik 45k». Chapdagi 📷 chekni o'qiydi, o'ngdagi 🎤 ovoz bilan yozadi."],
+       ["#fab", "➕ Qo'lda qo'shish", "Forma ochiladi: summa, kategoriya, karta va sana."],
+       [".actions", "🎯 Maqsadlar, qarzlar, byudjet, kartalar", "Maqsadga jamg'aring, qarzlarni kuzating, oylik limit qo'ying va kartalaringizni qo'shing."],
+       ["#adv-card", "🧠 AI-maslahatchi", "Pulingiz haqida savol bering, maslahatchi yozuvlaringiz asosida javob beradi."],
+       ["#sup-btn", "🎧 Yordam", "Biror narsa tushunarsiz bo'lsa, shu yerga yozing. Shu chatda javob beramiz."],
+       ["#tabbar", "📋 Bo'limlar", "Barcha yozuvlar tarixi, grafikli hisobot va sozlamalar bilan profil."]],
+};
+function maybeTour() {
+  if (!S.me?.user?.is_new || localStorage.getItem("tour_done") === "1" || document.body.classList.contains("sheet-open")) return;
+  const lang = S.me.user.lang === "ru" ? "ru" : "uz";
+  const steps = TOUR[lang].filter(([sel]) => document.querySelector(sel));
+  if (!steps.length) return;
+  const words = lang === "ru" ? ["Далее", "Пропустить", "Понятно"] : ["Keyingi", "O'tkazish", "Tushunarli"];
+  const ov = document.createElement("div"); ov.id = "tour";
+  ov.innerHTML = `<div class="tour-hole"></div><div class="tour-tip"><b></b><p></p><div class="tour-row"><span class="tour-n"></span><button class="tour-skip"></button><button class="tour-next"></button></div></div>`;
+  document.body.appendChild(ov);
+  const hole = ov.querySelector(".tour-hole"), tip = ov.querySelector(".tour-tip");
+  let i = 0;
+  const end = () => { localStorage.setItem("tour_done", "1"); ov.remove(); window.removeEventListener("resize", show); };
+  function show() {
+    const [sel, title, text] = steps[i];
+    const el = document.querySelector(sel);
+    if (!el) { end(); return; }
+    el.scrollIntoView({ block: "center", behavior: "instant" });
+    const r = el.getBoundingClientRect(), pad = 6;
+    Object.assign(hole.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
+    tip.querySelector("b").textContent = title; tip.querySelector("p").textContent = text;
+    ov.querySelector(".tour-n").textContent = `${i + 1}/${steps.length}`;
+    ov.querySelector(".tour-skip").textContent = words[1];
+    ov.querySelector(".tour-skip").hidden = i === steps.length - 1;
+    ov.querySelector(".tour-next").textContent = i === steps.length - 1 ? words[2] : words[0];
+    const below = r.bottom + 14 + 150 < innerHeight;
+    tip.style.top = below ? r.bottom + 14 + "px" : "";
+    tip.style.bottom = below ? "" : innerHeight - r.top + 14 + "px";
+  }
+  ov.querySelector(".tour-next").onclick = () => { haptic(); if (++i >= steps.length) end(); else show(); };
+  ov.querySelector(".tour-skip").onclick = end;
+  window.addEventListener("resize", show);
+  show();
+}
+
 async function renderHome() {
   const v = $("#view");
   const pre = S.preSum; S.preSum = null;
@@ -604,6 +655,7 @@ async function renderHome() {
     <div class="section-title">${L("rates")}</div>
     <div class="card rates" id="rates"><div class="row"><div class="spinner"></div></div></div>`;
   bindEntryRows($("#recent"), sum.recent);
+  setTimeout(maybeTour, 600);
   const track = $("#hero-track");
   if (track && heroAccs.length) {
     const dots = [...document.querySelectorAll("#hero-dots span")];
