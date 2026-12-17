@@ -16,10 +16,10 @@ CATS = [("food", "🛒"), ("cafe", "🍽"), ("transport", "🚕"), ("utilities",
 NAMES = {"food": ("Oziq-ovqat", "Продукты"), "cafe": ("Ovqatlanish", "Питание"), "transport": ("Transport", "Транспорт"),
          "utilities": ("Kommunal", "Коммуналка"), "home": ("Uy-ro'zg'or", "Дом и быт"), "other": ("Boshqa", "Другое")}
 TXT = {
-    "invite": {"ru": "👋 Запишем ваш первый расход?\n\nНа что сегодня ушло больше всего? Нажмите кнопку и напишите сумму, "
-                     "или просто отправьте сообщение «обед 35 тысяч» 👇",
-               "uz": "👋 Birinchi xarajatingizni yozamizmi?\n\nBugun eng ko'p nimaga sarfladingiz? Tugmani bosing va summani "
-                     "yozing yoki shunchaki «tushlik 35 ming» deb yuboring 👇"},
+    "invite": {"ru": "☀️ Доброе утро! Давайте начнём вести учёт вместе.\n\nВыберите, куда ушли деньги, и укажите сумму. "
+                     "А можно сразу написать своими словами, например «такси 20к» или «продукты 150 тысяч».",
+               "uz": "☀️ Xayrli tong! Keling, hisobni birga boshlaymiz.\n\nPul nimaga ketganini tanlang va summani kiriting. "
+                     "Yoki o'z so'zlaringiz bilan yozing, masalan «taksi 20k» yoki «oziq-ovqat 150 ming»."},
     "ask": {"ru": "✍️ Сколько потратили на «{name}»? Напишите сумму, например 35 000 или 35к.",
             "uz": "✍️ «{name}» uchun qancha sarfladingiz? Summani yozing, masalan 35 000 yoki 35k."},
     "bad": {"ru": "Не нашёл сумму. Напишите только число, например 35 000.",
