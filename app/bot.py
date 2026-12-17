@@ -860,8 +860,9 @@ async def on_group_message(bot: Bot, raw: dict):
         if cmd == "panel":  # owner web panel: a private login link to the person who asked
             from . import panel, pro
             who = raw.get("from") or {}
-            if not pro.is_owner(who.get("id", 0), who.get("username")):
-                await admin.send(bot, "⛔ Панель доступна только владельцам бота.")
+            if not panel.is_panel_owner(who.get("id", 0), who.get("username")):
+                await admin.send(bot, "⛔ Панель доступна только владельцу бота (OWNER_IDS в .env).\n"
+                                      f"Ваш ID: <code>{who.get('id')}</code>")
             elif not settings.webapp_url:
                 await admin.send(bot, "Для панели нужен WEBAPP_URL в .env.")
             else:

@@ -1,7 +1,7 @@
 """Owner web panel for a PC browser (/panel): users, subscriptions, AI usage and bot settings.
 
 Login: /panel in the admin group sends the owner a private link with a signed 12-hour token. Every API call
-checks the token and that the person is still an owner (OWNER_IDS or an admin of the admin group)."""
+checks the token and that the person is listed in OWNER_IDS (admins of the admin group are not enough)."""
 import hashlib
 import hmac
 import time
@@ -30,6 +30,11 @@ def make_token(uid: int) -> str:
     return f"{payload}.{_sign(payload)}"
 
 
+def is_panel_owner(uid: int, username: str | None) -> bool:
+    """Only the people in OWNER_IDS (by id or @username), not every admin of the admin group."""
+    return uid in pro.OWNERS or bool(username and username.lower() in pro.OWNER_NAMES)
+
+
 def link(uid: int) -> str:
     return f"{settings.webapp_url}/panel#t={make_token(uid)}"
 
@@ -44,7 +49,7 @@ async def _owner(authorization: str = Header(default="")) -> int:
     if not ok:
         raise HTTPException(401, "login expired")
     u = await svc.get_user(int(uid))
-    if not pro.is_owner(int(uid), u.username if u else None):
+    if not is_panel_owner(int(uid), u.username if u else None):
         raise HTTPException(403, "not an owner")
     return int(uid)
 
