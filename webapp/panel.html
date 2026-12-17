@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pulim Hisobot · Панель</title>
+<style>
+  :root { --bg: #F4F2FA; --card: #fff; --text: #17142B; --hint: #8A86A0; --line: #E7E4F0; --accent: #6C47FF;
+          --good: #16A34A; --bad: #DC2626; --warn: #D97706; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121019; --card: #1C1927; --text: #EEEAF7; --hint: #9893AD; --line: #2C2839; --accent: #8F72FF; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  .layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  aside { background: var(--card); border-right: 1px solid var(--line); padding: 20px 12px; position: sticky; top: 0; height: 100vh; }
+  aside h1 { font-size: 16px; margin: 0 10px 20px; }
+  aside h1 small { display: block; color: var(--hint); font-weight: 400; font-size: 12px; }
+  nav button { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--text); font: inherit;
+               padding: 10px 12px; border-radius: 10px; cursor: pointer; margin-bottom: 2px; }
+  nav button:hover { background: var(--bg); }
+  nav button.on { background: var(--accent); color: #fff; font-weight: 600; }
+  main { padding: 24px 28px; max-width: 1400px; }
+  h2 { margin: 0 0 16px; font-size: 22px; }
+  h3 { margin: 0 0 10px; font-size: 15px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .stat small { color: var(--hint); display: block; }
+  .stat b { font-size: 26px; display: block; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--hint); font-size: 12px; }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+  .bars { display: flex; align-items: flex-end; gap: 2px; height: 140px; border-bottom: 1px solid var(--line); position: relative; }
+  .bars div { flex: 1; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 1px; position: relative; }
+  .bars div:hover { opacity: .75; }
+  .bars div:hover::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+                           background: var(--text); color: var(--bg); padding: 4px 8px; border-radius: 6px; white-space: nowrap; font-size: 12px; z-index: 2; }
+  .axis { display: flex; justify-content: space-between; color: var(--hint); font-size: 11px; margin-top: 4px; }
+  .peak { color: var(--hint); font-size: 12px; float: right; font-weight: 400; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  input, select { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+  input[type=search] { width: 320px; }
+  button.btn { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 10px;
+               padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+  button.btn:hover { border-color: var(--accent); }
+  button.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.btn.danger { color: var(--bad); }
+  button.btn.danger:hover { border-color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--hint); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; background: var(--card); }
+  tr:last-child td { border-bottom: 0; }
+  tr.row:hover td { background: var(--bg); cursor: pointer; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12px; background: var(--bg); color: var(--hint); }
+  .tag.pro { background: #6C47FF22; color: var(--accent); font-weight: 600; }
+  .tag.owner { background: #16A34A22; color: var(--good); font-weight: 600; }
+  .tag.paid { background: #16A34A22; color: var(--good); }
+  .tag.proof { background: #D9770622; color: var(--warn); }
+  .tag.rejected { background: #DC262622; color: var(--bad); }
+  .muted { color: var(--hint); }
+  .pager { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+  #drawer { position: fixed; top: 0; right: 0; width: 420px; height: 100vh; background: var(--card); border-left: 1px solid var(--line);
+            box-shadow: -10px 0 30px rgba(0,0,0,.12); padding: 22px; overflow: auto; transform: translateX(100%); transition: transform .2s; z-index: 10; }
+  #drawer.open { transform: none; }
+  #drawer .x { float: right; }
+  dl { display: grid; grid-template-columns: 140px 1fr; gap: 8px 12px; margin: 16px 0; }
+  dt { color: var(--hint); }
+  dd { margin: 0; word-break: break-word; }
+  .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .actions .row2 { display: flex; gap: 8px; flex-wrap: wrap; }
+  .actions > button.btn { white-space: normal; text-align: left; }
+  .kv { display: grid; grid-template-columns: 240px 1fr; gap: 6px 14px; }
+  .kv div:nth-child(odd) { color: var(--hint); }
+  .settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; }
+  .ok { color: var(--good); } .no { color: var(--bad); }
+  #login { max-width: 460px; margin: 15vh auto; text-align: center; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+           padding: 10px 16px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
+  #toast.show { opacity: 1; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } aside { position: static; height: auto; } .charts { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div id="login" class="card" hidden>
+  <h2>🔒 Вход в панель</h2>
+  <p>Напишите <b>/panel</b> в админ-группе бота. Ссылка для входа придёт вам в личные сообщения и будет работать 12 часов.</p>
+</div>
+<div class="layout" id="app" hidden>
+  <aside>
+    <h1>Pulim Hisobot<small>Панель владельца</small></h1>
+    <nav>
+      <button data-p="overview" class="on">📊 Обзор</button>
+      <button data-p="users">👥 Пользователи</button>
+      <button data-p="payments">💳 Оплаты</button>
+      <button data-p="settings">⚙️ Настройки</button>
+    </nav>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="drawer"></div>
+<div id="toast"></div>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (n) => Number(n || 0).toLocaleString("ru-RU");
+const dt = (s) => s ? new Date(s).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+const d = (s) => s ? new Date(s).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
+function ago(s) {
+  if (!s) return "никогда";
+  const m = (Date.now() - new Date(s)) / 60000;
+  if (m < 60) return Math.max(1, Math.round(m)) + " мин назад";
+  if (m < 1440) return Math.round(m / 60) + " ч назад";
+  return Math.round(m / 1440) + " дн назад";
+}
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2200); }
+
+let TOKEN = "";
+const fromHash = new URLSearchParams(location.hash.slice(1)).get("t");
+if (fromHash) { sessionStorage.setItem("panel_t", fromHash); history.replaceState(null, "", location.pathname); }
+TOKEN = sessionStorage.getItem("panel_t") || "";
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json", ...(opts.headers || {}) } });
+  if (r.status === 401 || r.status === 403) { sessionStorage.removeItem("panel_t"); showLogin(); throw new Error("auth"); }
+  if (!r.ok) { toast("Ошибка: " + r.status); throw new Error(r.status); }
+  return r.json();
+}
+function showLogin() { $("#app").hidden = true; $("#login").hidden = false; }
+
+const PAGES = { overview, users, payments, settings };
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => go(b.dataset.p));
+function go(p) {
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.p === p));
+  closeDrawer(); PAGES[p]();
+}
+
+function bars(rows, key, label) {
+  const max = Math.max(1, ...rows.map((r) => r[key]));
+  return `<div class="card"><h3>${label}<span class="peak">макс. ${max} в день</span></h3>
+    <div class="bars">${rows.map((r) => `<div style="height:${(r[key] / max) * 100}%" data-tip="${r.day.slice(8)}.${r.day.slice(5, 7)}: ${r[key]}"></div>`).join("")}</div>
+    <div class="axis"><span>${rows[0].day.slice(8)}.${rows[0].day.slice(5, 7)}</span><span>сегодня</span></div></div>`;
+}
+
+async function overview() {
+  const m = $("#main"); m.innerHTML = `<h2>Обзор</h2><p class="muted">Загрузка…</p>`;
+  const s = await api("/api/panel/stats");
+  const u = s.users, p = s.pro, a = s.ai7;
+  const card = (t, v, sub) => `<div class="card stat"><small>${t}</small><b>${v}</b><span>${sub || ""}</span></div>`;
+  const paid = Object.entries(p.paid30).map(([k, v]) => `${k === "stars" ? "⭐" : "💳"} ${v.n} шт · ${num(v.sum)} ${k === "stars" ? "Stars" : "сум"}`).join(" · ") || "оплат нет";
+  m.innerHTML = `<h2>Обзор</h2>
+    <div class="grid">
+      ${card("Всего пользователей", num(u.total), `+${u.new1} сегодня · +${u.new7} за 7 дн · +${u.new30} за 30 дн`)}
+      ${card("Активные за 7 дней", num(u.active7), `сегодня ${u.active1} · за 30 дн ${u.active30}`)}
+      ${card("Pro сейчас", num(p.active), `пробный брали: ${p.trials_used}`)}
+      ${card("Ждут проверки оплаты", num(p.pending_proofs), "скриншоты чеков")}
+      ${card("Оплаты за 30 дней", Object.values(p.paid30).reduce((x, v) => x + v.n, 0), paid)}
+      ${card("ИИ за 7 дней", num(a.requests), `≈ $${a.usd} · ошибок ${a.errors}`)}
+      ${card("Пришли по приглашению", num(u.invited30), "за 30 дней")}
+    </div>
+    <div class="charts">${bars(s.days, "new", "Новые пользователи по дням")}${bars(s.days, "active", "Активные пользователи по дням")}</div>
+    <div class="charts">${bars(s.days, "entries", "Записи по дням")}
+      <div class="card"><h3>ИИ за 7 дней по задачам</h3><table>${Object.entries(a.purpose).sort((x, y) => y[1] - x[1]).map(([k, v]) =>
+        `<tr><td>${esc(k)}</td><td class="num">${num(v)}</td></tr>`).join("") || `<tr><td class="muted">запросов нет</td></tr>`}</table></div></div>`;
+}
+
+let UQ = { q: "", filter: "all", page: 1 };
+async function users() {
+  const m = $("#main");
+  m.innerHTML = `<h2>Пользователи</h2>
+    <div class="toolbar"><input type="search" id="uq" placeholder="Имя, @ник или ID" value="${esc(UQ.q)}">
+      <select id="uf">${[["all", "Все"], ["pro", "С Pro"], ["trial", "На пробном Pro"], ["inactive", "Неактивные 14+ дней"], ["family", "Участники общего бюджета"]]
+        .map(([v, t]) => `<option value="${v}"${UQ.filter === v ? " selected" : ""}>${t}</option>`).join("")}</select>
+      <span class="muted" id="ucount"></span></div>
+    <div id="ulist"><p class="muted">Загрузка…</p></div>`;
+  let t; $("#uq").oninput = (e) => { clearTimeout(t); t = setTimeout(() => { UQ.q = e.target.value; UQ.page = 1; loadUsers(); }, 300); };
+  $("#uf").onchange = (e) => { UQ.filter = e.target.value; UQ.page = 1; loadUsers(); };
+  loadUsers();
+}
+let ULIST = [];
+async function loadUsers() {
+  const r = await api(`/api/panel/users?q=${encodeURIComponent(UQ.q)}&filter=${UQ.filter}&page=${UQ.page}`);
+  ULIST = r.users; $("#ucount").textContent = `Найдено: ${num(r.total)}`;
+  $("#ulist").innerHTML = `<table><tr><th>Пользователь</th><th>ID</th><th>Язык</th><th>Регистрация</th><th>Последняя запись</th><th class="num">Записей</th><th>Pro</th></tr>
+    ${r.users.map((u, i) => `<tr class="row" data-i="${i}"><td><b>${esc(u.name) || "—"}</b> ${u.username ? `<span class="muted">@${esc(u.username)}</span>` : ""}
+      ${u.family_owner ? `<span class="tag">👨‍👩‍👧 семья</span>` : ""}</td><td class="muted">${u.id}</td><td>${u.lang}</td><td>${d(u.created)}</td>
+      <td>${ago(u.last)}</td><td class="num">${num(u.entries)}</td>
+      <td>${u.owner ? `<span class="tag owner">владелец</span>` : u.pro_until ? `<span class="tag pro">до ${d(u.pro_until)}</span>` : `<span class="muted">—</span>`}</td></tr>`).join("")
+      || `<tr><td colspan="7" class="muted">Никого не нашлось</td></tr>`}</table>
+    <div class="pager"><button class="btn" id="pp" ${r.page <= 1 ? "disabled" : ""}>‹ Назад</button><span class="muted">${r.page} из ${r.pages}</span>
+      <button class="btn" id="pn" ${r.page >= r.pages ? "disabled" : ""}>Далее ›</button></div>`;
+  document.querySelectorAll("tr.row").forEach((tr) => tr.onclick = () => openUser(ULIST[+tr.dataset.i]));
+  $("#pp").onclick = () => { UQ.page--; loadUsers(); }; $("#pn").onclick = () => { UQ.page++; loadUsers(); };
+}
+
+function closeDrawer() { $("#drawer").classList.remove("open"); }
+function openUser(u) {
+  const dr = $("#drawer");
+  dr.innerHTML = `<button class="btn x" id="dx">✕</button><h3>${esc(u.name) || "—"}</h3>
+    ${u.username ? `<a href="https://t.me/${esc(u.username)}" target="_blank" rel="noopener">@${esc(u.username)}</a>` : `<span class="muted">без @ника</span>`}
+    <dl><dt>Telegram ID</dt><dd>${u.id}</dd><dt>Язык</dt><dd>${u.lang}</dd><dt>Регистрация</dt><dd>${dt(u.created)}</dd>
+      <dt>Последняя запись</dt><dd>${dt(u.last)} (${ago(u.last)})</dd><dt>Записей</dt><dd>${num(u.entries)}</dd>
+      <dt>Pro</dt><dd>${u.owner ? "владелец, всегда Pro" : u.pro_until ? "до " + dt(u.pro_until) : "нет"}</dd>
+      <dt>Пробный Pro</dt><dd>${u.trial_used ? "уже брал" : "не брал"}</dd>
+      ${u.family_owner ? `<dt>Общий бюджет</dt><dd>участник у ID ${u.family_owner}</dd>` : ""}
+      ${u.referred_by ? `<dt>Пригласил</dt><dd>ID ${u.referred_by}</dd>` : ""}</dl>
+    <div class="actions">
+      <b>Pro</b>
+      <div class="row2">${[7, 30, 90, 365].map((n) => `<button class="btn primary" data-pro="${n}">+${n} дн</button>`).join("")}
+        ${u.pro_until && !u.owner ? `<button class="btn danger" data-pro="0">Забрать Pro</button>` : ""}</div>
+      <b style="margin-top:12px">Данные</b>
+      <button class="btn danger" id="wipe">🧹 Очистить все записи и настройки (аккаунт и Pro останутся)</button>
+      <button class="btn danger" id="del">🗑 Удалить пользователя полностью</button>
+    </div>`;
+  dr.classList.add("open");
+  $("#dx").onclick = closeDrawer;
+  dr.querySelectorAll("[data-pro]").forEach((b) => b.onclick = async () => {
+    const days = +b.dataset.pro;
+    if (!days && !confirm(`Забрать Pro у ${u.name || u.id}?`)) return;
+    const r = await api(`/api/panel/users/${u.id}/pro`, { method: "POST", body: JSON.stringify({ days }) });
+    u.pro_until = r.pro_until; toast(days ? `Pro до ${d(r.pro_until)}` : "Pro снят"); openUser(u); loadUsers();
+  });
+  $("#wipe").onclick = async () => {
+    if (!confirm(`Удалить ВСЕ записи, карты, цели, долги и настройки у ${u.name || u.id}? Это нельзя отменить.`)) return;
+    await api(`/api/panel/users/${u.id}/wipe`, { method: "POST" }); toast("Данные очищены"); u.entries = 0; openUser(u); loadUsers();
+  };
+  $("#del").onclick = async () => {
+    if (prompt(`Пользователь ${u.name || u.id} и все его данные будут удалены навсегда, вместе с Pro.\nЧтобы подтвердить, введите его ID: ${u.id}`) !== String(u.id)) return;
+    await api(`/api/panel/users/${u.id}`, { method: "DELETE" }); toast("Пользователь удалён"); closeDrawer(); loadUsers();
+  };
+}
+
+async function payments() {
+  const m = $("#main"); m.innerHTML = `<h2>Оплаты</h2><p class="muted">Загрузка…</p>`;
+  const rows = await api("/api/panel/payments");
+  const st = { paid: "оплачено", proof: "ждёт проверки", pending: "не оплачено", rejected: "отклонено" };
+  const meth = { stars: "⭐ Stars", card: "💳 Перевод/Click", admin: "🎁 Выдал админ", multicard: "💳 Multicard" };
+  m.innerHTML = `<h2>Оплаты</h2><p class="muted">Последние 100. Скриншоты чеков подтверждаются кнопками в админ-группе.</p>
+    <table><tr><th>Дата</th><th>Пользователь</th><th>Тариф</th><th>Способ</th><th class="num">Сумма</th><th>Статус</th></tr>
+    ${rows.map((p) => `<tr><td>${dt(p.created)}</td><td>${esc(p.name) || "—"} ${p.username ? `<span class="muted">@${esc(p.username)}</span>` : ""}<br><span class="muted">${p.user_id}</span></td>
+      <td>${esc(p.plan)}</td><td>${meth[p.method] || esc(p.method)}</td><td class="num">${p.amount ? num(p.amount) + (p.method === "stars" ? " ⭐" : " сум") : "—"}</td>
+      <td><span class="tag ${esc(p.status)}">${st[p.status] || esc(p.status)}</span></td></tr>`).join("") || `<tr><td colspan="6" class="muted">Оплат пока нет</td></tr>`}</table>`;
+}
+
+async function settings() {
+  const m = $("#main"); m.innerHTML = `<h2>Настройки</h2><p class="muted">Загрузка…</p>`;
+  const s = await api("/api/panel/settings");
+  const yes = (v) => v ? `<span class="ok">✔ включено</span>` : `<span class="no">✖ нет</span>`;
+  const kv = (o) => `<div class="kv">${o.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("")}</div>`;
+  m.innerHTML = `<h2>Настройки</h2>
+    <p class="muted">Так бот работает сейчас. Значения меняются в файле <b>.env</b> на сервере, после изменения нажмите Restart. Ключи и токены здесь не показываются.</p>
+    <div class="settings">
+      <div class="card"><h3>Тарифы Pro</h3><table><tr><th>Тариф</th><th class="num">Сум</th><th class="num">Stars</th><th class="num">В месяц</th><th class="num">Скидка</th></tr>
+        ${s.plans.map((p) => `<tr><td>${p.months} мес.</td><td class="num">${num(p.uzs)}</td><td class="num">${num(p.stars)}</td><td class="num">${num(p.per_month)}</td><td class="num">${p.save ? p.save + "%" : "—"}</td></tr>`).join("")}</table></div>
+      <div class="card"><h3>Бесплатный тариф</h3>${kv([["ИИ-записей в день", s.limits.free_ai_daily], ["Голос и чеки в день", s.limits.free_media_daily],
+        ["Пробный Pro", s.limits.trial_days ? s.limits.trial_days + " дней" : "выключен"], ["Карт", s.limits.accounts ?? "без лимита"],
+        ["Целей", s.limits.goals ?? "без лимита"], ["Бюджетов по категориям", s.limits.cat_budgets || "без лимита"]])}</div>
+      <div class="card"><h3>ИИ</h3>${kv([["Ключ Gemini", yes(s.ai.gemini_key)], ["Модель сейчас", esc(s.ai.gemini_model)],
+        ["Запасные модели", esc(s.ai.fallback_models.join(", "))], ["Запасной Groq", yes(s.ai.groq_key)], ["Модель Groq", esc(s.ai.groq_model)]])}</div>
+      <div class="card"><h3>Оплата</h3>${kv([["Telegram Stars", yes(s.payments.stars)], ["Click / ссылка оплаты", yes(s.payments.click)],
+        ["Перевод на карту", yes(s.payments.card)], ["Multicard (автоматически)", yes(s.payments.multicard)]])}</div>
+      <div class="card"><h3>Бот</h3>${kv([["Режим", esc(s.bot.mode)], ["Адрес приложения", esc(s.bot.webapp_url)], ["Часовой пояс", esc(s.bot.tz)],
+        ["Вечерний отчёт по умолчанию", esc(s.bot.daily_report_time)], ["Сводка в админ-группу", esc(s.bot.admin_report_time)],
+        ["Админ-группа", s.bot.admin_chat ?? "не задана"], ["Группа поддержки", s.bot.support_chat ?? "та же, что админ-группа"],
+        ["Владельцы", esc(s.bot.owners.join(", ") || "только админы группы")], ["База данных", esc(s.bot.db)]])}</div>
+    </div>`;
+}
+
+if (!TOKEN) showLogin();
+else api("/api/panel/stats").then(() => { $("#app").hidden = false; overview(); }).catch(() => {});
+</script>
+</body>
+</html>

@@ -70,6 +70,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Pulim Hisobot", lifespan=lifespan, docs_url=None, redoc_url=None)
 app.include_router(api_router)
+from app.panel import router as panel_router  # noqa: E402
+app.include_router(panel_router)
 app.mount("/static", StaticFiles(directory=WEBAPP), name="static")
 
 
@@ -88,6 +90,13 @@ async def telegram_webhook(secret: str, request: Request,
 @app.get("/")
 async def index():
     return FileResponse(WEBAPP / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/panel")
+async def panel_page():
+    """Owner panel for a PC browser; the login link comes from /panel in the admin group."""
+    return FileResponse(WEBAPP / "panel.html", headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex",
+                                                         "Referrer-Policy": "no-referrer"})
 
 
 @app.get("/health")

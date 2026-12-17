@@ -857,6 +857,21 @@ async def on_group_message(bot: Bot, raw: dict):
                                             "Скопируйте эту строку в файл .env на сервере и перезапустите бота." % chat_id)
     elif cmd and chat_id == admin.CHAT:
         arg = text.split(maxsplit=1)[1].strip() if len(text.split(maxsplit=1)) > 1 else ""
+        if cmd == "panel":  # owner web panel: a private login link to the person who asked
+            from . import panel, pro
+            who = raw.get("from") or {}
+            if not pro.is_owner(who.get("id", 0), who.get("username")):
+                await admin.send(bot, "⛔ Панель доступна только владельцам бота.")
+            elif not settings.webapp_url:
+                await admin.send(bot, "Для панели нужен WEBAPP_URL в .env.")
+            else:
+                try:
+                    await bot.send_message(who["id"], "🖥 <b>Панель управления</b>\n\nОткройте ссылку на компьютере. "
+                                                      "Она действует 12 часов, никому её не пересылайте.\n\n" + panel.link(who["id"]))
+                    await admin.send(bot, "🖥 Ссылку на панель отправил вам в личные сообщения.")
+                except Exception:
+                    await admin.send(bot, "Не смог написать вам в личку. Откройте бота, нажмите /start и повторите /panel.")
+            return
         await admin.handle_command(bot, cmd, arg)
 
 
