@@ -63,7 +63,15 @@ async def owners_loop(bot) -> None:
     while True:
         if admin.CHAT:
             try:
-                res = await bot.call("getChatAdministrators", chat_id=admin.CHAT)
+                await admin.load_moved()
+                try:
+                    res = await bot.call("getChatAdministrators", chat_id=admin.CHAT)
+                except admin.TGError as e:
+                    new = (e.params or {}).get("migrate_to_chat_id")
+                    if not new:
+                        raise
+                    await admin.moved(int(new))
+                    res = await bot.call("getChatAdministrators", chat_id=admin.CHAT)
                 _group_admins.clear()
                 _group_admins.update(m["user"]["id"] for m in res or [] if not m["user"].get("is_bot"))
             except Exception as e:

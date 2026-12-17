@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import delete, func, or_, select
+from sqlalchemy.exc import IntegrityError
 
 from .ai import ParsedEntry
 from .config import settings
@@ -148,7 +149,11 @@ async def get_or_create_user(uid: int, first_name: str = "", username: str | Non
         lang = "ru" if (lang_code or "").startswith(("ru", "kk", "be", "uk")) else "uz"
         user = User(id=uid, first_name=first_name or "", username=username, lang=lang)
         s.add(user)
-        await s.flush()
+        try:
+            await s.flush()
+        except IntegrityError:  # two first messages at once (e.g. /start pressed twice): the other one created it
+            await s.rollback()
+            return await s.get(User, uid), False
         _seed_defaults(s, uid)
         await s.commit()
     for hook in NEW_USER_HOOKS:

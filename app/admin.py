@@ -318,6 +318,7 @@ async def setup_commands(bot: Bot) -> None:
     """Show the admin commands in the "/" menu of the admin group only."""
     if not CHAT:
         return
+    await load_moved()  # runs alongside startup_ping: use the group's new id if it moved before
     try:  # the group may have become a supergroup: Telegram tells the new id, switch to it right away
         await bot.call("getChat", chat_id=CHAT)
     except TGError as e:
@@ -327,11 +328,20 @@ async def setup_commands(bot: Bot) -> None:
             await moved(int(new))
     except Exception:
         pass
-    try:
-        await bot.call("setMyCommands", commands=[{"command": c, "description": d} for c, d in ADMIN_COMMANDS],
-                       scope={"type": "chat", "chat_id": CHAT})
-    except Exception as e:
-        log.info("admin commands menu not set: %s", e)
+    for _ in range(2):
+        try:
+            await bot.call("setMyCommands", commands=[{"command": c, "description": d} for c, d in ADMIN_COMMANDS],
+                           scope={"type": "chat", "chat_id": CHAT})
+            return
+        except TGError as e:
+            new = (e.params or {}).get("migrate_to_chat_id")
+            if not new:
+                log.info("admin commands menu not set: %s", e)
+                return
+            await moved(int(new))
+        except Exception as e:
+            log.info("admin commands menu not set: %s", e)
+            return
 
 
 async def handle_command(bot: Bot, cmd: str, arg: str) -> bool:
