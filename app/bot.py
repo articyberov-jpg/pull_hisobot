@@ -604,7 +604,12 @@ def _is_question(text: str) -> bool:
 
 async def on_text(m: Message):
     user = await _user(m)
-    from . import reply_edit
+    from . import reply_edit, first_entry
+    try:
+        if await first_entry.handle(m, user):  # the amount after a tap on the first-record invitation
+            return
+    except Exception:
+        log.exception("first entry failed")
     try:
         if await reply_edit.handle(m, user):  # a reply to "✅ saved": "45к", "кафе", "наличными", "удали"
             return
@@ -705,7 +710,7 @@ async def _once(key: str, value: str) -> bool:
 async def report_loop(bot: Bot):
     """Daily report at each user's own time (Profile → report time), weekly report on Sundays."""
     sent: dict[int, str] = {}  # user id -> date of the last report
-    reminded_debts = pro_checked = rec_checked = adv_sent = ""
+    reminded_debts = pro_checked = rec_checked = adv_sent = first_checked = ""
     while True:
         now = svc.local_now()
         today = now.date().isoformat()
@@ -747,6 +752,14 @@ async def report_loop(bot: Bot):
                     await advisor.weekly(bot)
                 except Exception:
                     log.exception("weekly advisor failed")
+        if now.hour >= 9 and first_checked != today:  # new people with no records yet: invite to the first one
+            first_checked = today
+            if await _once("loop:first", today):
+                try:
+                    from . import first_entry
+                    await first_entry.run(bot)
+                except Exception:
+                    log.exception("first-entry invites failed")
         if now.hour >= 9 and rec_checked != today:  # regular payments: record today's, remind about tomorrow's
             rec_checked = today
             if await _once("loop:recurring", today):
@@ -1052,7 +1065,12 @@ BUTTONS = {t(k, lang): fn for k, fn in (("btn_today", cmd_today), ("btn_month", 
                                          ("btn_balance", cmd_balance), ("btn_help", cmd_help))
            for lang in ("uz", "ru")}
 FAST_CALLBACKS = {"back:", "pay:", "delb:", "del:", "setcat:", "cat:", "setacc:", "acc:"}
-CALLBACKS = [("back:", cb_back), ("rec:", cb_recurring), ("trial:", cb_trial), ("sup:", cb_support), ("vid:", cb_tutorial), ("fam:", cb_family), ("bc:", admin.cb_broadcast), ("inact:", _cb_inactive), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
+async def cb_first(c: CallbackQuery):
+    from . import first_entry
+    await first_entry.cb(c)
+
+
+CALLBACKS = [("first:", cb_first), ("back:", cb_back), ("rec:", cb_recurring), ("trial:", cb_trial), ("sup:", cb_support), ("vid:", cb_tutorial), ("fam:", cb_family), ("bc:", admin.cb_broadcast), ("inact:", _cb_inactive), ("gp:", admin.cb_give_pro), ("pp:", cb_payment_review), ("pay:", cb_pay), ("lang:", cb_lang), ("delb:", cb_delete_batch), ("del:", cb_delete), ("setcat:", cb_set_category),
              ("cat:", cb_category_menu), ("setacc:", cb_set_account), ("acc:", cb_account_menu)]
 
 
